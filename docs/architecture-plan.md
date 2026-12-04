@@ -80,6 +80,8 @@ The player picks the tier itself. Viewers never choose a protocol. The only visi
 
 Decided in S3 (2026-12-04): the moq-dev `moq` CLI is the ingest gateway (`import srt` and `import webrtc` for WHIP both tested). Streamers must send 1 s keyframes; a browser WHIP publisher sent one about every 4 s. See [spikes/s3-pipeline](../spikes/s3-pipeline/README.md).
 
+Built in [services/ingest](../services/ingest/README.md), one `moq` process per stream and protocol. The capture wall-clock time is not delivered yet: moq-cli 0.14.20 advertises the catalog `clock` but does not place ingested frames on it.
+
 ### 4.2 Transcoder
 
 - GPU encode (NVENC; Intel QSV as a cheaper option). FFmpeg or GStreamer pipelines, one worker per stream, scheduled across a pool.
