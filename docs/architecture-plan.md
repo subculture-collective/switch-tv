@@ -78,7 +78,7 @@ The player picks the tier itself. Viewers never choose a protocol. The only visi
 - **MoQ ingest** (experimental): the moq-dev OBS plugin publishes directly over MoQ. Its prebuilt binaries cover macOS and Windows only, and are unsigned. Offer it as an opt-in beta.
 - Every input is authenticated by a stream key. The gateway normalises timestamps and adds a wall-clock capture time to each frame. Chat sync depends on it (section 4.8).
 
-Candidates: MediaMTX or OvenMediaEngine for WHIP/SRT/RTMP; moq-rs for MoQ ingest.
+Candidates: the moq-dev `moq` CLI, which already accepts RTMP, SRT, WebRTC (WHIP), RTSP and MoQ input and has a `transcode` command; MediaMTX or OvenMediaEngine if it falls short. Its `export hls` output is plain HLS (segments of 1 s or more), not LL-HLS, so the Fallback tier still needs its own LL-HLS packager (section 4.3).
 
 ### 4.2 Transcoder
 
@@ -197,7 +197,7 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 
 | Spike | Question | Done when |
 |---|---|---|
-| S1 | Does OBS → moq-relay → browser work end to end at under 1 s? | Measured glass-to-glass latency on 3 browsers, including Safari 26.4+ |
+| S1 | Does OBS → moq-relay → browser work end to end at under 1 s? | Measured glass-to-glass latency on 3 browsers, including Safari 26.4+. **Partly done 2026-12-04:** about 0.19 s in Chromium and 0.13–0.16 s in Firefox on loopback; Safari and real networks still to test. See [spikes/s1-moq-latency](../spikes/s1-moq-latency/README.md) |
 | S2 | Which MoQ format: hang/moq-lite or MSF with LOC/CMSF? | Written decision with interop results against Cloudflare's relay |
 | S3 | Can one encode feed both LL-HLS and MoQ? | One FFmpeg/GStreamer pipeline drives both players from the same chunks |
 | S4 | How many test viewers fail MoQ and need LL-HLS? | Fallback rate measured from home, mobile and corporate networks |
