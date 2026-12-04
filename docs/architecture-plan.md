@@ -137,6 +137,7 @@ Candidates: MediaMTX or OvenMediaEngine for WHIP/SRT/RTMP; moq-rs for MoQ ingest
 - **Moderation:** every message passes a moderation step before fan-out: blocklists, ban and timeout checks, link rules, and an optional model-based classifier that holds messages for review. Moderator actions (delete, ban) are themselves messages on the channel.
 - **Storage:** messages go to a log (NATS stream) and then to Postgres for the hot window; ScyllaDB or object storage if volume demands it.
 - **Sync with video:** every message carries the server receive time. The player knows the capture time of the frame on screen (from section 4.1), and holds each message until that frame time passes. Viewers 3 s behind on LL-HLS and 0.5 s behind on MoQ both see chat line up with the video.
+- **IRC compatibility (later):** chat does not run on an IRC server, because IRC servers send every message to every member of a channel one by one, with no batching, sampling or moderation step before fan-out, and server linking does not hold up with 300k members in one channel. A thin IRC gateway (IRCv3 tags, `server-time`, SASL login with platform tokens) can translate to the chat service later, so bots and third-party chat clients can connect. Twitch uses this pattern: an IRC-style interface over its own backend.
 - **Experiment (cutting-edge):** publish chat and reactions as a MoQ track alongside the video, so MoQ viewers get chat through the same relays with no WebSocket connection. Keep WebSocket as the write path and the fallback read path. Run this only after the main chat system works; spike S5.
 
 ### 4.9 Control plane
@@ -247,12 +248,18 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 | Bandwidth cost at 300k | Losses on large events | Committed CDN volume, own relays, AV1, P2P offload later |
 | Small team running three delivery paths | Operational load | Shared packager and observability; Stage stays on LiveKit, not custom code |
 
-## 9. Decisions for the owner
+## 9. Decisions
 
-1. Budget ceiling per 1,000 viewer-hours. This decides how much own relay capacity to build versus rent.
-2. Hosting: whether Phase 0 and 1 run on the homelab. A 1 Gbps uplink serves about 300 viewers at 3 Mbps, enough for spikes and the MVP but not for public launch.
-3. Whether DRM or licensed content is planned. If so, the LL-HLS path needs DRM work in Phase 2.
-4. Languages: the plan assumes Rust for media services (the MoQ stack is Rust), TypeScript for web and player, and Go for the control plane alongside Centrifugo.
+Recorded 2026-12-04:
+
+1. **Hosting:** phases 0 and 1 run on the homelab (Kvant). A 1 Gbps uplink serves about 300 viewers at 3 Mbps, enough for spikes and the MVP but not for public launch.
+2. **DRM:** none planned. Every stream can use the MoQ tier.
+3. **Languages:** Rust for media services, TypeScript for web and player, Go for the control plane alongside Centrifugo.
+4. **Chat:** Centrifugo and NATS, not an IRC server. An IRC gateway for bots and third-party clients is optional later work.
+
+Open:
+
+1. **Budget** per 1,000 viewer-hours is unknown. Phase 1 measures real bitrates and fallback rates; use those to price phase 3 before committing to relay hardware or CDN contracts.
 
 ## 10. Sources
 
