@@ -1,0 +1,19 @@
+# A1 spike: LL-HLS repackaging only. Loopback, no auth, unused protocols off.
+logLevel: info
+api: false
+metrics: false
+rtsp: false
+rtmp: false
+webrtc: false
+srt: true
+srtAddress: 127.0.0.1:18890
+hls: true
+hlsAddress: 127.0.0.1:18888
+hlsAllowOrigin: '*'
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+moq: false
+paths:
+  all_others:

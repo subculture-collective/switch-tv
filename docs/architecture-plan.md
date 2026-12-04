@@ -78,16 +78,19 @@ The player picks the tier itself. Viewers never choose a protocol. The only visi
 - **MoQ ingest** (experimental): the moq-dev OBS plugin publishes directly over MoQ. Its prebuilt binaries cover macOS and Windows only, and are unsigned. Offer it as an opt-in beta.
 - Every input is authenticated by a stream key. The gateway normalises timestamps and adds a wall-clock capture time to each frame. Chat sync depends on it (section 4.8).
 
-Candidates: the moq-dev `moq` CLI, which already accepts RTMP, SRT, WebRTC (WHIP), RTSP and MoQ input and has a `transcode` command; MediaMTX or OvenMediaEngine if it falls short. Its `export hls` output is plain HLS (segments of 1 s or more), not LL-HLS, so the Fallback tier still needs its own LL-HLS packager (section 4.3).
+Decided in S3 (2026-12-04): the moq-dev `moq` CLI is the ingest gateway (`import srt` and `import webrtc` for WHIP both tested). Streamers must send 1 s keyframes; a browser WHIP publisher sent one about every 4 s. See [spikes/s3-pipeline](../spikes/s3-pipeline/README.md).
 
 ### 4.2 Transcoder
 
 - GPU encode (NVENC; Intel QSV as a cheaper option). FFmpeg or GStreamer pipelines, one worker per stream, scheduled across a pool.
+- Homelab MVP (decided in S3): `moq transcode` with VA-API on Kvant's AMD iGPU (about 8 real-time 1080p ladders), x264 as overflow (about 13 more). Almaz's GTX 1080 manages only about 2 concurrent ladders because of the GeForce encoder-session limit, so it is not used.
 - Starting ladder: 1080p60 6 Mbps, 720p60 3.5 Mbps, 480p 1.5 Mbps, 360p 0.8 Mbps, audio-only. H.264 for every rung. Add AV1 rungs when GPU capacity allows; AV1 cuts bandwidth by about 30% for viewers who can decode it.
 - Low-latency settings: no B-frames, 1 s GOP, closed GOPs aligned across all rungs. MoQ groups and LL-HLS segments both start on these keyframes.
 - Partner streams may pass through untranscoded ("source only") to save GPU time; their viewers get no quality switching.
 
 ### 4.3 Packager
+
+Homelab MVP (decided in S3): MediaMTX produces LL-HLS from `moq export ts` copied over SRT, about 1.8 s glass-to-glass, with no second encode. It is a stopgap until moq-dev adds LL-HLS parts to its HLS export ([moq-dev/moq#10195](https://github.com/moq-dev/moq/issues/10195)). MediaMTX serves one rendition per path, so we write the multivariant playlist.
 
 - Cuts each rung into CMAF chunks. LL-HLS parts are about 333 ms; MoQ objects are one frame (LOC) or one chunk (CMAF), depending on the format chosen in spike S2.
 - Writes two outputs from the same chunks:
@@ -199,7 +202,7 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 |---|---|---|
 | S1 | Does OBS → moq-relay → browser work end to end at under 1 s? | Measured glass-to-glass latency on 3 browsers, including Safari 26.4+. **Partly done 2026-12-04:** about 0.19 s in Chromium and 0.13–0.16 s in Firefox on loopback; Safari and real networks still to test. See [spikes/s1-moq-latency](../spikes/s1-moq-latency/README.md) |
 | S2 | Which MoQ format: hang/moq-lite or MSF with LOC/CMSF? | Written decision with interop results against Cloudflare's relay |
-| S3 | Can one encode feed both LL-HLS and MoQ? | One FFmpeg/GStreamer pipeline drives both players from the same chunks |
+| S3 | Can one encode feed both LL-HLS and MoQ? | One FFmpeg/GStreamer pipeline drives both players from the same chunks. **Done 2026-12-04:** moq CLI for ingest and transcode, MediaMTX for LL-HLS (about 1.8 s). See [spikes/s3-pipeline](../spikes/s3-pipeline/README.md) |
 | S4 | How many test viewers fail MoQ and need LL-HLS? | Fallback rate measured from home, mobile and corporate networks |
 | S5 | Does chat as a MoQ track work? | Prototype with timing compared against WebSocket |
 | S6 | Does Cloudflare's provisioned relay support token auth and our draft version? | Written answer, plus pricing if published |
