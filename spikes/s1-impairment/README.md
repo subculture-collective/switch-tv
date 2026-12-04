@@ -14,11 +14,11 @@ The Live tier's 0.3–1 s target holds with delay, ordered jitter and up to 1% r
 | 50 ms ± 20 ms jitter, packets in order | Works: 0.29 s, no stalls |
 | 50 ms delay, 1% loss | Works: 0.30 s, no stalls in 5 runs |
 | 50 ms delay, 3% loss | Unreliable: 0.30 s in most runs, but 2 of 11 runs broke down |
-| 50 ms delay, 5% loss | Fails: 8 of 11 runs broke down |
-| 150 ms delay, 5% loss | Fails: 12 of 12 runs broke down (9 Chromium, 3 Firefox) |
+| 50 ms delay, 5% loss | Fails: 8 of 11 runs broke down, and 3 of 3 with the relay's segmentation offload on |
+| 150 ms delay, 5% loss | Fails: 12 of 12 runs broke down (9 Chromium, 3 Firefox), and 3 of 3 with offload on |
 | 50 ms ± 20 ms jitter, heavy reordering | Fails: 6 of 6 runs broke down |
 
-A run "broke down" when the video the player received fell below 80% of the 3 Mbps source over any 5 s. It then plays seconds late and is frozen much of the time. netem sets no bandwidth limit that the stream could reach, so the network had room for it: the relay was sending less than the source produced. None of the 31 broken runs (including 3 with the other congestion control) had recovered by the end of its window.
+A run "broke down" when the video the player received fell below 80% of the 3 Mbps source over any 5 s. It then plays seconds late and is frozen much of the time. netem sets no bandwidth limit that the stream could reach, so the network had room for it: the relay was sending less than the source produced. None of the 37 broken runs (including 3 with the other congestion control and 6 with offload on) had recovered by the end of its window.
 
 What this implies for the player and relay:
 
@@ -48,7 +48,7 @@ netem applies the same delay, jitter and loss to each direction, so "50 ms" mean
 
 Two settings differ from a default run:
 
-- The relay runs with `--quic-gso=false`. With segmentation offload on, the relay hands the veth several datagrams as one packet, and netem would drop or delay them together. Mean packet size at netem stayed under 1240 bytes.
+- The relay runs with `--quic-gso=false`. With segmentation offload on, the relay hands the veth several datagrams as one packet, and netem would drop or delay them together. Mean packet size at netem stayed under 1240 bytes. A repeat of three cells with offload on gave the same picture ([below](#relay-with-segmentation-offload-on-chromium-3--60-s-each)).
 - The page connects to `https://` and the harness pins the relay's certificate, as a production player with a real certificate would. This skips the dev-only certificate fetch over plain HTTP. Every session was WebTransport over QUIC. The player's WebSocket fallback had nothing to connect to, so it was not measured.
 
 **Latency.** ffmpeg draws the wall clock into each frame as 32 black or white blocks: 24 bits of milliseconds and 8 check bits. In the page, [measure.mjs](measure.mjs) reads those blocks from the player's canvas once per animation frame, after the player paints, and subtracts them from `Date.now()`. Percentiles are over all animation frames, which is what a viewer sees at a random moment. Publisher and browser share one clock.
@@ -117,6 +117,16 @@ Fewer stalls at 1000 ms and 2000 ms on broken paths means longer freezes, not be
 | 50 ms, 3% loss | 1361 / 6377 | 82% | 0.49 Mbps |
 | 50 ms, 5% loss | 2024 / 7907 | 93% | 0.31 Mbps |
 
+### Relay with segmentation offload on (Chromium, 3 × 60 s each)
+
+The relay's default, `--quic-gso=true`. A `tbf` qdisc above netem (1 Gbit/s, one-packet burst) splits the super-packets, so netem still delays and drops single datagrams: mean packet size from the relay was 1174–1230 bytes.
+
+| netem, each direction | Latency p50 / p95 (ms) | Stalls/min | Time frozen | Broke down |
+|---|---|---|---|---|
+| 50 ms | 298 / 311 | 0 | 0% | 0 of 3 |
+| 50 ms, 5% loss | 683 / 6815 | 29 | 47% | 3 of 3 |
+| 150 ms, 5% loss | 1488 / 4946 | 53 | 75% | 3 of 3 |
+
 ### Firefox (auto delay, 3 × 60 s)
 
 | netem, each direction | Latency p50 / p95 (ms) | Stalls/min | Time frozen | Broke down | First frame p50 / max (ms) |
@@ -130,7 +140,7 @@ Per-run values and the netem counters are in [results.json](results.json).
 
 1. Without loss, latency is predictable: about 55 ms of pipeline, plus the one-way delay, plus the player's delay. In `auto` mode the player's delay was 1.25 × the minimum round trip (at least 20 ms) plus 68 ms. The catalog declares 65 ms of jitter on the audio rendition, and the 68 ms appears even with audio muted. This gives 142, 297 and 647 ms for the baseline, 50 ms and 150 ms, matching the measurements within 5 ms. At this rate 0.3 s needs a round trip of about 100 ms or less, and 1 s allows about 500 ms.
 2. Loss tolerance is limited by the sending side, not the player's buffer. In broken runs the player received 0.2–2.6 Mbps of a 3 Mbps stream over a link with no limit near that rate. Firefox and Chromium behaved alike.
-3. The cause of the breakdown is **not established**. The release relay was built without qlog, so its congestion window was not observed. The evidence points at congestion control: changing it changes the result, and BBRv3's draft treats loss above 2% as a reason to send less, which fits no breakdowns at 1% and some at 3%. Reordering, which QUIC can mistake for loss, breaks it too.
+3. The cause of the breakdown is **not established**. The release relay was built without qlog, so its congestion window was not observed. The evidence points at congestion control: changing it changes the result, and BBRv3's draft treats loss above 2% as a reason to send less, which fits no breakdowns at 1% and some at 3%. Reordering, which QUIC can mistake for loss, breaks it too. Segmentation offload is not the cause: it breaks down with offload on and off.
 4. netem's plain `delay 50ms 20ms` reorders heavily: in a UDP check with packets 3 ms apart, 64% arrived out of order. With `rate 100mbit` added, none did. Real paths seldom reorder this much, so read the reordering row as a stress case.
 5. First frame takes about 10–12 round trips. From the relay log at a 300 ms round trip: the browser's session was ready after 0.9 s (three round trips), then catalog track info, catalog subscribe, video track info and video subscribe ran one after another, one round trip each. Buffer fill (443 ms in `auto`) and delivery of the current group follow. Fewer sequential requests would be the thing to ask of the player or protocol.
 
@@ -147,13 +157,13 @@ Per-run values and the netem counters are in [results.json](results.json).
 
   Screenshot readings are 17–20 ms below the sampler's first sight of a frame. The screenshot shows the page clock as written one animation frame before the canvas it is paired with. The first six screenshots were evenly spaced and landed at the same phase of the video frame, so they do not cover the spread within a frame.
 - **Accuracy** is about one animation frame (17 ms). S1 measured about 190 ms on loopback with the moq-dev demo player and screenshots; this page and method read 142 ms. The two differ in player and method, and the gap was not investigated.
-- **Harness health.** 67 steady runs, 284,358 samples, none unreadable. 4 animation-frame gaps over 100 ms in total. 110 cold starts, all reached a frame. One earlier Firefox cold-start batch at 150 ms and 5% loss crashed the harness (page closed); the harness now records such a start as failed, and the rerun started 10 of 10.
+- **Harness health.** 76 steady runs, 316,758 samples, none unreadable. 4 animation-frame gaps over 100 ms in total. 110 cold starts, all reached a frame. One earlier Firefox cold-start batch at 150 ms and 5% loss crashed the harness (page closed); the harness now records such a start as failed, and the rerun started 10 of 10.
 - **Shared host.** Load average was 6–23 during the runs, and some batches ran two at a time. The baseline and no-loss cells did not move with load.
-- **Sample size.** Breakdown is all-or-nothing per run and appears at a random time. Treat "2 of 11" and "8 of 11" as rough rates.
+- **Sample size.** Whether a run breaks down, and when, varies between identical runs. Treat "2 of 11" and "8 of 11" as rough rates.
 
 ## Not yet done
 
-- Find the cause of the breakdown: a relay built with qlog, then test whether it reproduces with segmentation offload on, and report it upstream.
+- Find the cause of the breakdown with a relay built with qlog, and report it upstream.
 - Bursty loss, a bandwidth limit, competing traffic, and a real Wi-Fi or mobile path.
 - Loss on the publisher's leg.
 - Whether a lower rendition rides out 3–5% loss.
@@ -177,6 +187,7 @@ CELLS=d50-j20o REPS=0 ./run.sh /tmp/s1/ttff-ordered
 CELLS="d50-l1 d50-l3 d50-l5" REPS=2 WINDOW=180 TTFF_N=0 ./run.sh /tmp/s1/long
 RELAY_CC=loss CELLS="d50 d50-l1 d50-l3 d50-l5" REPS=1 TTFF_N=0 ./run.sh /tmp/s1/cc-loss
 BROWSER=firefox CELLS="base d150-l5" ./run.sh /tmp/s1/firefox
+RELAY_GSO=true CELLS="d50 d50-l5 d150-l5" TTFF_N=0 ./run.sh /tmp/s1/gso
 node summarize.mjs results.json /tmp/s1/*     # prints the tables
 
 CELLS=base REPS=1 SHOTS=3 TTFF_N=0 ./run.sh /tmp/s1/shots

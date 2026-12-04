@@ -35,7 +35,7 @@ for (const dir of dirs) {
 		const run = JSON.parse(readFileSync(path));
 		const tc = readFileSync(path.replace(/json$/, "tc.txt"), "utf8");
 		// netem's own counters, server -> client first.
-		run.netemPackets = [...tc.matchAll(/Sent (\d+) bytes (\d+) pkt \(dropped (\d+)/g)].map(([, bytes, sent, dropped]) => ({
+		run.netemPackets = [...tc.matchAll(/qdisc netem[^\n]*\n\s*Sent (\d+) bytes (\d+) pkt \(dropped (\d+)/g)].map(([, bytes, sent, dropped]) => ({
 			sent: Number(sent),
 			dropped: Number(dropped),
 			meanBytes: Math.round(bytes / sent),
@@ -45,7 +45,8 @@ for (const dir of dirs) {
 
 		// Longer windows are reported on their own; cold starts join the 60 s rows.
 		const long = run.window?.seconds > 60 ? Math.round(run.window.seconds) : "";
-		const key = [run.browser.split(" ")[0], run.cell, run.playerDelay, run.relayCongestionControl, long].join("|");
+		run.relayGso ??= false;
+		const key = [run.browser.split(" ")[0], run.cell, run.playerDelay, run.relayCongestionControl, long, run.relayGso].join("|");
 		const group = groups.get(key) ?? { latencies: [], steady: [], starts: [], ttffRuns: [] };
 		groups.set(key, group);
 		if (file.includes("-ttff-")) {
@@ -68,7 +69,7 @@ const sum = (values) => values.reduce((a, b) => a + b, 0);
 const round = (value, digits = 0) => (Number.isFinite(value) ? Number(value.toFixed(digits)) : null);
 
 const cells = [...groups].map(([key, group]) => {
-	const [browser, cell, playerDelay, relayCongestionControl] = key.split("|");
+	const [browser, cell, playerDelay, relayCongestionControl, , gso] = key.split("|");
 	const windows = group.steady.map((run) => run.window).filter(Boolean);
 	const seconds = sum(windows.map((w) => w.seconds));
 	const sorted = group.latencies.sort((a, b) => a - b);
@@ -80,6 +81,7 @@ const cells = [...groups].map(([key, group]) => {
 		netem: (group.steady[0] ?? group.ttffRuns[0]).netem,
 		playerDelay,
 		relayCongestionControl,
+		relayGso: gso === "true",
 		runs: windows.length,
 		failedRuns: group.steady.length - windows.length,
 		seconds: round(seconds),
@@ -119,7 +121,7 @@ console.log(
 );
 console.log("|---|---|---|---|---|---|---|---|---|---|---|");
 for (const c of cells) {
-	const cc = c.relayCongestionControl === "delay" ? "" : `, relay CC ${c.relayCongestionControl}`;
+	const cc = `${c.relayCongestionControl === "delay" ? "" : `, relay CC ${c.relayCongestionControl}`}${c.relayGso ? ", relay GSO on" : ""}`;
 	const length = c.runs ? `${c.runs} × ${Math.round(c.seconds / c.runs)}` : "0";
 	console.log(
 		`| ${c.browser} | ${c.cell} | ${c.netem || "none"} | ${c.playerDelay}${cc} | ${length}${c.failedRuns ? ` (+${c.failedRuns} failed)` : ""} | ${show(c.latencyP50)} / ${show(c.latencyP95)} | ${show(c.stallsPerMinute)} | ${show(c.frozenPercent)} | ${show(c.longestFreezeMs)} | ${c.runs ? `${c.runsDegraded} of ${c.runs}` : "-"} | ${c.starts ? `${show(c.ttffP50)} / ${show(c.ttffMax)}${c.failedStarts ? ` (${c.failedStarts} of ${c.starts} failed)` : ""}` : "-"} |`,
@@ -131,6 +133,6 @@ console.log("|---|---|---|---|---|---|---|---|");
 for (const run of runs.filter((r) => r.window)) {
 	const w = run.window;
 	console.log(
-		`| ${run.browser.startsWith("firefox") ? "Firefox " : ""}${run.cell} | ${run.playerDelay}${run.relayCongestionControl === "delay" ? "" : `, CC ${run.relayCongestionControl}`} | ${run.file.match(/steady-(\d+)/)[1]} (${Math.round(w.seconds)} s) | ${w.latency.p50} / ${w.latency.p95} | ${w.stalls} | ${w.goodputMbps} | ${w.degradedAfterS ?? "never"} | ${run.hostLoad} |`,
+		`| ${run.browser.startsWith("firefox") ? "Firefox " : ""}${run.cell} | ${run.playerDelay}${run.relayCongestionControl === "delay" ? "" : `, CC ${run.relayCongestionControl}`}${run.relayGso ? ", GSO on" : ""} | ${run.file.match(/steady-(\d+)/)[1]} (${Math.round(w.seconds)} s) | ${w.latency.p50} / ${w.latency.p95} | ${w.stalls} | ${w.goodputMbps} | ${w.degradedAfterS ?? "never"} | ${run.hostLoad} |`,
 	);
 }

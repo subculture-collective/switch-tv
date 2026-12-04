@@ -18,7 +18,7 @@ const playwright = require("@playwright/test");
 
 const { values: opt } = parseArgs({
 	options: Object.fromEntries(
-		["mode", "url", "cert", "browser", "delay", "cell", "netem", "window", "count", "shots", "load", "relay-cc", "out"].map(
+		["mode", "url", "cert", "browser", "delay", "cell", "netem", "window", "count", "shots", "load", "relay-cc", "relay-gso", "out"].map(
 			(name) => [name, { type: "string" }],
 		),
 	),
@@ -181,6 +181,7 @@ const result = {
 	browser: `${opt.browser} ${browser.version()}`,
 	playerDelay: opt.delay,
 	relayCongestionControl: opt["relay-cc"],
+	relayGso: opt["relay-gso"] === "true",
 	hostLoad: Number(opt.load),
 	date: new Date().toISOString(),
 };

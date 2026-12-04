@@ -6,6 +6,7 @@
    "netem": "",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -75,6 +76,7 @@
    "netem": "delay 150ms",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -144,6 +146,7 @@
    "netem": "delay 150ms loss 5%",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -213,6 +216,7 @@
    "netem": "delay 50ms",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -282,6 +286,7 @@
    "netem": "delay 50ms 20ms",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -351,6 +356,7 @@
    "netem": "delay 50ms loss 1%",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -420,6 +426,7 @@
    "netem": "delay 50ms loss 3%",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -489,6 +496,7 @@
    "netem": "delay 50ms loss 5%",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -558,6 +566,7 @@
    "netem": "delay 150ms loss 5%",
    "playerDelay": "1000ms",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -627,6 +636,7 @@
    "netem": "delay 150ms loss 5%",
    "playerDelay": "2000ms",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -696,6 +706,7 @@
    "netem": "delay 50ms 20ms",
    "playerDelay": "500ms",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -765,6 +776,7 @@
    "netem": "delay 50ms 20ms rate 100mbit",
    "playerDelay": "500ms",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -834,6 +846,7 @@
    "netem": "delay 50ms 20ms rate 100mbit",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -903,6 +916,7 @@
    "netem": "delay 50ms loss 3%",
    "playerDelay": "1000ms",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -972,6 +986,7 @@
    "netem": "delay 50ms loss 3%",
    "playerDelay": "500ms",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -1041,6 +1056,7 @@
    "netem": "delay 50ms loss 5%",
    "playerDelay": "1000ms",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -1110,6 +1126,7 @@
    "netem": "delay 50ms loss 5%",
    "playerDelay": "500ms",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -1179,6 +1196,7 @@
    "netem": "delay 50ms loss 1%",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 2,
    "failedRuns": 0,
    "seconds": 360,
@@ -1241,6 +1259,7 @@
    "netem": "delay 50ms loss 3%",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 2,
    "failedRuns": 0,
    "seconds": 360,
@@ -1303,6 +1322,7 @@
    "netem": "delay 50ms loss 5%",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 2,
    "failedRuns": 0,
    "seconds": 360,
@@ -1365,6 +1385,7 @@
    "netem": "delay 50ms",
    "playerDelay": "auto",
    "relayCongestionControl": "loss",
+   "relayGso": false,
    "runs": 1,
    "failedRuns": 0,
    "seconds": 60,
@@ -1420,6 +1441,7 @@
    "netem": "delay 50ms loss 1%",
    "playerDelay": "auto",
    "relayCongestionControl": "loss",
+   "relayGso": false,
    "runs": 1,
    "failedRuns": 0,
    "seconds": 60,
@@ -1475,6 +1497,7 @@
    "netem": "delay 50ms loss 3%",
    "playerDelay": "auto",
    "relayCongestionControl": "loss",
+   "relayGso": false,
    "runs": 1,
    "failedRuns": 0,
    "seconds": 60,
@@ -1530,6 +1553,7 @@
    "netem": "delay 50ms loss 5%",
    "playerDelay": "auto",
    "relayCongestionControl": "loss",
+   "relayGso": false,
    "runs": 1,
    "failedRuns": 0,
    "seconds": 60,
@@ -1585,6 +1609,7 @@
    "netem": "",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -1654,6 +1679,7 @@
    "netem": "delay 150ms loss 5%",
    "playerDelay": "auto",
    "relayCongestionControl": "delay",
+   "relayGso": false,
    "runs": 3,
    "failedRuns": 0,
    "seconds": 180,
@@ -1715,6 +1741,216 @@
     "p50": 14.49,
     "p95": 22.99,
     "max": 22.99
+   }
+  },
+  {
+   "browser": "chromium",
+   "cell": "d150-l5",
+   "netem": "delay 150ms loss 5%",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "runs": 3,
+   "failedRuns": 0,
+   "seconds": 180,
+   "latencyP50": 1488,
+   "latencyP95": 4946,
+   "latencyMax": 10828,
+   "runP50": [
+    1531,
+    1471,
+    1478
+   ],
+   "runP95": [
+    4864,
+    2520,
+    7828
+   ],
+   "runStalls": [
+    55,
+    58,
+    46
+   ],
+   "runGoodputMbps": [
+    0.92,
+    0.98,
+    0.95
+   ],
+   "degradedAfterS": [
+    4,
+    4,
+    7
+   ],
+   "runsDegraded": 3,
+   "stallsPerMinute": 53,
+   "frozenPercent": 74.51,
+   "longestFreezeMs": 9183,
+   "skippedPercent": 67.23,
+   "framesPerSecond": 8.3,
+   "harnessGaps": 0,
+   "playerDelayMs": [
+    443,
+    443,
+    443
+   ],
+   "playerRttMs": [
+    300,
+    300,
+    300
+   ],
+   "starts": 0,
+   "failedStarts": 0,
+   "ttffP50": null,
+   "ttffMax": null,
+   "ttffFromNavigationP50": null,
+   "transportReadyP50": null,
+   "firstFrameLatencyP50": null,
+   "hostLoad": {
+    "n": 3,
+    "min": 11.65,
+    "p50": 14.87,
+    "p95": 15.02,
+    "max": 15.02
+   }
+  },
+  {
+   "browser": "chromium",
+   "cell": "d50",
+   "netem": "delay 50ms",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "runs": 3,
+   "failedRuns": 0,
+   "seconds": 180,
+   "latencyP50": 298,
+   "latencyP95": 311,
+   "latencyMax": 312,
+   "runP50": [
+    293,
+    298,
+    299
+   ],
+   "runP95": [
+    304,
+    311,
+    303
+   ],
+   "runStalls": [
+    0,
+    0,
+    0
+   ],
+   "runGoodputMbps": [
+    3.03,
+    3.02,
+    3.02
+   ],
+   "degradedAfterS": [
+    null,
+    null,
+    null
+   ],
+   "runsDegraded": 0,
+   "stallsPerMinute": 0,
+   "frozenPercent": 0,
+   "longestFreezeMs": 0,
+   "skippedPercent": 0,
+   "framesPerSecond": 30,
+   "harnessGaps": 0,
+   "playerDelayMs": [
+    193,
+    193,
+    193
+   ],
+   "playerRttMs": [
+    100,
+    100,
+    100
+   ],
+   "starts": 0,
+   "failedStarts": 0,
+   "ttffP50": null,
+   "ttffMax": null,
+   "ttffFromNavigationP50": null,
+   "transportReadyP50": null,
+   "firstFrameLatencyP50": null,
+   "hostLoad": {
+    "n": 3,
+    "min": 13.13,
+    "p50": 15.03,
+    "p95": 17.22,
+    "max": 17.22
+   }
+  },
+  {
+   "browser": "chromium",
+   "cell": "d50-l5",
+   "netem": "delay 50ms loss 5%",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "runs": 3,
+   "failedRuns": 0,
+   "seconds": 180,
+   "latencyP50": 683,
+   "latencyP95": 6815,
+   "latencyMax": 10482,
+   "runP50": [
+    300,
+    859,
+    1615
+   ],
+   "runP95": [
+    715,
+    3524,
+    8815
+   ],
+   "runStalls": [
+    11,
+    37,
+    40
+   ],
+   "runGoodputMbps": [
+    2.76,
+    1.45,
+    0.45
+   ],
+   "degradedAfterS": [
+    47,
+    13,
+    1
+   ],
+   "runsDegraded": 3,
+   "stallsPerMinute": 29.3,
+   "frozenPercent": 47.11,
+   "longestFreezeMs": 8831,
+   "skippedPercent": 47.89,
+   "framesPerSecond": 14.5,
+   "harnessGaps": 0,
+   "playerDelayMs": [
+    193,
+    193,
+    193
+   ],
+   "playerRttMs": [
+    100,
+    100,
+    100
+   ],
+   "starts": 0,
+   "failedStarts": 0,
+   "ttffP50": null,
+   "ttffMax": null,
+   "ttffFromNavigationP50": null,
+   "transportReadyP50": null,
+   "firstFrameLatencyP50": null,
+   "hostLoad": {
+    "n": 3,
+    "min": 12.99,
+    "p50": 14.82,
+    "p95": 15.49,
+    "max": 15.49
    }
   }
  ],
@@ -7204,6 +7440,577 @@
     }
    ],
    "pingRttMs": 300.043
+  },
+  {
+   "file": "chromium-d150-l5-auto-steady-1-gso.json",
+   "cell": "d150-l5",
+   "netem": "delay 150ms loss 5%",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 15.02,
+   "date": "2026-12-04T19:59:36.360Z",
+   "startup": {
+    "fromNavigation": 6080,
+    "fromPlayerStart": 6040,
+    "transportReady": 2528,
+    "firstFrameLatency": 569
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3598,
+    "unreadable": 0,
+    "latency": {
+     "n": 3598,
+     "min": 632,
+     "p50": 1531,
+     "p95": 4864,
+     "max": 7545
+    },
+    "framesPerSecond": 7.7,
+    "stalls": 55,
+    "stallsPerMinute": 55,
+    "frozenMs": 45853,
+    "longestFreezeMs": 5949,
+    "skippedContentMs": 41253,
+    "harnessGaps": 0,
+    "playerDelayMs": 443,
+    "playerRttMs": 300,
+    "goodputMbps": 0.92,
+    "degradedAfterS": 4
+   },
+   "transports": 1,
+   "errors": [
+    "WebSocket connection to 'wss://10.250.0.1:25480/' failed: Error in connection establishment: net::ERR_SSL_PROTOCOL_ERROR"
+   ],
+   "netemPackets": [
+    {
+     "sent": 10298,
+     "dropped": 561,
+     "meanBytes": 1217
+    },
+    {
+     "sent": 3456,
+     "dropped": 173,
+     "meanBytes": 86
+    }
+   ],
+   "pingRttMs": 300.038
+  },
+  {
+   "file": "chromium-d150-l5-auto-steady-2-gso.json",
+   "cell": "d150-l5",
+   "netem": "delay 150ms loss 5%",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 11.65,
+   "date": "2026-12-04T20:03:13.931Z",
+   "startup": {
+    "fromNavigation": 4598,
+    "fromPlayerStart": 4558,
+    "transportReady": 912,
+    "firstFrameLatency": 660
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3600,
+    "unreadable": 0,
+    "latency": {
+     "n": 3600,
+     "min": 640,
+     "p50": 1471,
+     "p95": 2520,
+     "max": 5220
+    },
+    "framesPerSecond": 8.8,
+    "stalls": 58,
+    "stallsPerMinute": 58,
+    "frozenMs": 43681,
+    "longestFreezeMs": 1527,
+    "skippedContentMs": 39213,
+    "harnessGaps": 0,
+    "playerDelayMs": 443,
+    "playerRttMs": 300,
+    "goodputMbps": 0.98,
+    "degradedAfterS": 4
+   },
+   "transports": 1,
+   "errors": [],
+   "netemPackets": [
+    {
+     "sent": 10521,
+     "dropped": 567,
+     "meanBytes": 1215
+    },
+    {
+     "sent": 3482,
+     "dropped": 178,
+     "meanBytes": 87
+    }
+   ],
+   "pingRttMs": 300.049
+  },
+  {
+   "file": "chromium-d150-l5-auto-steady-3-gso.json",
+   "cell": "d150-l5",
+   "netem": "delay 150ms loss 5%",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 14.87,
+   "date": "2026-12-04T20:06:50.059Z",
+   "startup": {
+    "fromNavigation": 6079,
+    "fromPlayerStart": 6042,
+    "transportReady": 1816,
+    "firstFrameLatency": 268
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3600,
+    "unreadable": 0,
+    "latency": {
+     "n": 3600,
+     "min": 631,
+     "p50": 1478,
+     "p95": 7828,
+     "max": 10828
+    },
+    "framesPerSecond": 8.4,
+    "stalls": 46,
+    "stallsPerMinute": 46,
+    "frozenMs": 44591,
+    "longestFreezeMs": 9183,
+    "skippedContentMs": 40555,
+    "harnessGaps": 0,
+    "playerDelayMs": 443,
+    "playerRttMs": 300,
+    "goodputMbps": 0.95,
+    "degradedAfterS": 7
+   },
+   "transports": 1,
+   "errors": [
+    "WebSocket connection to 'wss://10.250.0.1:25480/' failed: Error in connection establishment: net::ERR_SSL_PROTOCOL_ERROR"
+   ],
+   "netemPackets": [
+    {
+     "sent": 10517,
+     "dropped": 557,
+     "meanBytes": 1218
+    },
+    {
+     "sent": 3373,
+     "dropped": 167,
+     "meanBytes": 86
+    }
+   ],
+   "pingRttMs": 300.032
+  },
+  {
+   "file": "chromium-d50-auto-steady-1-gso.json",
+   "cell": "d50",
+   "netem": "delay 50ms",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 15.03,
+   "date": "2026-12-04T19:57:14.790Z",
+   "startup": {
+    "fromNavigation": 1170,
+    "fromPlayerStart": 1126,
+    "transportReady": 406,
+    "firstFrameLatency": 1091
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3600,
+    "unreadable": 0,
+    "latency": {
+     "n": 3600,
+     "min": 283,
+     "p50": 293,
+     "p95": 304,
+     "max": 306
+    },
+    "framesPerSecond": 30,
+    "stalls": 0,
+    "stallsPerMinute": 0,
+    "frozenMs": 0,
+    "longestFreezeMs": 0,
+    "skippedContentMs": 0,
+    "harnessGaps": 0,
+    "playerDelayMs": 193,
+    "playerRttMs": 100,
+    "goodputMbps": 3.03,
+    "degradedAfterS": null
+   },
+   "transports": 1,
+   "errors": [],
+   "netemPackets": [
+    {
+     "sent": 22585,
+     "dropped": 0,
+     "meanBytes": 1179
+    },
+    {
+     "sent": 3341,
+     "dropped": 0,
+     "meanBytes": 78
+    }
+   ],
+   "pingRttMs": 100.041
+  },
+  {
+   "file": "chromium-d50-auto-steady-2-gso.json",
+   "cell": "d50",
+   "netem": "delay 50ms",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 17.22,
+   "date": "2026-12-04T20:00:52.298Z",
+   "startup": {
+    "fromNavigation": 1065,
+    "fromPlayerStart": 1015,
+    "transportReady": 309,
+    "firstFrameLatency": 499
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3600,
+    "unreadable": 0,
+    "latency": {
+     "n": 3600,
+     "min": 279,
+     "p50": 298,
+     "p95": 311,
+     "max": 312
+    },
+    "framesPerSecond": 30,
+    "stalls": 0,
+    "stallsPerMinute": 0,
+    "frozenMs": 0,
+    "longestFreezeMs": 0,
+    "skippedContentMs": 0,
+    "harnessGaps": 0,
+    "playerDelayMs": 193,
+    "playerRttMs": 100,
+    "goodputMbps": 3.02,
+    "degradedAfterS": null
+   },
+   "transports": 1,
+   "errors": [],
+   "netemPackets": [
+    {
+     "sent": 22289,
+     "dropped": 0,
+     "meanBytes": 1178
+    },
+    {
+     "sent": 3305,
+     "dropped": 0,
+     "meanBytes": 78
+    }
+   ],
+   "pingRttMs": 100.037
+  },
+  {
+   "file": "chromium-d50-auto-steady-3-gso.json",
+   "cell": "d50",
+   "netem": "delay 50ms",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 13.13,
+   "date": "2026-12-04T20:04:28.655Z",
+   "startup": {
+    "fromNavigation": 1081,
+    "fromPlayerStart": 1021,
+    "transportReady": 307,
+    "firstFrameLatency": 908
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3601,
+    "unreadable": 0,
+    "latency": {
+     "n": 3601,
+     "min": 284,
+     "p50": 299,
+     "p95": 303,
+     "max": 307
+    },
+    "framesPerSecond": 30,
+    "stalls": 0,
+    "stallsPerMinute": 0,
+    "frozenMs": 0,
+    "longestFreezeMs": 0,
+    "skippedContentMs": 0,
+    "harnessGaps": 0,
+    "playerDelayMs": 193,
+    "playerRttMs": 100,
+    "goodputMbps": 3.02,
+    "degradedAfterS": null
+   },
+   "transports": 1,
+   "errors": [],
+   "netemPackets": [
+    {
+     "sent": 22405,
+     "dropped": 0,
+     "meanBytes": 1179
+    },
+    {
+     "sent": 3299,
+     "dropped": 0,
+     "meanBytes": 78
+    }
+   ],
+   "pingRttMs": 100.036
+  },
+  {
+   "file": "chromium-d50-l5-auto-steady-1-gso.json",
+   "cell": "d50-l5",
+   "netem": "delay 50ms loss 5%",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 15.49,
+   "date": "2026-12-04T19:58:25.333Z",
+   "startup": {
+    "fromNavigation": 1545,
+    "fromPlayerStart": 1500,
+    "transportReady": 308,
+    "firstFrameLatency": 1009
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3600,
+    "unreadable": 0,
+    "latency": {
+     "n": 3600,
+     "min": 283,
+     "p50": 300,
+     "p95": 715,
+     "max": 1315
+    },
+    "framesPerSecond": 26.4,
+    "stalls": 11,
+    "stallsPerMinute": 11,
+    "frozenMs": 4650,
+    "longestFreezeMs": 666,
+    "skippedContentMs": 4931,
+    "harnessGaps": 0,
+    "playerDelayMs": 193,
+    "playerRttMs": 100,
+    "goodputMbps": 2.76,
+    "degradedAfterS": 47
+   },
+   "transports": 1,
+   "errors": [],
+   "netemPackets": [
+    {
+     "sent": 20921,
+     "dropped": 1089,
+     "meanBytes": 1174
+    },
+    {
+     "sent": 5819,
+     "dropped": 332,
+     "meanBytes": 82
+    }
+   ],
+   "pingRttMs": 100.041
+  },
+  {
+   "file": "chromium-d50-l5-auto-steady-2-gso.json",
+   "cell": "d50-l5",
+   "netem": "delay 50ms loss 5%",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 12.99,
+   "date": "2026-12-04T20:02:02.735Z",
+   "startup": {
+    "fromNavigation": 1762,
+    "fromPlayerStart": 1718,
+    "transportReady": 647,
+    "firstFrameLatency": 363
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3600,
+    "unreadable": 0,
+    "latency": {
+     "n": 3600,
+     "min": 292,
+     "p50": 859,
+     "p95": 3524,
+     "max": 4874
+    },
+    "framesPerSecond": 13.6,
+    "stalls": 37,
+    "stallsPerMinute": 37,
+    "frozenMs": 30411,
+    "longestFreezeMs": 3667,
+    "skippedContentMs": 28792,
+    "harnessGaps": 0,
+    "playerDelayMs": 193,
+    "playerRttMs": 100,
+    "goodputMbps": 1.45,
+    "degradedAfterS": 13
+   },
+   "transports": 1,
+   "errors": [],
+   "netemPackets": [
+    {
+     "sent": 12669,
+     "dropped": 675,
+     "meanBytes": 1193
+    },
+    {
+     "sent": 3975,
+     "dropped": 230,
+     "meanBytes": 81
+    }
+   ],
+   "pingRttMs": 100.04
+  },
+  {
+   "file": "chromium-d50-l5-auto-steady-3-gso.json",
+   "cell": "d50-l5",
+   "netem": "delay 50ms loss 5%",
+   "browser": "chromium 156.0.8078.4",
+   "playerDelay": "auto",
+   "relayCongestionControl": "delay",
+   "relayGso": true,
+   "hostLoad": 14.82,
+   "date": "2026-12-04T20:05:39.176Z",
+   "startup": {
+    "fromNavigation": 1333,
+    "fromPlayerStart": 1297,
+    "transportReady": 305,
+    "firstFrameLatency": 638
+   },
+   "catalogJitterMs": {
+    "video": [
+     null
+    ],
+    "audio": [
+     65
+    ]
+   },
+   "window": {
+    "seconds": 60,
+    "samples": 3601,
+    "unreadable": 0,
+    "latency": {
+     "n": 3601,
+     "min": 384,
+     "p50": 1615,
+     "p95": 8815,
+     "max": 10482
+    },
+    "framesPerSecond": 3.5,
+    "stalls": 40,
+    "stallsPerMinute": 40,
+    "frozenMs": 49742,
+    "longestFreezeMs": 8831,
+    "skippedContentMs": 52486,
+    "harnessGaps": 0,
+    "playerDelayMs": 193,
+    "playerRttMs": 100,
+    "goodputMbps": 0.45,
+    "degradedAfterS": 1
+   },
+   "transports": 1,
+   "errors": [],
+   "netemPackets": [
+    {
+     "sent": 5902,
+     "dropped": 339,
+     "meanBytes": 1230
+    },
+    {
+     "sent": 2494,
+     "dropped": 126,
+     "meanBytes": 80
+    }
+   ],
+   "pingRttMs": 100.034
   }
  ]
 }

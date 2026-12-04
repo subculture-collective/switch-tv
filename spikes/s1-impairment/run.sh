@@ -20,6 +20,7 @@
 #   BROWSER  chromium or firefox                           default chromium
 #   SHOTS    screenshots per run, for checking by eye      default 0
 #   RELAY_CC relay congestion control: delay or loss       default delay (BBRv3)
+#   RELAY_GSO relay UDP segmentation offload: true or false default false
 # Needs: web/node_modules (npm ci), .tools/bin (scripts/install-moq.sh), ffmpeg,
 # iproute2 (ip, tc), unshare, nsenter, Playwright browsers.
 set -euo pipefail
@@ -64,10 +65,12 @@ in_client ip link set lo up
 in_client ip addr add "$client_ip/24" dev veth-cli
 in_client ip link set veth-cli up
 
-# GSO is off so netem delays and drops single datagrams. With it on, the relay
-# hands the veth multi-datagram super-packets and netem drops them whole.
+# With GSO on, the relay hands the veth multi-datagram super-packets, which
+# netem would delay and drop whole. So it is off by default; with RELAY_GSO=true
+# a tbf qdisc above netem splits them back into datagrams.
+gso="${RELAY_GSO:-false}"
 MOQ_LISTEN="$relay_ip:$relay_port" MOQ_WEB_HTTP_LISTEN="$relay_ip:$relay_port" \
-  MOQ_QUIC_GSO=false MOQ_QUIC_CONGESTION_CONTROL="${RELAY_CC:-delay}" \
+  MOQ_QUIC_GSO="$gso" MOQ_QUIC_CONGESTION_CONTROL="${RELAY_CC:-delay}" \
   "$root/.tools/bin/moq-relay" "$root/dev/relay.toml" >"$out/relay.log" 2>&1 &
 relay=$!
 for _ in $(seq 50); do
@@ -110,12 +113,19 @@ netem_args() {
 impair() {
   local args
   args="$(netem_args "$1")"
-  tc qdisc del dev veth-srv root 2>/dev/null || true
-  in_client tc qdisc del dev veth-cli root 2>/dev/null || true
+  netem_on veth-srv "$args"
+  in_client bash -c "$(declare -f netem_on); gso=$gso; netem_on veth-cli '$args'"
+}
+netem_on() {
+  local dev="$1" at=(root)
+  tc qdisc del dev "$dev" root 2>/dev/null || true
+  if [[ "$gso" == true ]]; then
+    # A burst of one frame makes tbf segment anything larger; 1 Gbps never limits.
+    tc qdisc add dev "$dev" root handle 1: tbf rate 1gbit burst 1600 limit 10000000
+    at=(parent 1:1)
+  fi
   # shellcheck disable=SC2086 # netem arguments are separate words
-  tc qdisc add dev veth-srv root netem limit 10000 $args
-  # shellcheck disable=SC2086
-  in_client tc qdisc add dev veth-cli root netem limit 10000 $args
+  tc qdisc add dev "$dev" "${at[@]}" netem limit 10000 $2
 }
 
 # measure <mode> <cell> <player-delay> <run-label>
@@ -123,13 +133,14 @@ measure() {
   local mode="$1" cell="$2" delay="$3" label="$4"
   local name="${BROWSER:-chromium}-$cell-$delay-$mode-$label"
   [[ "${RELAY_CC:-delay}" == delay ]] || name="$name-cc${RELAY_CC}"
+  [[ "$gso" == false ]] || name="$name-gso"
   impair "$cell"
   local load
   load="$(cut -d' ' -f1 /proc/loadavg)"
   in_client "$S1_NODE" "$here/measure.mjs" --mode "$mode" --url "http://127.0.0.1:$web_port/" \
     --cert "$cert" --browser "${BROWSER:-chromium}" --delay "$delay" --cell "$cell" \
     --netem "$(netem_args "$cell")" --window "${WINDOW:-60}" --count "${TTFF_N:-10}" \
-    --shots "${SHOTS:-0}" --load "$load" --relay-cc "${RELAY_CC:-delay}" --out "$out/$name" ||
+    --shots "${SHOTS:-0}" --load "$load" --relay-cc "${RELAY_CC:-delay}" --relay-gso "$gso" --out "$out/$name" ||
     echo "run: $name failed" >&2
   {
     echo "# server -> client"
