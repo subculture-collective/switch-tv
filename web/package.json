@@ -1,0 +1,24 @@
+{
+  "name": "switch-tv-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "format": "biome check --write .",
+    "lint": "biome ci . && tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@moq/watch": "0.6.6"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.64.1",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}
