@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>switch-tv watch</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        background: #000;
+        color: #ddd;
+        font-family: system-ui, sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        max-width: 1280px;
+        height: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>switch-tv</h1>
+    <moq-watch muted>
+      <canvas></canvas>
+    </moq-watch>
+    <script type="module" src="/src/watch.ts"></script>
+  </body>
+</html>

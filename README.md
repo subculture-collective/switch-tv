@@ -1,0 +1,67 @@
+# switch-tv
+
+A live streaming platform built on Media over QUIC (MoQ). The design and delivery
+plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far there is
+a walking skeleton: a local relay plays a test pattern into a watch page.
+
+| Directory | Contents |
+|---|---|
+| `services/` | Rust workspace for the media services |
+| `control/` | Go module for the control plane |
+| `web/` | TypeScript web app (watch page) |
+| `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
+| `spikes/` | Time-boxed experiments |
+
+## Requirements
+
+Linux (x86_64 or aarch64) with `make`, `curl`, `ffmpeg` (with libx264 and
+drawtext), Rust through `rustup`, Go 1.27, and Node 26 with npm
+(`web/.node-version`).
+
+## Run
+
+```sh
+make dev
+```
+
+This installs the web dependencies and the pinned MoQ binaries, then starts
+moq-relay, a 720p30 test-pattern publisher (broadcast `test.hang`) and the web
+app, all on 127.0.0.1. Open <http://127.0.0.1:5180/> in Chromium. Ctrl-C stops
+all three.
+
+| Variable | Default |
+|---|---|
+| `RELAY_PORT` | `4480` (UDP and TCP) |
+| `WEB_PORT` | `5180` |
+| `BROADCAST` | `test.hang` |
+| `RELAY_BIN`, `MOQ_BIN` | `.tools/bin/moq-relay`, `.tools/bin/moq` |
+
+For example, `RELAY_PORT=4600 WEB_PORT=5600 make dev`.
+
+## Check
+
+```sh
+make check   # format check, lint and tests: Rust, Go, TypeScript
+make e2e     # starts the stack and checks in headless Chromium that video plays
+make fmt     # apply formatters
+```
+
+`make e2e` uses ports 4490 and 5190 (`E2E_RELAY_PORT`, `E2E_WEB_PORT`) and
+downloads Playwright's Chromium on first use. On a fresh machine its system
+libraries may need `cd web && npx playwright install-deps chromium`.
+GitHub Actions runs both targets.
+
+## Pinned MoQ versions
+
+| Component | Version | Pinned in |
+|---|---|---|
+| moq-relay (release binary) | 0.17.19 | `scripts/install-moq.sh` |
+| moq-cli, the `moq` command (release binary) | 0.14.20 | `scripts/install-moq.sh` |
+| `@moq/watch` (player) | 0.6.6 | `web/package.json` |
+| `@moq/hang`, `@moq/net` (via `@moq/watch`) | 0.5.4, 0.4.8 | `web/package-lock.json` |
+
+Publisher, relay and player negotiate `moq-lite-06`. Upgrade these together and
+rerun `make e2e`.
+
+The published npm packages install and run as they are. The Nix-built
+`@moq/libav` workaround from spike S1 is only needed in the upstream checkout.

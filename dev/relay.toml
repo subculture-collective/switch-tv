@@ -1,0 +1,14 @@
+# Local development relay: self-signed certificate, no authentication.
+# scripts/dev.sh sets the listen addresses (loopback only).
+
+[log]
+level = "info"
+
+[listen]
+# The player and publisher trust this certificate through its fingerprint,
+# served at /certificate.sha256 on the HTTP listener.
+tls.generate = ["localhost"]
+
+[auth]
+# Anonymous publish and subscribe on every broadcast.
+public = "**"
