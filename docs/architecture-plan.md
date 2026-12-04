@@ -1,0 +1,263 @@
+# switch-tv architecture and delivery plan
+
+Status: draft, 2026-12-04. Facts about MoQ, browsers and vendors were checked on that date; recheck them at each phase gate, because the MoQ drafts change every few months.
+
+## 1. Goal
+
+A live streaming platform that hosts many concurrent streams, with chat, and serves from a few hundred to 300,000 concurrent viewers. It uses three delivery tiers. MoQ (Media over QUIC) is the default tier for capable viewers from the start, not a later add-on, and LL-HLS backs it up.
+
+### Targets
+
+| Measure | Target |
+|---|---|
+| Concurrent viewers, platform total | 300,000 |
+| Concurrent viewers, single stream | 300,000 (worst case: one huge event) |
+| Concurrent live streams | Hundreds; size the transcode pool per phase |
+| Latency, Stage tier (WebRTC) | under 300 ms |
+| Latency, Live tier (MoQ) | 0.3–1 s |
+| Latency, Fallback tier (LL-HLS) | 2–4 s |
+| Startup time | under 1.5 s on MoQ, under 3 s on LL-HLS |
+| Chat delivery | under 500 ms after the matching video frame is shown |
+
+### Out of scope for now
+
+- DRM. WebCodecs cannot play encrypted media, so DRM content would have to use the LL-HLS tier only. Add it later if licensed content requires it.
+- Native mobile and TV apps. Browsers come first; the player design keeps native apps possible.
+- Monetisation, payouts and ads.
+
+## 2. The three tiers
+
+| Tier | Who uses it | Protocol | Latency | Scale |
+|---|---|---|---|---|
+| **Stage** | Streamer, co-hosts, invited guests, small interactive rooms | WebRTC through an SFU | under 300 ms | Tens to low hundreds per room |
+| **Live** (default) | Every viewer whose browser and network support it | MoQ over WebTransport (QUIC), with a WebSocket transport where the relay supports it | 0.3–1 s | Full scale, through relays |
+| **Fallback** | iOS/macOS below 26.4, networks that block UDP, DRM content, viewers whose MoQ session fails | LL-HLS (CMAF) through a CDN | 2–4 s | Full scale, through CDN |
+
+The player picks the tier itself. Viewers never choose a protocol. The only visible difference is a latency indicator.
+
+## 3. System overview
+
+```
+             ┌─────────────── Stage tier (WebRTC SFU) ───────────────┐
+ Guests ────►│  SFU room  ──►  Compositor (mixes guests into one feed) │
+             └──────────────────────────┬─────────────────────────────┘
+                                        │ program feed
+ Streamer ──► Ingest gateway ───────────┤
+  (WHIP / SRT / RTMP / MoQ)             ▼
+                              Transcoder (ABR ladder, GPU)
+                                        │  one encode
+                                        ▼
+                              Packager: CMAF chunks + MoQ catalog
+                                   │                    │
+                    MoQ publisher  │                    │  LL-HLS origin
+                                   ▼                    ▼
+                   MoQ relay mesh (Cloudflare +   Origin shield ──► CDN(s)
+                   own relays on bare metal)            │
+                                   │                    │
+                                   └──── Player ────────┘
+                                (picks MoQ or LL-HLS, switches on failure)
+
+ Chat:  Client ⇄ WebSocket gateways ⇄ NATS (sharded pub/sub) ⇄ chat service ⇄ moderation
+ Control plane: accounts, stream keys, relay/CDN tokens, directory, viewer counts, VOD
+```
+
+### Design rules
+
+1. **Encode once, deliver many ways.** The transcoder produces one CMAF ladder. LL-HLS and MoQ both carry those same chunks, so adding or dropping a tier never touches encoding.
+2. **Protocols live at the edges.** Ingest adapters convert every input into one internal form. Delivery adapters convert that form into each output. The core knows nothing about RTMP, WHIP, HLS or MoQ.
+3. **Every delivery path has a fallback.** MoQ falls back to LL-HLS. Each relay vendor is backed by the other. Each CDN is backed by a second CDN once traffic justifies it.
+4. **Pin MoQ versions.** Record which draft (IETF moq-transport version, or moq-lite version) each component speaks, and upgrade them together behind a feature flag.
+
+## 4. Components
+
+### 4.1 Ingest gateway
+
+- **WHIP** (WebRTC ingest): OBS 30 and later supports it natively. Sub-second first hop. This is the preferred ingest.
+- **SRT**: for hardware encoders and poor networks. Handles packet loss better than RTMP.
+- **RTMP**: compatibility for older tools. Adds about a second of latency.
+- **MoQ ingest** (experimental): the moq-dev OBS plugin publishes directly over MoQ. Its prebuilt binaries cover macOS and Windows only, and are unsigned. Offer it as an opt-in beta.
+- Every input is authenticated by a stream key. The gateway normalises timestamps and adds a wall-clock capture time to each frame. Chat sync depends on it (section 4.8).
+
+Candidates: MediaMTX or OvenMediaEngine for WHIP/SRT/RTMP; moq-rs for MoQ ingest.
+
+### 4.2 Transcoder
+
+- GPU encode (NVENC; Intel QSV as a cheaper option). FFmpeg or GStreamer pipelines, one worker per stream, scheduled across a pool.
+- Starting ladder: 1080p60 6 Mbps, 720p60 3.5 Mbps, 480p 1.5 Mbps, 360p 0.8 Mbps, audio-only. H.264 for every rung. Add AV1 rungs when GPU capacity allows; AV1 cuts bandwidth by about 30% for viewers who can decode it.
+- Low-latency settings: no B-frames, 1 s GOP, closed GOPs aligned across all rungs. MoQ groups and LL-HLS segments both start on these keyframes.
+- Partner streams may pass through untranscoded ("source only") to save GPU time; their viewers get no quality switching.
+
+### 4.3 Packager
+
+- Cuts each rung into CMAF chunks. LL-HLS parts are about 333 ms; MoQ objects are one frame (LOC) or one chunk (CMAF), depending on the format chosen in spike S2.
+- Writes two outputs from the same chunks:
+  - an LL-HLS playlist with `EXT-X-PROGRAM-DATE-TIME`, served from the origin;
+  - a MoQ catalog listing the tracks (video rungs, audio, captions, chat), published to the relays.
+- MoQ media format: choose in spike S2 between
+  - **hang / moq-lite** (moq-dev project): most complete open-source stack today, with relay, player, OBS plugin and CLI. Its protocol is an individual IETF draft (`draft-lcurley-moq-lite`), not the working group draft.
+  - **IETF MSF with LOC or CMSF packaging** (`draft-ietf-moq-msf`, `draft-ietf-moq-cmsf`): the working-group direction, which Cloudflare and other vendors will converge on. Fewer finished open-source parts.
+  - Recommendation: start on hang/moq-lite to ship the spikes fast, keep the packager's MoQ output behind an interface, and plan a switch to MSF/CMSF once the working group drafts settle and Cloudflare supports them.
+
+### 4.4 MoQ relay mesh
+
+- **Managed:** Cloudflare's MoQ relay network (330+ cities). Provisioned relays with access tokens are available through an API. As of 2026-12-04 there is no published production price, and one source says the public relay ran an older draft without authentication. Confirm both before relying on it.
+- **Self-hosted:** `moq-relay` (moq-rs) clusters on bare-metal servers with unmetered or flat-rate bandwidth, in three to five regions to start. Relays form a tree: origin relay per region, edge relays below it.
+- Run both. The control plane hands each viewer a relay URL and a signed token, picked by region, vendor health and cost. If one vendor fails, new sessions go to the other.
+- Authentication: short-lived JWT per viewer, scoped to one broadcast. The relay checks it on subscribe.
+
+### 4.5 LL-HLS delivery
+
+- Origin: the packager writes to an origin service (a small Go/Rust server, or OvenMediaEngine's LL-HLS output) behind an origin shield.
+- CDN: start with one CDN that supports LL-HLS blocking playlist reloads and preload hints (Cloudflare, Fastly, Akamai, Bunny, CDN77). Add a second CDN at phase 3 and steer between them by cost and error rate.
+- Tokenised URLs so streams cannot be hot-linked.
+
+### 4.6 Stage tier (WebRTC)
+
+- LiveKit (self-hosted or LiveKit Cloud) for rooms: the streamer and guests talk in under 300 ms.
+- A compositor (LiveKit Egress, or a GStreamer pipeline) mixes the room into one program feed and sends it to the transcoder like any other ingest.
+- Optional "front row": up to a few hundred viewers subscribe to the room directly for the lowest latency. Useful for auctions, Q&A and games. Charge or limit it; it is the most expensive tier per viewer.
+
+### 4.7 Player (web)
+
+- One player component with two engines:
+  - **MoQ engine:** WebTransport + WebCodecs decode + canvas or `VideoFrame` rendering, built on hang's player or our own.
+  - **LL-HLS engine:** hls.js in low-latency mode; native playback in Safari.
+- Tier selection on start:
+  1. If `WebTransport` and `VideoDecoder` exist and the stream is not DRM, try MoQ with a 1.5 s timeout.
+  2. Otherwise, or on timeout, start LL-HLS.
+  3. During playback, after repeated stalls on MoQ, switch to LL-HLS at the next keyframe and try MoQ again later.
+- Quality switching: the MoQ engine subscribes to one rung at a time and switches rungs at group (keyframe) boundaries based on measured throughput.
+- Latency control: keep a target buffer (for example 300 ms on MoQ, 2.5 s on LL-HLS), and speed playback up or down by up to 5% to hold it.
+- Report QoE (section 4.10) from both engines in the same format.
+
+### 4.8 Chat and live events
+
+- **Transport:** WebSocket gateways in each region. Centrifugo is the first choice (off the shelf, handles history and presence). NATS JetStream underneath, sharded by channel.
+- **Fan-out at scale:** gateways batch outgoing messages every 100–250 ms. Above a set rate per channel (for example 30 messages a second), clients receive a sample plus a count. Slow mode and per-user rate limits are channel settings.
+- **Moderation:** every message passes a moderation step before fan-out: blocklists, ban and timeout checks, link rules, and an optional model-based classifier that holds messages for review. Moderator actions (delete, ban) are themselves messages on the channel.
+- **Storage:** messages go to a log (NATS stream) and then to Postgres for the hot window; ScyllaDB or object storage if volume demands it.
+- **Sync with video:** every message carries the server receive time. The player knows the capture time of the frame on screen (from section 4.1), and holds each message until that frame time passes. Viewers 3 s behind on LL-HLS and 0.5 s behind on MoQ both see chat line up with the video.
+- **Experiment (cutting-edge):** publish chat and reactions as a MoQ track alongside the video, so MoQ viewers get chat through the same relays with no WebSocket connection. Keep WebSocket as the write path and the fallback read path. Run this only after the main chat system works; spike S5.
+
+### 4.9 Control plane
+
+- Accounts, roles (viewer, streamer, moderator, admin), stream keys.
+- Stream directory and live status.
+- Session broker: issues MoQ relay tokens, CDN URLs and Stage room tokens; picks vendor and region.
+- Viewer counts: players send a heartbeat every 30 s; counts are aggregated per stream in Redis or ClickHouse.
+- VOD and clips: the packager also writes CMAF chunks to object storage; a recording is a playlist over them. Clips are byte ranges of the same files.
+
+### 4.10 Observability
+
+- QoE events from players: startup time, rebuffer ratio, current latency, tier, rung, errors. Send them to ClickHouse; use CMCD headers on the LL-HLS path.
+- Server metrics: Prometheus for ingest, transcode, relays, origin, chat gateways.
+- Dashboards per tier: share of viewers on MoQ versus LL-HLS, and why viewers fell back. That share is the main signal for how far MoQ can be trusted.
+- Synthetic viewers in each region that play a test stream all day and alert on latency or failures.
+
+## 5. Latency budget (Live tier)
+
+| Step | Budget |
+|---|---|
+| Capture and encode at the streamer | 50–150 ms |
+| First hop (WHIP or SRT) | 30–100 ms |
+| Transcode | 100–250 ms |
+| Packaging and publish | 10–50 ms |
+| Relay hops (2–3) | 20–100 ms |
+| Player jitter buffer and decode | 150–300 ms |
+| **Total** | **about 0.4–0.95 s** |
+
+Transcoding is the biggest controllable cost. Source-only streams skip it.
+
+## 6. Cost model
+
+Assumptions: average delivered bitrate 2.5 Mbps, so about 1.125 GB per viewer-hour. These are planning estimates, not quotes.
+
+| Item | Unit cost (estimate) | At 300k viewers for one hour |
+|---|---|---|
+| Delivery, CDN at large committed volume | $0.005–0.02 / GB | $1,700–6,800 |
+| Delivery, CDN at list price | $0.03–0.08 / GB | $10,000–27,000 |
+| Delivery, Cloudflare MoQ | not published | unknown |
+| Delivery, own relays on bare metal | flat monthly per 10–25 Gbps port | needs about 750 Gbps at peak plus 30% headroom; get quotes |
+| Stage tier, managed WebRTC | about $0.05 / GB and up | apply only to the small front-row audience |
+| Transcode | about one GPU per 10–20 streams for a full H.264 ladder | scales with streams, not viewers |
+| Chat | a few gateway servers per 100k connections | small next to delivery |
+
+What this means:
+
+- Delivery is 80–95% of the running cost at scale, whatever the protocol. Negotiated bandwidth decides profitability.
+- Own MoQ relays on flat-rate bandwidth are the main way to beat CDN prices. They are worth it once average traffic stays high; peaks can spill to Cloudflare or the CDN.
+- AV1 rungs cut delivery cost by about 30% for viewers who can decode AV1. That GPU spend pays back quickly at scale.
+
+## 7. Phased plan
+
+Each phase ends with a gate: measured results checked against its exit criteria before the next phase starts.
+
+### Phase 0: spikes (3–4 weeks)
+
+| Spike | Question | Done when |
+|---|---|---|
+| S1 | Does OBS → moq-relay → browser work end to end at under 1 s? | Measured glass-to-glass latency on 3 browsers, including Safari 26.4+ |
+| S2 | Which MoQ format: hang/moq-lite or MSF with LOC/CMSF? | Written decision with interop results against Cloudflare's relay |
+| S3 | Can one encode feed both LL-HLS and MoQ? | One FFmpeg/GStreamer pipeline drives both players from the same chunks |
+| S4 | How many test viewers fail MoQ and need LL-HLS? | Fallback rate measured from home, mobile and corporate networks |
+| S5 | Does chat as a MoQ track work? | Prototype with timing compared against WebSocket |
+| S6 | Does Cloudflare's provisioned relay support token auth and our draft version? | Written answer, plus pricing if published |
+
+### Phase 1: single-region MVP (6–8 weeks)
+
+- WHIP and SRT ingest, GPU transcode, packager with both outputs, one relay region, one CDN.
+- Player with both engines and automatic fallback.
+- Chat on Centrifugo with moderation basics, synced to video.
+- Accounts, stream keys, directory.
+- Exit: 10 concurrent streams and 1,000 synthetic viewers with p95 latency under 1 s on MoQ and under 4 s on LL-HLS, and a fallback rate recorded.
+
+### Phase 2: product features (6–8 weeks)
+
+- Stage tier on LiveKit with compositor; front-row option.
+- VOD, clips, viewer counts, QoE dashboards.
+- Moderator tools, slow mode, rate limits.
+- Exit: a real streamer runs a 3-hour show with guests and no manual intervention.
+
+### Phase 3: scale to 10–30k (6–8 weeks)
+
+- Relays in three to five regions; Cloudflare relay as the second vendor.
+- Session broker picks relay and CDN by region and health.
+- Second CDN; CDN contract negotiation.
+- AV1 rungs.
+- Load test: 30k synthetic viewers on one stream, and 200 concurrent streams.
+- Exit: load test passes; losing one relay vendor or one region moves viewers without a visible outage.
+
+### Phase 4: scale to 300k (8–12 weeks)
+
+- Relay tree sized for about 1 Tbps; capacity contracts in place.
+- Chat sharding and sampling tested at 300k connections in one channel.
+- Chaos tests: kill relays, a CDN, a chat shard, a transcoder mid-stream.
+- Migrate to the IETF MoQ drafts if S2 chose moq-lite and the working group drafts have settled.
+- Exit: 300k synthetic viewers on one stream, with chat at 50 messages a second, within targets.
+
+## 8. Risks
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| MoQ drafts change incompatibly | Relays and players break on upgrade | Pin versions, upgrade all parts together, keep MoQ behind an interface |
+| UDP blocked on some networks | Those viewers cannot use MoQ | LL-HLS fallback; WebSocket transport where the relay supports it |
+| Cloudflare MoQ lacks auth or a price | Cannot use it in production | Own relays are the primary path; Cloudflare is a second vendor |
+| WebCodecs decode drains mobile batteries faster than native video playback | Complaints on phones | Measure in S1; default phones to LL-HLS if the difference is large |
+| No DRM on the MoQ path | Licensed content cannot use MoQ | DRM streams use LL-HLS only |
+| Bandwidth cost at 300k | Losses on large events | Committed CDN volume, own relays, AV1, P2P offload later |
+| Small team running three delivery paths | Operational load | Shared packager and observability; Stage stays on LiveKit, not custom code |
+
+## 9. Decisions for the owner
+
+1. Budget ceiling per 1,000 viewer-hours. This decides how much own relay capacity to build versus rent.
+2. Hosting: whether Phase 0 and 1 run on the homelab. A 1 Gbps uplink serves about 300 viewers at 3 Mbps, enough for spikes and the MVP but not for public launch.
+3. Whether DRM or licensed content is planned. If so, the LL-HLS path needs DRM work in Phase 2.
+4. Languages: the plan assumes Rust for media services (the MoQ stack is Rust), TypeScript for web and player, and Go for the control plane alongside Centrifugo.
+
+## 10. Sources
+
+- MoQ production status and outlook: [Fora Soft, MoQ production status 2026](https://www.forasoft.com/blog/article/media-over-quic-moq-streaming-2026); [Fora Soft, MoQ architecture and status](https://www.forasoft.com/learn/video-streaming/articles-streaming/media-over-quic-moq) (vendor sources; figures unverified)
+- Cloudflare MoQ: [MoQ launch post](https://blog.cloudflare.com/moq/), [provisioned relays API](https://blog.cloudflare.com/moq-relays/), [docs](https://developers.cloudflare.com/moq/index.md), [Realtime pricing](https://developers.cloudflare.com/realtime/pricing/)
+- moq-dev stack: [repository](https://github.com/moq-dev/moq), [docs](https://doc.moq.dev/), [OBS plugin](https://doc.moq.dev/bin/obs), [MoQBS post](https://moq.dev/blog/moqbs), [draft-lcurley-moq-lite-04](https://www.ietf.org/archive/id/draft-lcurley-moq-lite-04.html)
+- IETF formats: [draft-ietf-moq-msf](https://www.ietf.org/archive/id/draft-ietf-moq-msf-01.html), [draft-ietf-moq-cmsf](https://datatracker.ietf.org/doc/html/draft-ietf-moq-cmsf/), [draft-einarsson-moq-locmaf](https://datatracker.ietf.org/doc/html/draft-einarsson-moq-locmaf)
+- Browser support: [Safari 26.4 (9to5Mac)](https://9to5mac.com/2026/03/24/apple-details-safari-26-4-with-44-new-features-191-bug-fixes-more/), [Can I use: WebTransport](https://caniuse.com/mdn-api_webtransport), [WebTransport Baseline (WebRTC.ventures)](https://webrtc.ventures/2026/04/webtransport-is-now-baseline-what-it-means-for-real-time-media/)
