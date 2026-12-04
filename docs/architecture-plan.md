@@ -100,6 +100,7 @@ Homelab MVP (decided in S3): MediaMTX produces LL-HLS from `moq export ts` copie
   - **hang / moq-lite** (moq-dev project): most complete open-source stack today, with relay, player, OBS plugin and CLI. Its protocol is an individual IETF draft (`draft-lcurley-moq-lite`), not the working group draft.
   - **IETF MSF with LOC or CMSF packaging** (`draft-ietf-moq-msf`, `draft-ietf-moq-cmsf`): the working-group direction, which Cloudflare and other vendors will converge on. Fewer finished open-source parts.
   - Recommendation: start on hang/moq-lite to ship the spikes fast, keep the packager's MoQ output behind an interface, and plan a switch to MSF/CMSF once the working group drafts settle and Cloudflare supports them.
+  - **Decided in S2 (2026-12-04):** moq-lite (`moq-lite-06`) with the hang catalog for our own paths; the relay keeps moq-transport drafts 18/20/22 enabled for third parties. The moq-dev stack already reads and writes MSF (`.msf` broadcasts) and LOC, so moving later is mostly a player catalog change. MediaMTX v1.22.1 and moq-relay could not exchange a broadcast in either direction on draft 22. See [spikes/s2-format](../spikes/s2-format/README.md).
 
 ### 4.4 MoQ relay mesh
 
@@ -201,7 +202,7 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 | Spike | Question | Done when |
 |---|---|---|
 | S1 | Does OBS → moq-relay → browser work end to end at under 1 s? | Measured glass-to-glass latency on 3 browsers, including Safari 26.4+. **Partly done 2026-12-04:** about 0.19 s in Chromium and 0.13–0.16 s in Firefox on loopback; Safari and real networks still to test. See [spikes/s1-moq-latency](../spikes/s1-moq-latency/README.md) |
-| S2 | Which MoQ format: hang/moq-lite or MSF with LOC/CMSF? | Written decision with interop results against Cloudflare's relay |
+| S2 | Which MoQ format: hang/moq-lite or MSF with LOC/CMSF? | Written decision with interop results against Cloudflare's relay. **Done 2026-12-04:** moq-lite + hang; interop tested against MediaMTX (failed both ways); Cloudflare left to S6. See [spikes/s2-format](../spikes/s2-format/README.md) |
 | S3 | Can one encode feed both LL-HLS and MoQ? | One FFmpeg/GStreamer pipeline drives both players from the same chunks. **Done 2026-12-04:** moq CLI for ingest and transcode, MediaMTX for LL-HLS (about 1.8 s). See [spikes/s3-pipeline](../spikes/s3-pipeline/README.md) |
 | S4 | How many test viewers fail MoQ and need LL-HLS? | Fallback rate measured from home, mobile and corporate networks |
 | S5 | Does chat as a MoQ track work? | Prototype with timing compared against WebSocket |
