@@ -1,12 +1,12 @@
 # switch-tv
 
 A live streaming platform built on Media over QUIC (MoQ). The design and delivery
-plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far there is
-a walking skeleton: a local relay plays a test pattern into a watch page.
+plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far a local
+relay plays a test pattern, or a WHIP or SRT stream, into a watch page.
 
 | Directory | Contents |
 |---|---|
-| `services/` | Rust workspace for the media services |
+| `services/` | Rust workspace for the media services, and the [ingest gateway](services/ingest/README.md) |
 | `control/` | Go module for the control plane |
 | `web/` | TypeScript web app (watch page) |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
@@ -14,8 +14,8 @@ a walking skeleton: a local relay plays a test pattern into a watch page.
 
 ## Requirements
 
-Linux (x86_64 or aarch64) with `make`, `curl`, `ffmpeg` (with libx264 and
-drawtext), Rust through `rustup`, Go 1.27, and Node 26 with npm
+Linux (x86_64 or aarch64) with `make`, `curl`, `ffmpeg` (with libx264,
+drawtext and libsrt), Rust through `rustup`, Go 1.27, and Node 26 with npm
 (`web/.node-version`).
 
 ## Run
@@ -38,17 +38,22 @@ all three.
 
 For example, `RELAY_PORT=4600 WEB_PORT=5600 make dev`.
 
+To go live from OBS or ffmpeg, run `make ingest` in a second terminal and open
+<http://127.0.0.1:5180/?broadcast=live.hang>. URLs and encoder settings are in
+[services/ingest](services/ingest/README.md).
+
 ## Check
 
 ```sh
 make check   # format check, lint and tests: Rust, Go, TypeScript
-make e2e     # starts the stack and checks in headless Chromium that video plays
+make e2e     # starts the stack and ingest; checks playback in headless Chromium
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490 and 5190 (`E2E_RELAY_PORT`, `E2E_WEB_PORT`) and
-downloads Playwright's Chromium on first use. On a fresh machine its system
-libraries may need `cd web && npx playwright install-deps chromium`.
+`make e2e` uses ports 4490, 5190 and 4491–4496 (`E2E_RELAY_PORT`,
+`E2E_WEB_PORT`, `E2E_INGEST_PORT`) and downloads Playwright's Chromium on first
+use. On a fresh machine its system libraries may need
+`cd web && npx playwright install-deps chromium`.
 GitHub Actions runs both targets.
 
 ## Pinned MoQ versions

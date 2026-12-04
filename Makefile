@@ -1,4 +1,7 @@
-.PHONY: dev check check-rust check-go check-web e2e fmt
+# Ingest streams as <name>.hang:<srt-port>:<whip-port>, separated by spaces.
+STREAMS ?= live.hang:4481:4482
+
+.PHONY: dev ingest check check-rust check-go check-web e2e fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -9,6 +12,11 @@ $(web_deps): web/package.json web/package-lock.json
 dev: $(web_deps)
 	scripts/install-moq.sh
 	scripts/dev.sh
+
+# Ingest listeners for the relay `make dev` runs. See services/ingest/README.md.
+ingest:
+	scripts/install-moq.sh
+	services/ingest/ingest.sh $(STREAMS)
 
 check: check-rust check-go check-web
 
