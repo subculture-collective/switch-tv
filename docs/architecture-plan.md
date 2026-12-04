@@ -203,7 +203,7 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 
 | Spike | Question | Done when |
 |---|---|---|
-| S1 | Does OBS → moq-relay → browser work end to end at under 1 s? | Measured glass-to-glass latency on 3 browsers, including Safari 26.4+. **Partly done 2026-12-04:** about 0.19 s in Chromium and 0.13–0.16 s in Firefox on loopback; Safari and real networks still to test. See [spikes/s1-moq-latency](../spikes/s1-moq-latency/README.md) |
+| S1 | Does OBS → moq-relay → browser work end to end at under 1 s? | Measured glass-to-glass latency on 3 browsers, including Safari 26.4+. **Partly done 2026-12-04:** about 0.19 s in Chromium and 0.13–0.16 s in Firefox on loopback; Safari and real networks still to test. See [spikes/s1-moq-latency](../spikes/s1-moq-latency/README.md). **Emulated loss 2026-12-04:** 0.3–0.65 s with 50–150 ms delay and up to 1% loss; playback often breaks down at 3% loss and above. See [spikes/s1-impairment](../spikes/s1-impairment/README.md) |
 | S2 | Which MoQ format: hang/moq-lite or MSF with LOC/CMSF? | Written decision with interop results against Cloudflare's relay. **Done 2026-12-04:** moq-lite + hang; interop tested against MediaMTX (failed both ways); Cloudflare left to S6. See [spikes/s2-format](../spikes/s2-format/README.md) |
 | S3 | Can one encode feed both LL-HLS and MoQ? | One FFmpeg/GStreamer pipeline drives both players from the same chunks. **Done 2026-12-04:** moq CLI for ingest and transcode, MediaMTX for LL-HLS (about 1.8 s). See [spikes/s3-pipeline](../spikes/s3-pipeline/README.md) |
 | S4 | How many test viewers fail MoQ and need LL-HLS? | Fallback rate measured from home, mobile and corporate networks |

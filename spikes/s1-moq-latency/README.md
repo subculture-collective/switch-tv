@@ -36,8 +36,7 @@ Accuracy is about ±35 ms: one video frame at 30 fps, plus the page clock updati
 ## Not yet done
 
 - Safari 26.4+ on Soyuz (real macOS H.264 decode).
-- A real network path: player on another LAN host, then over the internet, then with packet loss (`tc netem`).
-- Startup time to first frame (the harness only records when the player element appears).
+- A real network path: player on another LAN host, then over the internet. Emulated delay and packet loss, and startup time to first frame, are measured in [part 3](../s1-impairment/README.md).
 - Several viewers and several relays (relay clustering is S3/phase 1 work).
 
 ## Reproduce
