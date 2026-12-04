@@ -34,6 +34,9 @@ publisher sent one only about every 4 s in spike S3.
   `http://127.0.0.1:4482/live.hang`, Bearer Token empty. Settings → Output →
   Output Mode `Advanced` → Streaming: an H.264 encoder, Keyframe Interval `1 s`,
   B-frames `0`.
+  Checked with OBS 33.0.3 as packaged by Arch. Debian's 30.2.3, the OBS PPA's
+  32.2.0 and the official 33.0.3 Ubuntu 26.04 `.deb` have no WHIP plugin
+  (`obs-webrtc`), so with those builds use SRT (not tried from OBS here).
 - **SRT:** the URL must carry a `streamid`. The listener refuses a caller
   without one; its value does not choose the broadcast.
 
@@ -69,7 +72,8 @@ Measured on loopback with moq-cli 0.14.20:
 | How the stream stops | Broadcast ends after |
 |---|---|
 | SRT caller closes the session (ffmpeg stopped) | 0.25 s |
-| WHIP `DELETE` (how OBS stops) | under 0.1 s |
+| WHIP `DELETE` | under 0.1 s |
+| OBS 33.0.3 Stop Streaming (WHIP) | under 0.2 s |
 | SRT caller killed or network lost | about 5 s (SRT idle timeout) |
 | WHIP browser killed or network lost | about 22 s (ICE disconnect) |
 
@@ -87,20 +91,26 @@ track is needed.
 
 **Do not trust `clock` on an ingested broadcast yet.** moq-cli 0.14.20 advertises
 it but publishes ingested frames on other timelines. Time computed for the newest
-frame, minus the time it was read:
+frame, minus the time it was read, on loopback:
 
 | Ingest | moq-cli 0.14.20 | moq-dev `650aae7` |
 |---|---|---|
 | SRT from ffmpeg | −8.5 s (source PTS passed through) | within 0.5 s |
-| WHIP from Chromium | −10 s on audio (timeline starts at zero) | within 0.1 s (VP8) |
+| WHIP from Chromium (audio) | −10 s (timeline starts at zero) | within 0.1 s (VP8) |
+| WHIP from OBS 33.0.3 | decades off (PTS around 10¹⁵ µs) | decades off |
 
-moq-dev fixed this on its main branch
+moq-dev changed ingest timestamps on its main branch
 ([moq-dev/moq#9633](https://github.com/moq-dev/moq/pull/9633), included in
-`650aae7`, the commit spike S3 built), but no release has it. That code also
-moves the mapping to `sync.clock`, which the pinned player does not read. Taking
-it means building the CLI from source or waiting for a release, upgrading CLI,
-relay and player together, and testing the times in the player. Even then the
-time is when ingest placed the frame, not when the camera captured it.
+`650aae7`, the commit spike S3 built), but no release has it, and it does not
+cover OBS. The huge OBS values appear to come from the importer moving WHIP
+tracks onto the time in the sender's RTCP reports; they play normally, since
+audio and video move together. That code also moves the mapping to
+`sync.clock`, which the pinned player does not read.
+
+So delivering this needs the OBS case fixed (upstream, or in a patched build), a
+build from source or a release with both fixes, a joint upgrade of CLI, relay and
+player, and a test of the times in the player. Even then the time is when ingest
+placed the frame, not when the camera captured it.
 
 ## Other limits of moq-cli 0.14.20
 
@@ -116,6 +126,7 @@ time is when ingest placed the frame, not when the camera captured it.
 ## Test
 
 `make e2e` runs [ingest.spec.ts](../../web/e2e/ingest.spec.ts): two ffmpeg SRT
-streams at once, and a Chromium WHIP stream with an H.264-only offer. Each plays
-on the watch page, reaches a `moq` CLI subscriber, and ends within 5 s of being
-stopped.
+streams at once, and a Chromium WHIP stream with an H.264-only offer. It checks
+that SRT and WHIP play on the watch page, that a `moq` CLI subscriber receives
+them, and that stopping ends the broadcast within 5 s. OBS is not part of the
+automated run.
