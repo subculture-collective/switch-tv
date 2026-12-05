@@ -5,7 +5,7 @@ TRANSCODE_STREAMS ?= live.hang
 # Streams to serve as LL-HLS too, marked the same way.
 HLS_STREAMS ?= $(TRANSCODE_STREAMS)
 
-.PHONY: dev ingest chat control transcode packager check check-rust check-go check-transcode check-web check-load e2e e2e-transcode load load-chat probe-alert fmt
+.PHONY: dev ingest chat control stage transcode packager check check-rust check-go check-transcode check-web check-load e2e e2e-transcode load load-chat probe-alert fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -30,6 +30,11 @@ chat:
 # Postgres and controld, the account API. See control/README.md.
 control:
 	deploy/control/dev.sh
+
+# LiveKit for Stage rooms, on loopback. See deploy/stage/README.md.
+stage:
+	scripts/install-livekit.sh
+	deploy/stage/dev.sh
 
 # Rendition ladders on the same relay. See services/transcode/README.md.
 transcode:
@@ -76,6 +81,7 @@ e2e: $(web_deps)
 	scripts/install-moq.sh
 	scripts/install-mediamtx.sh
 	scripts/install-chat.sh
+	scripts/install-livekit.sh
 	cd services && cargo build --release --locked -p switch-tv-packager
 	cd web && npx playwright install chromium
 	cd web && npm run e2e

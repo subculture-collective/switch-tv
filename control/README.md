@@ -79,7 +79,7 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 | Endpoints | Allowed |
 |---|---|
 | `/api/me`, `/api/chat/token`, `/api/passkeys…` | any signed-in user |
-| `/api/stream-key` | streamer, admin |
+| `/api/stream-key`, `/api/stage/room`, `/api/stage/invites` | streamer, admin |
 | `/api/moderation/…` | moderator, admin |
 | `/api/admin/…` | admin |
 
@@ -117,6 +117,10 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `PUT /api/admin/users/{id}/role` | `role` | 200 user |
 | `GET /api/stream-key` | | `broadcast`, and `created_at` or null if there is no key |
 | `POST /api/stream-key` | | 201 `broadcast`, `created_at` and `key`; replaces any old key |
+| `POST /api/stage/room` | | 200 `room`, `url`, `token`, `identity`, `expires_at`: the streamer joins their own room; see [Stage](#stage) |
+| `POST /api/stage/invites` | `expires_in` (seconds, optional) | 201 `room`, `invite_url`, `expires_at` |
+| `DELETE /api/stage/invites` | | 204; every invite link of the streamer stops working |
+| `POST /api/stage/join` | `invite`, `name` | 200 as `/api/stage/room`, as a guest; 403 for an unknown, revoked or expired invite; needs no session |
 | `GET /api/session?broadcast=NAME` | | `broadcast`, `relay_url`, `token`, `expires_at`, `expires_in` (seconds) and `hls_url` if configured; see [Relay sessions](#relay-sessions) |
 
 `credential` is the browser's `PublicKeyCredential.toJSON()`. A user is `id`,
@@ -288,6 +292,41 @@ RELAY_SIGNING_KEY=$PWD/.tools/relay-signing.jwk make control
 RELAY_SIGNING_KEY=$PWD/.tools/relay-signing.jwk make dev   # in another terminal
 ```
 
+## Stage
+
+Stage rooms are LiveKit rooms where a streamer talks with guests in under 300 ms
+(spike S7). LiveKit admits only holders of a token signed with its API secret,
+and `controld` issues them, in `auth/stage.go` and `internal/livekit`:
+
+- Each streamer or admin has one room, named after them in lower case. LiveKit
+  makes it when the first participant joins.
+- `POST /api/stage/invites` makes an invite link,
+  `<PUBLIC_URL>/stage.html#invite=<token>`. The token is random (256 bits) and
+  stored as its SHA-256. The link works for anyone who has it until it expires,
+  after an hour by default (5 minutes to 24 hours with `expires_in`), or until
+  the streamer revokes their links. A streamer who loses the role loses their
+  links too.
+- `POST /api/stage/join` turns a valid invite into a guest token. Guests need no
+  account; they pick a name with the same rules as display names, and each join
+  gets a new identity (`guest-…`). Refusals are 403, and the endpoint has the
+  same per-address limit as sign-in.
+- Join tokens last 10 minutes, which is how long they may wait before they are
+  used. LiveKit renews them while the participant stays, so an invite that
+  expires or is revoked stops new guests only; the room's own limit (10
+  participants in [deploy/stage](../deploy/stage/README.md)) bounds a leaked link.
+- What a token allows depends on its role:
+
+  | Role | Publishes | Seen by others | Issued |
+  |---|---|---|---|
+  | `streamer` | camera, microphone, screen share, data | yes | to the streamer |
+  | `guest` | camera, microphone, data | yes | for an invite |
+  | `compositor` | nothing | no | not yet (#66 mixes the room) |
+  | `front_row` | nothing | no | not yet |
+
+  The role is also the participant attribute `role`, which the stage page shows.
+- Without `LIVEKIT_API_KEY` the stage endpoints answer 503. Invites and tokens
+  are not logged; making and revoking invites are logged with the user ID.
+
 ## Configuration
 
 | Variable | Meaning | Default |
@@ -310,6 +349,8 @@ RELAY_SIGNING_KEY=$PWD/.tools/relay-signing.jwk make dev   # in another terminal
 | `RELAY_TOKEN_TTL` | Viewer token lifetime, a Go duration up to `10m` | `5m` |
 | `HLS_URL` | LL-HLS playlist URL, with `{broadcast}` for the broadcast name | |
 | `QOE_RETENTION` | How long player QoE events are kept, a Go duration of 1h or more | `336h` |
+| `LIVEKIT_URL` | The LiveKit signalling URL handed to browsers, `ws://` or `wss://` | |
+| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit's API key and secret (at least 32 bytes), for Stage join tokens | no Stage (`make control` uses the local ones) |
 | `METRICS_ADDR` | Address that serves Prometheus metrics at `/metrics`, such as `127.0.0.1:9102` | none |
 
 `controld` refuses to start without `BREVO_API_KEY` or `MAIL_DIR`, so a deployment

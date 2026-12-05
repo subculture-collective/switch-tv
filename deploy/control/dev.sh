@@ -19,6 +19,9 @@
 #   VIEWER_HEARTBEAT  how often players report they are watching  default 30s
 #   RELAY_SIGNING_KEY, RELAY_URL, RELAY_TOKEN_TTL, HLS_URL
 #                     passed to controld for viewer tokens; see control/README.md
+#   LIVEKIT_URL       the LiveKit server for Stage rooms  default ws://127.0.0.1:4473
+#   LIVEKIT_API_KEY, LIVEKIT_API_SECRET  its API key and secret
+#                     default devkey and scripts/stage-secret.sh, as deploy/stage/dev.sh
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -77,6 +80,9 @@ DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$db_port/postgres?sslmode=d
   PUBLIC_URL="http://localhost:$web_port" \
   MAIL_DIR="$mail_dir" \
   CHAT_TOKEN_SECRET="${CHAT_TOKEN_SECRET:-$("$root/scripts/chat-secret.sh")}" \
+  LIVEKIT_URL="${LIVEKIT_URL:-ws://127.0.0.1:4473}" \
+  LIVEKIT_API_KEY="${LIVEKIT_API_KEY:-devkey}" \
+  LIVEKIT_API_SECRET="${LIVEKIT_API_SECRET:-$("$root/scripts/stage-secret.sh")}" \
   "$bin/controld-$port" &
 pids+=("$!")
 wait_for controld "$!" curl -fs -o /dev/null "http://127.0.0.1:$port/healthz"

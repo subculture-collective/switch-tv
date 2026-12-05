@@ -174,6 +174,11 @@ func config() (auth.Config, error) {
 	cfg := auth.Config{
 		PublicURL:       cmp.Or(os.Getenv("PUBLIC_URL"), "http://localhost:5180"),
 		ChatTokenSecret: []byte(os.Getenv("CHAT_TOKEN_SECRET")),
+		Stage: auth.StageConfig{
+			URL:       os.Getenv("LIVEKIT_URL"),
+			APIKey:    os.Getenv("LIVEKIT_API_KEY"),
+			APISecret: []byte(os.Getenv("LIVEKIT_API_SECRET")),
+		},
 	}
 	if ttl := os.Getenv("SESSION_TTL"); ttl != "" {
 		d, err := time.ParseDuration(ttl)

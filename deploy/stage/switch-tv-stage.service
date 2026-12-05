@@ -1,0 +1,20 @@
+[Unit]
+Description=switch-tv Stage rooms (LiveKit, stage.subcult.tv)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+# systemd hands the key file over readable by the service user only, as LiveKit requires.
+LoadCredential=keys.yaml:/etc/switch-tv/stage/keys.yaml
+ExecStart=/usr/local/lib/switch-tv/bin/livekit-server --config /etc/switch-tv/stage/livekit.yaml --key-file %d/keys.yaml
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

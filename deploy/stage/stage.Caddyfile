@@ -1,0 +1,8 @@
+# switch-tv Stage signalling on Kvant (subculture-collective/switch-tv, deploy/stage).
+# Reached through the Cloudflare tunnel, which adds TLS, so browsers connect to
+# wss://stage.subcult.tv. Media does not come this way: browsers send it straight
+# to 10.0.0.50 on UDP 7882 (or TCP 7881), so only LAN guests can join for now.
+http://stage.subcult.tv {
+	header -Server
+	reverse_proxy 10.0.0.50:7880
+}

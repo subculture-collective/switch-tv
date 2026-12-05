@@ -1,0 +1,27 @@
+# LiveKit server for Stage rooms on Kvant (deploy/stage, issue #62).
+# Installed as /etc/switch-tv/stage/livekit.yaml. The API key and secret are in
+# /etc/switch-tv/stage/keys.yaml, which the unit hands over as a credential.
+#
+# Signalling listens on the LAN address only, for Caddy on Almaz, which adds TLS.
+# Without the interface and address filters LiveKit opens its UDP port on every
+# interface and offers every address to browsers, Docker bridges and the tailnet
+# included (spike S7).
+port: 7880
+bind_addresses: [10.0.0.50]
+rtc:
+  # WebRTC over TCP, for guests whose UDP is blocked. It listens on every address
+  # whatever bind_addresses says, so the firewall limits it.
+  tcp_port: 7881
+  # All WebRTC media on one UDP port.
+  udp_port: 7882
+  node_ip: 10.0.0.50
+  use_external_ip: false
+  interfaces:
+    includes: [enp7s0]
+  ips:
+    includes: [10.0.0.50/32]
+room:
+  # Bounds what a leaked invite link can let in. Raise it for the front row.
+  max_participants: 10
+logging:
+  level: info
