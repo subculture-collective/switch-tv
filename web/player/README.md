@@ -1,8 +1,10 @@
 # switch-tv player
 
 The player our pages embed. It plays one broadcast through an engine behind our
-own interface. The MoQ engine wraps `@moq/watch`; LL-HLS and WebRTC engines can
-implement the same interface later. The watch page (`web/src/watch.ts`) uses it.
+own interface: the MoQ engine wraps `@moq/watch`, and the LL-HLS engine wraps
+hls.js. It picks the engine itself and switches between them; see
+[Tiers](#tiers). A WebRTC engine can implement the same interface later. The
+watch page (`web/src/watch.ts`) uses it.
 
 ## Use
 
@@ -11,31 +13,99 @@ import { createPlayer } from "../player/index.ts";
 
 const player = createPlayer(document.getElementById("player")!, {
   relayUrl: "http://127.0.0.1:4480",
+  hlsUrl: "http://127.0.0.1:4470/test.hang/index.m3u8",
   broadcast: "test.hang",
   muted: true,
 });
 player.on("latency", ({ ms }) => console.log(ms));
 ```
 
-The player adds a canvas to the container, sized to its width, and starts playing.
+The player adds a canvas (MoQ) or a video element (LL-HLS) to the container,
+sized to its width, and starts playing.
 
-| Member                             | Meaning                                                                                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `createPlayer(container, options)` | Options: `relayUrl` or `session` (see [Relay tokens](#relay-tokens)), `broadcast`, `muted` (default `false`), `volume` (0 to 1, default 1) |
-| `play()`, `pause()`, `paused`      | Pause holds the picture and silences the sound. Play resumes at the live edge                                                              |
-| `muted`                            | Read or set. Browsers play no sound until the viewer has interacted with the page                                                          |
-| `volume`                           | Read or set, clamped to 0 to 1. Setting it does not unmute                                                                                 |
-| `tier`, `rung`, `latency`          | Latest values of those events                                                                                                              |
-| `wallClock`                        | When the frame on screen was captured, as a `Date`; see [Wall clock](#wall-clock)                                                          |
-| `on(event, listener)`              | Returns a function that stops listening. A late listener gets the latest value at once                                                     |
-| `close()`                          | Stops playback and removes the canvas                                                                                                      |
+| Member                             | Meaning                                                                                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createPlayer(container, options)` | Options: `relayUrl` or `session` (see [Relay tokens](#relay-tokens)), `broadcast`, `hlsUrl` (see [Tiers](#tiers)), `muted` (default `false`), `volume` (0 to 1, default 1) |
+| `play()`, `pause()`, `paused`      | Pause holds the picture and silences the sound. Play resumes at the live edge                                                                                              |
+| `muted`                            | Read or set. Browsers play no sound until the viewer has interacted with the page                                                                                          |
+| `volume`                           | Read or set, clamped to 0 to 1. Setting it does not unmute                                                                                                                 |
+| `tier`, `rung`, `latency`          | Latest values of those events                                                                                                                                              |
+| `wallClock`                        | When the frame on screen was captured, as a `Date`; see [Wall clock](#wall-clock)                                                                                          |
+| `on(event, listener)`              | Returns a function that stops listening. A late listener gets the latest value at once                                                                                     |
+| `close()`                          | Stops playback and removes the canvas                                                                                                                                      |
 
-| Event     | Value                                                                                                                                                                        |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tier`    | `"stage"`, `"live"` or `"fallback"`. The MoQ engine is `"live"`                                                                                                              |
-| `rung`    | `{ id, width, height, bitrate }` of the video on screen; before the first picture, of the one selected. Fields the stream does not declare are `undefined`                   |
-| `latency` | `{ ms, targetMs }`, twice a second while playing and on screen                                                                                                               |
-| `error`   | `{ code, message, fatal }`. `unsupported`: no video rendition this browser can decode. `connection`: no session with the relay; not fatal while the engine is still retrying |
+| Event     | Value                                                                                                                                                                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tier`    | `{ tier, reason }`: `"live"` (MoQ) or `"fallback"` (LL-HLS), and why; once at start and at every change. See [Tiers](#tiers)                                                                                                                                |
+| `rung`    | `{ id, width, height, bitrate }` of the video on screen; before the first picture, of the one selected. Fields the stream does not declare are `undefined`                                                                                                  |
+| `latency` | `{ ms, targetMs }`, twice a second while playing and on screen                                                                                                                                                                                              |
+| `error`   | `{ code, message, fatal }`. `unsupported`: no video rendition this browser can decode. `connection`: no session with the relay; not fatal while the engine is still retrying. A MoQ failure the player falls back from is reported as a tier change instead |
+
+## Tiers
+
+The player starts on MoQ (the live tier) and falls back to LL-HLS (the fallback
+tier), as section 4.7 of the [architecture plan](../../docs/architecture-plan.md)
+lays out. It needs the broadcast's LL-HLS playlist for that: the `hlsUrl` option,
+or the `hls_url` the session endpoint returns when controld has `HLS_URL` set
+([packager](../../services/packager/README.md)). Without either it stays on MoQ.
+
+Each `tier` event gives the reason:
+
+| Reason        | Tier       | When                                                                                               |
+| ------------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| `start`       | `live`     | At start, in a browser with `WebTransport` and `VideoDecoder`                                      |
+| `unsupported` | `fallback` | At start, in a browser without them, or when MoQ reports that it can decode none of the renditions |
+| `timeout`     | `fallback` | MoQ showed no picture within 1.5 s of the start                                                    |
+| `error`       | `fallback` | The MoQ session failed for good, such as a refused token that cannot be renewed                    |
+| `stalls`      | `fallback` | During playback, the MoQ picture stalled three times within 30 s, or once for 2 s                  |
+| `retry`       | `live`     | MoQ played again; see below                                                                        |
+
+A stall is a picture that has not changed for 500 ms while it should be playing:
+not paused and on screen.
+
+At start, and after a fatal error, there is no picture worth keeping, so the
+player replaces MoQ with LL-HLS at once. After stalls it switches without a gap:
+it starts LL-HLS silently in an invisible layer over the MoQ canvas, keeps MoQ on
+screen, and swaps the two when the video first plays. hls.js can only start
+decoding at a keyframe, at the start of a segment or an independent part, so the
+first picture it shows, and the switch, lands on one. If LL-HLS does not play
+within 10 s the player stays on MoQ and tries again after the next stall. The
+picture jumps back by the difference in latency, about 1 to 2 s.
+
+On LL-HLS for any reason but `unsupported`, the player tries MoQ again the same
+way after 10 s, then 20, 40 and so on up to every 5 minutes. A try that shows no
+picture within 10 s is dropped. `@moq/watch` subscribes at the start of the
+newest group, which is a keyframe.
+
+`make e2e` checks this in
+[web/e2e/fallback.spec.ts](../e2e/fallback.spec.ts) through a proxy in front of
+the relay that can drop all traffic: the player starts on LL-HLS without
+`WebTransport` and without `VideoDecoder`, and when the relay is cut off before
+the start. With the relay cut off mid-stream it switches to LL-HLS (3.9 s after
+the cut on Kvant on 2026-12-05, in one run), and back to MoQ at the first retry
+once the relay returns.
+
+`@moq/watch` can also reach the relay over WebSocket, but issue #22 sends browsers
+without WebTransport to LL-HLS. MoQ over WebSocket is not used yet.
+
+### LL-HLS engine
+
+[hls.ts](hls.ts) loads hls.js only when it is needed, and plays with
+`lowLatencyMode`. Safari plays the playlist itself, without rung, latency or wall
+clock readings; this is untested.
+
+- `rung` is the hls.js level playing, with the size and bitrate the playlist
+  declares.
+- `latency.ms` is how far playback trails the newest media the playlist lists
+  (`hls.latency`), and `targetMs` is hls.js's target. On loopback these are
+  1.3–2.4 s; see the [packager](../../services/packager/README.md#latency).
+- `wallClock` is the playlist's `EXT-X-PROGRAM-DATE-TIME` for the picture on
+  screen, which the packager sets to the capture time, so chat sync works on this
+  tier too.
+- Pause stops the video; play jumps to the live edge.
+- A browser that refuses to play with sound before the viewer has interacted with
+  the page gets the video muted, and sound comes on with the next `muted = false`
+  after a click.
 
 ## Relay tokens
 
@@ -117,8 +187,9 @@ Kvant, 2026-12-04: two network namespaces as in spike S1, a 720p rung at about
 | Rest of the limited period     | Not smooth. The relay's estimate swung between about 1.2 and 50 Mbps, so the engine kept selecting 720p again and sometimes returned to it. In one 40 s run the picture held for more than 150 ms in 55 of 80 half-second samples |
 | Limit removed                  | Back on 720p, no further holds                                                                                                                                                                                                    |
 
-The remaining stutter needs a limit on how soon the player climbs back up, or the
-fallback to LL-HLS (issue #22). Repeat these runs after upgrading `@moq/watch`.
+The remaining stutter needs a limit on how soon the player climbs back up. The
+fallback to LL-HLS ([Tiers](#tiers)) takes over when the picture stalls three
+times within 30 s. Repeat these runs after upgrading `@moq/watch`.
 
 ## Cross-origin isolation
 
@@ -132,5 +203,7 @@ the headers (one run). Audio output delay was not measured.
 ## Adding an engine
 
 An engine is an `EngineFactory` (see `player.ts`): it renders into the container,
-starts playing, reports through `emit`, and implements `setPaused`, `setAudio` and
-`close`. `moq.ts` is the only file that imports `@moq/watch`.
+starts playing, reports through `emit` and `playback` (picture moving or
+stalled), and implements `setPaused`, `setAudio`, `wallClock` and `close`.
+`moq.ts` is the only file that imports `@moq/watch`, and `hls.ts` the only one
+that imports hls.js.

@@ -1,4 +1,5 @@
 // The switch-tv player component. See README.md.
+import { hlsEngine } from "./hls.ts";
 import { moqEngine } from "./moq.ts";
 import { Player, type PlayerOptions } from "./player.ts";
 
@@ -11,9 +12,19 @@ export type {
   RelayGrant,
   Rung,
   Tier,
+  TierChange,
+  TierReason,
 } from "./player.ts";
 
 /** Adds a player to `container` and starts playing `options.broadcast`. */
 export function createPlayer(container: HTMLElement, options: PlayerOptions): Player {
-  return new Player(moqEngine, container, options);
+  return new Player(
+    {
+      live: moqEngine,
+      fallback: hlsEngine,
+      liveSupported: () => typeof WebTransport === "function" && typeof VideoDecoder === "function",
+    },
+    container,
+    options,
+  );
 }

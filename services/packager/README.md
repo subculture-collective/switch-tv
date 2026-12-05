@@ -155,7 +155,9 @@ transcodes and packages it, and checks that:
 That test runs after the other e2e tests, because its encoding disturbs the ones
 that time a clock burned into the picture (run it alone with
 `npx playwright test e2e/hls.spec.ts --no-deps`). The packager's three ports
-start at `E2E_HLS_PORT` (default 4509).
+start at `E2E_HLS_PORT` (default `E2E_CONTROL_PORT` + 8, which is 4510).
+[web/e2e/fallback.spec.ts](../../web/e2e/fallback.spec.ts) runs a second packager
+on the next three ports, and a relay proxy on the one after.
 
 ## Limits
 

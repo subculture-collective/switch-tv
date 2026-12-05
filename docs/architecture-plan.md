@@ -140,9 +140,11 @@ Built in [services/packager](../services/packager/README.md): 1.3–2.4 s glass-
 - Latency control: keep a target buffer (for example 300 ms on MoQ, 2.5 s on LL-HLS), and speed playback up or down by up to 5% to hold it.
 - Report QoE (section 4.10) from both engines in the same format.
 
-Built so far, in [web/player](../web/player/README.md): the component and the MoQ
-engine. `@moq/watch` picks the rung; the player adds a way to finish a switch down
-over a link too slow for the current rung.
+Built so far, in [web/player](../web/player/README.md): the component, the MoQ
+engine, the LL-HLS engine (hls.js) and the tier selection above. `@moq/watch`
+picks the rung; the player adds a way to finish a switch down over a link too slow
+for the current rung. "Repeated stalls" is three within 30 s, or one of 2 s, and
+MoQ is tried again after 10 s, doubling to every 5 minutes.
 
 ### 4.8 Chat and live events
 

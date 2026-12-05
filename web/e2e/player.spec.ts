@@ -3,7 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import type { Latency, Player, PlayerError, Rung, Tier } from "../player/index.ts";
+import type { Latency, Player, PlayerError, Rung, TierChange } from "../player/index.ts";
 import { publishUrl, subscribeUrl } from "./stack.ts";
 
 test.use({
@@ -13,7 +13,7 @@ test.use({
 
 interface Probe {
   player: Player;
-  tiers: Tier[];
+  tiers: TierChange[];
   rungs: Rung[];
   latencies: Latency[];
   errors: PlayerError[];
@@ -35,7 +35,7 @@ test("plays the test broadcast and reports tier, rung and latency", async ({ pag
     const { tiers, rungs, latencies, errors } = window.probe;
     return { tiers, rungs, latencies, errors };
   });
-  expect(tiers).toEqual(["live"]);
+  expect(tiers).toEqual([{ tier: "live", reason: "start" }]);
   expect(rungs.at(-1)).toMatchObject({ width: 1280, height: 720 });
   expect(errors).toEqual([]);
   for (const { ms, targetMs } of latencies) {

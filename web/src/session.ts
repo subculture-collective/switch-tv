@@ -14,11 +14,16 @@ export interface SessionReply {
   hls_url?: string;
 }
 
-/** The relay URL with the token as its `jwt` parameter, and how long the token lasts. */
+/**
+ * The relay URL with the token as its `jwt` parameter, how long the token lasts, and the
+ * LL-HLS playlist if there is one.
+ */
 export function grantFrom(reply: SessionReply): RelayGrant {
   const url = new URL(reply.relay_url);
   url.searchParams.set("jwt", reply.token);
-  return { url: url.href, ttlMs: reply.expires_in * 1000 };
+  const grant: RelayGrant = { url: url.href, ttlMs: reply.expires_in * 1000 };
+  if (reply.hls_url) grant.hlsUrl = reply.hls_url;
+  return grant;
 }
 
 /** A `session` option for createPlayer that asks `endpoint` for a token for `broadcast`. */
