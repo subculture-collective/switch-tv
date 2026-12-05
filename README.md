@@ -6,13 +6,14 @@ relay plays a test pattern, or a WHIP or SRT stream, into a watch page, with the
 stream's chat beside it held to the frame on screen. Signed-in users chat, with
 moderation. A transcoder publishes a rendition ladder for each stream. Users can
 sign up, sign in with a password or a passkey, and hold a role. Streamers go live
-with a stream key.
+with a stream key, and a directory page lists the live channels with their viewer
+counts.
 
 | Directory | Contents |
 |---|---|
 | `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md) and the [transcoder](services/transcode/README.md) |
-| `control/` | Go module for the control plane ([accounts and stream keys](control/README.md)), the ingest gateway's key check and the chat service |
-| `web/` | TypeScript web app (watch and chat pages), the [player component](web/player/README.md) and the [chat panel](web/chat/README.md) |
+| `control/` | Go module for the control plane ([accounts, stream keys and the directory](control/README.md)), the ingest gateway's key check and the chat service |
+| `web/` | TypeScript web app (watch, directory, account and chat pages), the [player component](web/player/README.md) and the [chat panel](web/chat/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
 | `deploy/control/` | Local runner for Postgres and `controld` |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
@@ -68,7 +69,10 @@ chat alone. Ports, the client protocol and moderation are in
 
 For accounts, run `make control` in another terminal and open
 <http://localhost:5180/account.html>. Emails are written to
-`.tools/control/mail-4484/` instead of sent. See [control](control/README.md).
+`.tools/control/mail-4484/` instead of sent. Live channels and their viewer
+counts are on <http://localhost:5180/directory.html>. See
+[control](control/README.md). Without `make control` the watch page still plays,
+but its viewer heartbeats fail and the web server logs a proxy error for each.
 
 ## Check
 
@@ -80,7 +84,7 @@ make load-chat       # 50 chat messages a second to 1,000 connections, for a min
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501 and 4502–4506
+`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501 and 4502–4508
 (`E2E_RELAY_PORT`, `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`,
 `E2E_CONTROL_PORT`) and downloads Playwright's Chromium on first use. `make check`
 and `make e2e` download Postgres 18 for the account tests on first use. On a fresh machine its system libraries may need

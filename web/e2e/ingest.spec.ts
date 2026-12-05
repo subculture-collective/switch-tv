@@ -56,7 +56,9 @@ test("a WHIP stream offered as OBS does plays and ends on DELETE", async ({ cont
   const streamer = await context.newPage();
   await streamer.goto("/?broadcast=none.hang");
 
-  const posted = streamer.waitForResponse((r) => r.request().method() === "POST");
+  const posted = streamer.waitForResponse(
+    (r) => r.url() === streams.whip.whipUrl && r.request().method() === "POST",
+  );
   await streamer.evaluate(async (whipUrl) => {
     const media = await navigator.mediaDevices.getUserMedia({
       video: { width: 640, height: 360 },

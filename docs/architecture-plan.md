@@ -157,9 +157,9 @@ over a link too slow for the current rung.
 
 - Accounts, roles (viewer, streamer, moderator, admin), stream keys.
 - **Built so far** ([control](../control/README.md)): accounts in Postgres with email and password (argon2id) or passkeys, email verification and password reset through Brevo, server-side sessions in a `__Host-` cookie, and the four roles gating the moderator and admin endpoints. Stream keys: one per streamer, stored as a SHA-256, replaced in one statement so the old key stops at once, checked by ingest through an internal API. It also issues the tokens that identify users to chat.
-- Stream directory and live status.
+- Stream directory and live status. Built: live channels are the broadcasts the relay announces that belong to a streamer's account, read once a second.
 - Session broker: issues MoQ relay tokens, CDN URLs and Stage room tokens; picks vendor and region.
-- Viewer counts: players send a heartbeat every 30 s; counts are aggregated per stream in Redis or ClickHouse.
+- Viewer counts: players send a heartbeat every 30 s; counts are aggregated per stream in Redis or ClickHouse. Built for the homelab MVP: counts are kept in memory in `controld`, one instance only.
 - VOD and clips: the packager also writes CMAF chunks to object storage; a recording is a playlist over them. Clips are byte ranges of the same files.
 
 ### 4.10 Observability

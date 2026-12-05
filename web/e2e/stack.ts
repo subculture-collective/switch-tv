@@ -9,8 +9,8 @@ const webPort = port("E2E_WEB_PORT", 5190);
 const ingestPort = port("E2E_INGEST_PORT", 4491);
 // Three ports from here up: nats-server, the chat gateway and the chat service.
 const chatPort = port("E2E_CHAT_PORT", 4499);
-// Five ports from here up: controld, its Postgres, controld's internal API, and the
-// SRT and WHIP ports of the stream that needs a key.
+// Seven ports from here up: controld, its Postgres, controld's internal API, and the
+// SRT and WHIP ports of two streams that need keys.
 const controlPort = port("E2E_CONTROL_PORT", 4502);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
@@ -59,15 +59,23 @@ export const streams = {
   clock: stream("clock.hang", 3),
 };
 
-// The other streams are served without keys. This one checks them against the control plane,
-// and belongs to the user named keyed_e2e.
-const keyedPort = controlPort + 3;
-export const keyed = {
-  owner: "keyed_e2e",
-  name: "keyed_e2e.hang",
-  spec: `keyed_e2e.hang:${keyedPort}:${keyedPort + 1}`,
-  srtUrl: (key: string) =>
-    `srt://127.0.0.1:${keyedPort}?mode=caller&latency=120000${key ? `&streamid=${key}` : ""}`,
-  whipUrl: `http://127.0.0.1:${keyedPort + 1}/keyed_e2e.hang`,
-  whipPort: keyedPort + 1,
-};
+// The other streams are served without keys. These check them against the control plane, and
+// each belongs to the user of the same name: streamkey.spec.ts uses one, directory.spec.ts
+// the other.
+function keyedStream(owner: string, index: number) {
+  const srtPort = controlPort + 3 + 2 * index;
+  const whipPort = srtPort + 1;
+  const name = `${owner}.hang`;
+  return {
+    owner,
+    name,
+    spec: `${name}:${srtPort}:${whipPort}`,
+    srtUrl: (key: string) =>
+      `srt://127.0.0.1:${srtPort}?mode=caller&latency=120000${key ? `&streamid=${key}` : ""}`,
+    whipUrl: `http://127.0.0.1:${whipPort}/${name}`,
+    whipPort,
+  };
+}
+
+export const keyed = keyedStream("keyed_e2e", 0);
+export const listed = keyedStream("listed_e2e", 1);

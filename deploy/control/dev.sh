@@ -14,6 +14,9 @@
 #                     http://localhost:<port>                 default 5180
 #   CHAT_TOKEN_SECRET signs chat tokens; must match the gateway's
 #                                    default from scripts/chat-secret.sh
+#   DIRECTORY_RELAY_URL  relay the directory reads live channels from
+#                                            default http://127.0.0.1:4480
+#   VIEWER_HEARTBEAT  how often players report they are watching  default 30s
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

@@ -135,19 +135,26 @@ port by key would need listeners started on demand (see [Limits](#stream-keys)).
 
 ## When a stream ends
 
-Measured on loopback with moq-cli 0.14.20:
+How long the relay goes on announcing the broadcast after the streamer stops,
+which is also how long the [directory](../../control/README.md#directory-and-viewer-counts)
+lists it. Measured on loopback:
 
-| How the stream stops | Broadcast ends after |
-|---|---|
-| SRT caller closes the session (ffmpeg stopped) | 0.25 s |
-| WHIP `DELETE` | under 0.1 s |
-| OBS 33.0.3 Stop Streaming (WHIP) | under 0.2 s |
-| SRT caller killed or network lost | about 5 s (SRT idle timeout) |
-| WHIP browser killed or network lost | about 22 s (ICE disconnect) |
+| How the stream stops | moq-cli 0.14.20 | Pinned build, 2026-12-05 |
+|---|---|---|
+| SRT caller closes the session (ffmpeg stopped) | 0.25 s | 0.2 s |
+| WHIP `DELETE` | under 0.1 s | not timed; `make e2e` allows 5 s |
+| OBS 33.0.3 Stop Streaming (WHIP) | under 0.2 s | not tried |
+| SRT caller killed or network lost | about 5 s (SRT idle timeout) | 5.2 s |
+| WHIP browser closed or killed without `DELETE`, or network lost | about 22 s (ICE disconnect) | 22.3 s |
 
-The CLI has no option for either timeout. An SRT streamer who reconnects before
-the old session times out is live at once for new subscribers; a subscriber still
-on the old session ends when it times out.
+The pinned `moq import` keeps a cleanly ended broadcast announced for another
+30 s unless told otherwise, so [ingest.sh](ingest.sh) runs it with
+`--linger 0s`. A viewer already watching still gets the end of the stream; one
+who arrives afterwards gets nothing.
+
+The CLI has no option for the SRT or ICE timeout. An SRT streamer who reconnects
+before the old session times out is live at once for new subscribers; a
+subscriber still on the old session ends when it times out.
 
 ## Capture wall-clock time
 
