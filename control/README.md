@@ -122,7 +122,7 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `DELETE /api/stage/invites` | | 204; every invite link of the streamer stops working |
 | `POST /api/stage/join` | `invite`, `name` | 200 as `/api/stage/room`, as a guest; 403 for an unknown, revoked or expired invite; needs no session |
 | `GET /api/stage/front-row?broadcast=NAME` | | `live`, `seats`, `free`: whether the stream's room is live and how many seats are free; see [Front row](#front-row) |
-| `POST /api/stage/front-row` | `broadcast` | 201 as `/api/stage/room` plus `seat` and `renew_in` (seconds); 404 when the room is not live, 409 when the front row is full; needs no session |
+| `POST /api/stage/front-row` | `broadcast` | 201 as `/api/stage/room` plus `seat` and `renew_in` (seconds); 404 when the room is not live, 409 when the front row is full or the address already holds 2 of its seats; needs no session |
 | `POST /api/stage/front-row/{seat}` | | 204, renews the seat; 404 when it has lapsed |
 | `DELETE /api/stage/front-row/{seat}` | | 204, gives the seat back |
 | `GET /api/session?broadcast=NAME` | | `broadcast`, `relay_url`, `token`, `expires_at`, `expires_in` (seconds) and `hls_url` if configured; see [Relay sessions](#relay-sessions) |
@@ -352,7 +352,7 @@ MoQ or LL-HLS. `auth/frontrow.go` hands out the seats:
   them all. Players whose renewals then get 404 leave the room.
 - Taking a seat needs no account and has the same per-address limit as sign-in.
   The seat ID is random (128 bits) and only its holder knows it. One address may
-  take every seat of a room; nothing limits seats per address yet.
+  hold at most 2 seats of a room; a third gets 409.
 - Front-row viewers count against LiveKit's participant limit for the room (10
   in [deploy/stage](../deploy/stage/README.md)): 5 seats leave room for the
   streamer, the compositor and three guests. Raise both together.
