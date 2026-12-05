@@ -170,13 +170,13 @@ captured it.
 The pinned build (moq-dev `650aae7` plus
 [a patch](../../scripts/moq-srt-send-time.patch)) puts ingested frames on that
 clock. Player time minus the time burned into the frame, on loopback on
-2026-12-04 ([wallclock.spec.ts](../../web/e2e/wallclock.spec.ts)):
+2026-12-04 and 2026-12-05 ([wallclock.spec.ts](../../web/e2e/wallclock.spec.ts)):
 
-| Ingest | moq-cli 0.14.20 | `650aae7` | `650aae7` with the patch |
-|---|---|---|---|
-| SRT from ffmpeg, 120 ms latency | −8.5 to −9.5 s | +160 ms | +34 to +91 ms (median of each of 21 runs) |
-| WHIP from Chromium (audio) | −10 s | within 0.1 s (VP8) | not measured again |
-| WHIP from OBS 33.0.3 | decades off | decades off | not tried: OBS cannot run here |
+| Ingest | moq-cli 0.14.20 | `650aae7` | `650aae7` with the first patch | `650aae7` with the current patch |
+|---|---|---|---|---|
+| SRT from ffmpeg, 120 ms latency | −8.5 to −9.5 s | +160 ms | +34 to +121 ms (median of each run; 282 ms once) | +1 ms (median of each of 30 runs; every frame within −7 to +2 ms) |
+| WHIP from Chromium (audio) | −10 s | within 0.1 s (VP8) | not measured again | not measured again |
+| WHIP from OBS 33.0.3 | decades off | decades off | not tried: OBS cannot run here | not tried |
 
 Why each column is off:
 
@@ -186,9 +186,21 @@ Why each column is off:
   places the stream's first frame at the moment the importer reads it. SRT holds
   every packet for its receive latency first, so the clock runs that latency
   late: +70 ms at 20 ms, +160 ms at 120 ms, +367 ms at 300 ms.
-- **The patch** places the first frame at the time the sender sent it, which SRT
-  reports with each packet. What remains is encoding and the importer waiting
-  for the frame to complete.
+- **The first patch** placed the first frame at the time the sender sent it,
+  which SRT reports with each packet. That still varied from session to
+  session (issue #100), because an encoder that is starting up sends its first
+  frames late and together: ffmpeg sent frames 0–2 between 20 and 100 ms late,
+  more on a loaded host, and the whole session's clock ran that much ahead. The
+  first PES was also an audio frame, whose PTS runs about 21 ms off the video's
+  in ffmpeg's output, which added a steady +22 ms.
+- **The current patch** holds the stream's first 0.5 s of SRT payloads, by
+  their send times, before the importer reads them. Each PES header in them
+  gives one estimate of when PTS zero was sent: its payload's send time minus
+  its PTS. A frame is never sent before it was captured, so the smallest
+  estimate is the frame that waited least, and the importer places the clock
+  there. What remains is that frame's encoding time, about 1 ms with x264
+  `ultrafast`. A new stream reaches viewers 0.5 s later; latency after that is
+  unchanged.
 
 The stream's own timestamps have to follow the wall clock, as a live encoder's
 do. Two ffmpeg settings matter when ffmpeg is the encoder:

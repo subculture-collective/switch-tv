@@ -1,21 +1,24 @@
 diff --git i/rs/moq-mux/src/container/ts/import.rs w/rs/moq-mux/src/container/ts/import.rs
-index 26a7ea1..1d2b7c5 100644
+index 26a7ea1..882f557 100644
 --- i/rs/moq-mux/src/container/ts/import.rs
 +++ w/rs/moq-mux/src/container/ts/import.rs
-@@ -234,6 +234,8 @@ pub struct Import<E: catalog::Catalog = ()> {
+@@ -234,6 +234,10 @@ pub struct Import<E: catalog::Catalog = ()> {
  	scrambled: HashSet<u16>,
  	/// Whether input is still accepted: [`finish`](Self::finish) or [`abort`](Self::abort) ends it.
  	input: crate::container::Input,
 +	/// When the transport says the first input was sent; see [`set_lag`](Self::set_lag).
 +	sent: Option<kio::clock::Wall>,
++	/// When the transport says the stream's timestamp zero was sent; see [`set_zero`](Self::set_zero).
++	zero: Option<kio::clock::Wall>,
  }
  
  impl<E: catalog::Catalog> Import<E> {
-@@ -308,9 +310,29 @@ impl<E: catalog::Catalog> Import<E> {
+@@ -308,9 +312,49 @@ impl<E: catalog::Catalog> Import<E> {
  			described: false,
  			scrambled: HashSet::new(),
  			input: crate::container::Input::Open,
 +			sent: None,
++			zero: None,
  		}
  	}
  
@@ -29,11 +32,30 @@ index 26a7ea1..1d2b7c5 100644
 +		}
 +	}
 +
++	/// Tell the importer when the stream's timestamp zero (PTS and PCR alike) was sent: `lag`
++	/// ago, as a transport that saw many timestamps leave the sender estimates it. It takes the
++	/// place of [`set_lag`](Self::set_lag), which can only count from the first input, and so
++	/// counts any delay the sender's first frames had on their way out (an encoder starting up).
++	/// Takes effect on the first timestamp, so call it before that is decoded.
++	pub fn set_zero(&mut self, lag: std::time::Duration) {
++		self.zero = kio::clock::wall().checked_sub(lag);
++	}
++
 +	/// Anchor the timebase on `pts`, placing the first at the send time if one is known.
 +	fn anchor(&mut self, pts: Timestamp) -> Result<Offset> {
-+		if let (None, Some(sent)) = (self.timebase.offset(), self.sent) {
-+			// A refusal (an unset host wall clock) leaves the timebase to its arrival.
-+			let _ = self.timebase.place(pts, sent);
++		if self.timebase.offset().is_none() {
++			let sent = match self.zero {
++				Some(zero) => pts
++					.as_micros()
++					.ok()
++					.and_then(|micros| u64::try_from(micros).ok())
++					.and_then(|micros| zero.checked_add(std::time::Duration::from_micros(micros))),
++				None => self.sent,
++			};
++			if let Some(sent) = sent {
++				// A refusal (an unset host wall clock) leaves the timebase to its arrival.
++				let _ = self.timebase.place(pts, sent);
++			}
 +		}
 +		Ok(self.timebase.anchor(pts)?)
 +	}
@@ -41,7 +63,7 @@ index 26a7ea1..1d2b7c5 100644
  	/// Shift this program's timestamps through `timebase`, a timestamp base of the catalog `reserved`
  	/// belongs to, instead of a fresh one: importers of one source share its offset.
  	///
-@@ -1314,7 +1336,7 @@ impl<E: catalog::Catalog> Import<E> {
+@@ -1314,7 +1358,7 @@ impl<E: catalog::Catalog> Import<E> {
  					*self.unplaced.entry(pid.as_u16()).or_default() += 1;
  					return Ok(());
  				};
@@ -50,7 +72,7 @@ index 26a7ea1..1d2b7c5 100644
  				(Some(ticks), offset)
  			}
  			None => (None, Offset::default()),
-@@ -1479,7 +1501,7 @@ impl<E: catalog::Catalog> Import<E> {
+@@ -1479,7 +1523,7 @@ impl<E: catalog::Catalog> Import<E> {
  			// including across a wrap before a later PMT adds a media stream.
  			self.pts.unwrap(raw / 300);
  			let ticks = u64::try_from(self.pts.pcr(raw)).map_err(|_| moq_net::TimeOverflow)?;
@@ -60,10 +82,10 @@ index 26a7ea1..1d2b7c5 100644
  		}
  		let sample = self.placement.pcr(raw, offset + PCR_OFFSET);
 diff --git i/rs/moq-mux/src/container/ts/republish.rs w/rs/moq-mux/src/container/ts/republish.rs
-index 60dd138..9516c71 100644
+index 60dd138..b5fb35d 100644
 --- i/rs/moq-mux/src/container/ts/republish.rs
 +++ w/rs/moq-mux/src/container/ts/republish.rs
-@@ -176,6 +176,12 @@ impl Republish {
+@@ -176,6 +176,18 @@ impl Republish {
  		self.identity.route.identity()
  	}
  
@@ -73,30 +95,56 @@ index 60dd138..9516c71 100644
 +		self.identity.import.set_lag(lag);
 +	}
 +
++	/// Tell the current identity's importer the stream's timestamp zero was sent `lag` ago; see
++	/// [`Import::set_zero`].
++	pub fn set_zero(&mut self, lag: std::time::Duration) {
++		self.identity.import.set_zero(lag);
++	}
++
  	/// Demux a chunk of the multiplex into the current identity, announcing it once its catalog
  	/// goes out. A trailing partial packet is retained for the next call.
  	///
 diff --git i/rs/moq-srt/src/server.rs w/rs/moq-srt/src/server.rs
-index 43f9366..540dc7e 100644
+index 43f9366..282161c 100644
 --- i/rs/moq-srt/src/server.rs
 +++ w/rs/moq-srt/src/server.rs
-@@ -599,7 +599,10 @@ pub(crate) async fn serve_publish(
+@@ -599,8 +599,29 @@ pub(crate) async fn serve_publish(
  	// Run the read/feed loop so an error surfaces here instead of unwinding past
  	// the publisher, which would drop it (and its tracks) with a bare Error::Dropped.
  	let result: Result<()> = async {
 -		while let Some((_instant, bytes)) = socket.try_next().await? {
+-			publisher.feed(bytes)?;
++		// The stream's first payloads, held until they say when its timestamp zero was sent.
++		let mut start = Some(crate::ts::SendClock::new());
++		let release = |start: crate::ts::SendClock, publisher: &mut crate::ts::Publisher| -> Result<()> {
++			let (zero, held) = start.release();
++			if let Some(zero) = zero {
++				publisher.set_zero(zero);
++			}
++			held.into_iter().try_for_each(|bytes| publisher.feed(bytes))
++		};
 +		while let Some((sent, bytes)) = socket.try_next().await? {
 +			// TSBPD releases a payload one receive latency after the sender sent it. Counting the
 +			// clock from the send time keeps that latency out of the broadcast's wall clock.
 +			publisher.set_lag(std::time::Instant::now().saturating_duration_since(sent));
- 			publisher.feed(bytes)?;
++			if let Some(clock) = start.as_mut() {
++				if clock.hold(sent, bytes) {
++					release(start.take().expect("held"), &mut publisher)?;
++				}
++			} else {
++				publisher.feed(bytes)?;
++			}
++		}
++		if let Some(start) = start {
++			release(start, &mut publisher)?;
  		}
  		Ok(())
+ 	}
 diff --git i/rs/moq-srt/src/ts.rs w/rs/moq-srt/src/ts.rs
-index 73a6892..044fcd2 100644
+index 73a6892..8b33081 100644
 --- i/rs/moq-srt/src/ts.rs
 +++ w/rs/moq-srt/src/ts.rs
-@@ -106,6 +106,14 @@ impl Publisher {
+@@ -106,6 +106,22 @@ impl Publisher {
  		})
  	}
  
@@ -108,6 +156,160 @@ index 73a6892..044fcd2 100644
 +		}
 +	}
 +
++	/// Tell the importer the stream's timestamp zero was sent `lag` ago, as [`SendClock`] estimates
++	/// it. A multi-program import ignores it.
++	pub fn set_zero(&mut self, lag: Duration) {
++		if let Importer::One(republish) = &mut self.importer {
++			republish.set_zero(lag);
++		}
++	}
++
  	/// Feed a chunk of MPEG-TS bytes (one SRT payload) into the importer.
  	///
  	/// `decode` drains `data` fully, buffering any partial trailing packet in
+@@ -920,3 +936,145 @@ mod tests {
+ 		}
+ 	}
+ }
++
++/// How long [`SendClock`] holds a new stream's first payloads, by their send times.
++pub(crate) const SEND_CLOCK_WINDOW: Duration = Duration::from_millis(500);
++
++/// A new stream's first payloads, held for [`SEND_CLOCK_WINDOW`] to learn when the sender sent
++/// timestamp zero.
++///
++/// SRT reports when the sender sent each payload, which is never before the media in it was
++/// captured. Each PES header in a payload gives one estimate of when PTS zero was sent, its send
++/// time minus its PTS, and the smallest is the frame that waited least on its way out. The first
++/// payload alone is a poor estimate: an encoder starting up (ffmpeg opening x264) sends its first
++/// frames late and together, and the importer would carry that delay, 20 to 100 ms and more, in
++/// the broadcast's wall clock for the whole session.
++pub(crate) struct SendClock {
++	first: Option<std::time::Instant>,
++	/// The smallest send time minus PTS seen, in microseconds from the first payload's send time.
++	zero: Option<i128>,
++	held: Vec<Bytes>,
++}
++
++impl SendClock {
++	pub fn new() -> Self {
++		Self {
++			first: None,
++			zero: None,
++			held: Vec::new(),
++		}
++	}
++
++	/// Hold `payload`, which the sender sent at `sent`. True once the payloads held span the window.
++	pub fn hold(&mut self, sent: std::time::Instant, payload: Bytes) -> bool {
++		let first = *self.first.get_or_insert(sent);
++		let since = sent.saturating_duration_since(first).as_micros() as i128;
++		for pts in pes_pts(&payload) {
++			let zero = since - i128::from(pts) * 100 / 9;
++			self.zero = Some(self.zero.map_or(zero, |least| least.min(zero)));
++		}
++		self.held.push(payload);
++		since >= SEND_CLOCK_WINDOW.as_micros() as i128
++	}
++
++	/// The payloads held, and how long ago PTS zero was sent, unless no PES header said.
++	pub fn release(self) -> (Option<Duration>, Vec<Bytes>) {
++		let lag = self.first.zip(self.zero).and_then(|(first, zero)| {
++			let since = std::time::Instant::now().saturating_duration_since(first).as_micros() as i128;
++			u64::try_from(since - zero).ok().map(Duration::from_micros)
++		});
++		(lag, self.held)
++	}
++}
++
++/// The PTS of each PES that starts in `payload`, read from its whole 188-byte transport packets.
++fn pes_pts(payload: &[u8]) -> impl Iterator<Item = u64> + '_ {
++	payload.chunks_exact(188).filter_map(|packet| {
++		// The sync byte, and a payload unit (a PES header here) starting in this packet.
++		if packet[0] != 0x47 || packet[1] & 0x40 == 0 {
++			return None;
++		}
++		let control = (packet[3] >> 4) & 0b11;
++		if control & 0b01 == 0 {
++			return None;
++		}
++		let start = if control & 0b10 != 0 {
++			5 + usize::from(packet[4])
++		} else {
++			4
++		};
++		let pes = packet.get(start..)?;
++		// A start code, the optional header's marker bits, and a PTS in it.
++		if pes.len() < 14 || pes[..3] != [0, 0, 1] || pes[6] & 0xc0 != 0x80 || pes[7] & 0x80 == 0 {
++			return None;
++		}
++		let pts = &pes[9..14];
++		Some(
++			(u64::from((pts[0] >> 1) & 0x07) << 30)
++				| (u64::from(pts[1]) << 22)
++				| (u64::from(pts[2] >> 1) << 15)
++				| (u64::from(pts[3]) << 7)
++				| u64::from(pts[4] >> 1),
++		)
++	})
++}
++
++#[cfg(test)]
++mod send_clock_test {
++	use super::*;
++	use std::time::Instant;
++
++	/// One transport packet starting a video PES with `pts`.
++	fn pes(pts: u64) -> Vec<u8> {
++		let mut packet = vec![0x47, 0x41, 0x00, 0x10, 0, 0, 1, 0xe0, 0, 0, 0x80, 0x80, 5];
++		packet.extend([
++			0x21 | (((pts >> 30) as u8 & 0x07) << 1),
++			(pts >> 22) as u8,
++			((pts >> 15) as u8) << 1 | 1,
++			(pts >> 7) as u8,
++			(pts as u8) << 1 | 1,
++		]);
++		packet.resize(188, 0xff);
++		packet
++	}
++
++	#[test]
++	fn reads_the_pts_of_each_pes_header() {
++		let mut payload = pes(8_589_934_591);
++		payload.extend(pes(90_000));
++		// A PAT: no PES header.
++		let mut pat = vec![0x47, 0x40, 0x00, 0x10, 0x00, 0x00, 0xb0];
++		pat.resize(188, 0xff);
++		payload.extend(pat);
++		assert_eq!(pes_pts(&payload).collect::<Vec<_>>(), [8_589_934_591, 90_000]);
++	}
++
++	/// Frames 0-2 leave together 60 ms late, the rest on time: zero is placed by those on time.
++	#[test]
++	fn the_frame_that_waited_least_places_zero() {
++		let start = Instant::now() - Duration::from_secs(1);
++		let mut clock = SendClock::new();
++		let frame = |n: u64| Bytes::from(pes(n * 3_000));
++		let at = |ms: u64| start + Duration::from_millis(ms);
++		assert!(!clock.hold(at(60), frame(0)));
++		assert!(!clock.hold(at(60), frame(1)));
++		assert!(!clock.hold(at(67), frame(2)));
++		let mut full = false;
++		for n in 3..20 {
++			full = clock.hold(at(n * 100 / 3 + 5), frame(n));
++		}
++		assert!(full);
++		let (lag, held) = clock.release();
++		assert_eq!(held.len(), 20);
++		// Zero was sent 5 ms after `start`, so about 995 ms ago.
++		let lag = lag.unwrap().as_millis();
++		assert!((995..1_100).contains(&lag), "{lag}");
++	}
++
++	#[test]
++	fn a_stream_without_pes_headers_places_nothing() {
++		let mut clock = SendClock::new();
++		clock.hold(Instant::now(), Bytes::from_static(b"not transport packets"));
++		assert_eq!(clock.release().0, None);
++	}
++}

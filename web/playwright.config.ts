@@ -24,10 +24,12 @@ export default defineConfig({
   timeout: 60_000,
   use: { ...devices["Desktop Chrome"], baseURL: webUrl },
   projects: [
-    { name: "main", testIgnore: "hls.spec.ts" },
+    { name: "main", testIgnore: ["hls.spec.ts", "wallclock.spec.ts"] },
+    // Every copy publishes to the one clock stream, so `--repeat-each` must not run two at once.
+    { name: "wallclock", testMatch: "wallclock.spec.ts", workers: 1 },
     // It encodes a ladder of its own, and beside it the tests that read a clock
     // burned into the picture drift past their limits. So it runs after them.
-    { name: "llhls", testMatch: "hls.spec.ts", dependencies: ["main"] },
+    { name: "llhls", testMatch: "hls.spec.ts", dependencies: ["main", "wallclock"] },
   ],
   webServer: [
     {

@@ -9,9 +9,10 @@
 #
 # Why a commit and not a release: releases up to moq-cli 0.14.20 and moq-relay
 # 0.17.19 publish ingested frames on another timeline than the catalog clock, and
-# 0.14.20 has no `transcode` command. The patch makes the SRT importer count the
-# clock from when the sender sent the stream, not from when SRT's receive latency
-# released it (services/ingest/README.md#capture-wall-clock-time). To return to
+# 0.14.20 has no `transcode` command. The patch makes the SRT importer place the
+# clock by when the sender sent the stream's frames, from the frame that waited
+# least among the first 0.5 s, not by when SRT's receive latency released the
+# first one (services/ingest/README.md#capture-wall-clock-time). To return to
 # releases once one carries both, restore the release download in this script
 # from commit 56e54ae with the new versions and sums, and rerun `make e2e`.
 set -euo pipefail
