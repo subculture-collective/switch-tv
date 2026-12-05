@@ -10,5 +10,6 @@ level = "info"
 tls.generate = ["localhost"]
 
 [auth]
-# Anonymous publish and subscribe on every broadcast.
-public = "**"
+# Anonymous publish and subscribe on every broadcast: the empty prefix covers
+# every path.
+public = ""

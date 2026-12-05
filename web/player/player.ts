@@ -52,6 +52,8 @@ export interface Engine {
   readonly tier: Tier;
   setPaused(paused: boolean): void;
   setAudio(muted: boolean, volume: number): void;
+  /** The capture wall-clock time of the frame on screen, in Unix milliseconds. */
+  wallClock(): number | undefined;
   /** Stops playing and removes what the engine added to the container. */
   close(): void;
 }
@@ -116,6 +118,15 @@ export class Player {
   /** The last latency reading. Readings stop while paused or off screen. */
   get latency(): Latency | undefined {
     return this.#latest.latency;
+  }
+
+  /**
+   * When the frame on screen was captured, as ingest placed it on the broadcast's
+   * clock. Undefined before the first picture and when the broadcast has no clock.
+   */
+  get wallClock(): Date | undefined {
+    const ms = this.#closed ? undefined : this.#engine.wallClock();
+    return ms === undefined ? undefined : new Date(ms);
   }
 
   get paused(): boolean {

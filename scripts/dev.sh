@@ -15,7 +15,9 @@ relay_port="${RELAY_PORT:-4480}"
 web_port="${WEB_PORT:-5180}"
 broadcast="${BROADCAST:-test.hang}"
 relay_bin="${RELAY_BIN:-$root/.tools/bin/moq-relay}"
-export MOQ_BIN="${MOQ_BIN:-$root/.tools/bin/moq}"
+moq_bin="${MOQ_BIN:-$root/.tools/bin/moq}"
+# moq-dev binaries refuse to start with an unknown MOQ_* variable in their environment.
+unset MOQ_BIN
 relay_url="http://127.0.0.1:$relay_port"
 
 # Job control puts each background job in its own process group, so cleanup can
@@ -43,7 +45,7 @@ for _ in $(seq 50); do
 done
 curl -fsS -o /dev/null "$relay_url/certificate.sha256"
 
-"$root/scripts/publish-test-pattern.sh" "$relay_url" "$broadcast" &
+MOQ_BIN="$moq_bin" "$root/scripts/publish-test-pattern.sh" "$relay_url" "$broadcast" &
 pids+=("$!")
 
 (

@@ -27,7 +27,7 @@ chat:
 
 # Rendition ladders on the same relay. See services/transcode/README.md.
 transcode:
-	services/transcode/build-moq.sh
+	scripts/install-moq.sh
 	services/transcode/transcode.sh $(TRANSCODE_STREAMS)
 
 check: check-rust check-go check-transcode check-web
@@ -59,7 +59,6 @@ e2e: $(web_deps)
 # The real ladder, checked through the moq CLI. Needs a hardware H.264 encoder.
 e2e-transcode:
 	scripts/install-moq.sh
-	services/transcode/build-moq.sh
 	node --test services/transcode/ladder.e2e.mjs
 
 fmt: $(web_deps)

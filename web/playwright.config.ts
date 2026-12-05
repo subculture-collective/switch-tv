@@ -25,7 +25,7 @@ export default defineConfig({
       command: `../services/ingest/ingest.sh ${ingestStreams.map((s) => s.spec).join(" ")}`,
       env: { RELAY_URL: relayUrl, INGEST_CORS_ORIGIN: webUrl },
       // The last WHIP listener's HTTP port.
-      port: streams.whip.whipPort,
+      port: streams.clock.whipPort,
       gracefulShutdown,
       stdout: "pipe",
     },

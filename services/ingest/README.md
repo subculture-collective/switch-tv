@@ -43,7 +43,8 @@ publisher sent one only about every 4 s in spike S3.
 ```sh
 ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine \
   -c:v libx264 -preset veryfast -tune zerolatency -g 30 -bf 0 -c:a aac \
-  -f mpegts "srt://127.0.0.1:4481?mode=caller&latency=120000&streamid=live.hang"
+  -f mpegts -pcr_period 20 \
+  "srt://127.0.0.1:4481?mode=caller&latency=120000&streamid=live.hang"
 ```
 
 ## Several streams
@@ -81,52 +82,80 @@ The CLI has no option for either timeout. An SRT streamer who reconnects before
 the old session times out is live at once for new subscribers; a subscriber still
 on the old session ends when it times out.
 
-## Capture wall-clock time: not delivered yet
+## Capture wall-clock time
 
-Chat sync needs the capture time of every frame. The hang catalog already has the
-mechanism, one mapping per broadcast: `clock: { wall, timescale }`, where a
-frame's wall time is `wall + PTS` and `wall` counts from 2020-01-01. The pinned
-player (`@moq/hang` 0.5.4) parses it and offers `wallClockTime()`, so no sidecar
-track is needed.
+Chat sync needs the capture time of the frame on screen. The hang catalog carries
+one mapping per broadcast, `sync.clock: { wall, timescale }`: a frame's wall time
+is `wall + PTS`, with `wall` counted from 2020-01-01. The player reads it as
+`wallClock` ([web/player](../../web/player/README.md#wall-clock)); no sidecar
+track is needed. The time is when ingest placed the frame, not when the camera
+captured it.
 
-**Do not trust `clock` on an ingested broadcast yet.** moq-cli 0.14.20 advertises
-it but publishes ingested frames on other timelines. Time computed for the newest
-frame, minus the time it was read, on loopback:
+The pinned build (moq-dev `650aae7` plus
+[a patch](../../scripts/moq-srt-send-time.patch)) puts ingested frames on that
+clock. Player time minus the time burned into the frame, on loopback on
+2026-12-04 ([wallclock.spec.ts](../../web/e2e/wallclock.spec.ts)):
 
-| Ingest | moq-cli 0.14.20 | moq-dev `650aae7` |
-|---|---|---|
-| SRT from ffmpeg | −8.5 s (source PTS passed through) | within 0.5 s |
-| WHIP from Chromium (audio) | −10 s (timeline starts at zero) | within 0.1 s (VP8) |
-| WHIP from OBS 33.0.3 | decades off (PTS around 10¹⁵ µs) | decades off |
+| Ingest | moq-cli 0.14.20 | `650aae7` | `650aae7` with the patch |
+|---|---|---|---|
+| SRT from ffmpeg, 120 ms latency | −8.5 to −9.5 s | +160 ms | +34 to +91 ms (median of each of 21 runs) |
+| WHIP from Chromium (audio) | −10 s | within 0.1 s (VP8) | not measured again |
+| WHIP from OBS 33.0.3 | decades off | decades off | not tried: OBS cannot run here |
 
-moq-dev changed ingest timestamps on its main branch
-([moq-dev/moq#9633](https://github.com/moq-dev/moq/pull/9633), included in
-`650aae7`, the commit spike S3 built), but no release has it, and it does not
-cover OBS. The huge OBS values appear to come from the importer moving WHIP
-tracks onto the time in the sender's RTCP reports; they play normally, since
-audio and video move together. That code also moves the mapping to
-`sync.clock`, which the pinned player does not read.
+Why each column is off:
 
-So delivering this needs the OBS case fixed (upstream, or in a patched build), a
-build from source or a release with both fixes, a joint upgrade of CLI, relay and
-player, and a test of the times in the player. Even then the time is when ingest
-placed the frame, not when the camera captured it.
+- **0.14.20** passes the source's own timestamps through, on another timeline
+  than the clock it advertises.
+- **`650aae7`** ([moq-dev/moq#9633](https://github.com/moq-dev/moq/pull/9633))
+  places the stream's first frame at the moment the importer reads it. SRT holds
+  every packet for its receive latency first, so the clock runs that latency
+  late: +70 ms at 20 ms, +160 ms at 120 ms, +367 ms at 300 ms.
+- **The patch** places the first frame at the time the sender sent it, which SRT
+  reports with each packet. What remains is encoding and the importer waiting
+  for the frame to complete.
 
-## Other limits of moq-cli 0.14.20
+The stream's own timestamps have to follow the wall clock, as a live encoder's
+do. Two ffmpeg settings matter when ffmpeg is the encoder:
+
+- `-re` on ffmpeg 7.1 sends the first 0.5 s at once, which leaves every later
+  timestamp 0.5 s early (+0.5 s in the table). `-readrate_initial_burst 0` does
+  not stop it, since 0 means "unset"; use `0.001`.
+- The importer holds each frame until the next program clock reference (PCR).
+  ffmpeg's default spacing adds about 0.1 s; `-pcr_period 20` keeps it at 20 ms.
+
+### WHIP from OBS
+
+PR #38 recorded OBS 33.0.3 over WHIP producing timestamps around 10¹⁵ µs, on
+0.14.20 and on `650aae7`. The video plays, because audio and video move
+together, but the wall clock is decades off. The likely cause is the WHIP
+importer switching to the times in OBS's RTCP sender reports once both tracks
+have one. It is not fixed here, and was not reproduced, because OBS cannot run
+on the development host; the PR for #39 holds the text for an upstream report.
+
+Workaround: the player reports no wall clock when the time it would give is
+more than an hour from the viewer's clock, so chat sync can fall back to the
+time messages arrive. Streamers who need synced chat from OBS can use SRT.
+
+## Limits found with moq-cli 0.14.20
+
+Not checked again on the pinned build:
 
 - A WHIP offer should list one video codec, as OBS does. With several, the
   importer can read the video as the wrong codec and drop the session
   (`annexb: missing Annex B start code`).
 - A WHIP broadcast adds its video track to the catalog after audio. The web
   player follows that; a `moq export` that started before the stream did may not.
-- The CLI calls WHIP `import rtc`; later moq-dev builds call it `import webrtc`.
 - A browser publisher needs `INGEST_CORS_ORIGIN`, and cannot read the `Location`
   header it would need to send `DELETE`. OBS is not affected by either.
+
+0.14.20 called WHIP `import rtc`; the pinned build calls it `import webrtc`.
 
 ## Test
 
 `make e2e` runs [ingest.spec.ts](../../web/e2e/ingest.spec.ts): two ffmpeg SRT
 streams at once, and a Chromium WHIP stream with an H.264-only offer. It checks
 that SRT and WHIP play on the watch page, that a `moq` CLI subscriber receives
-them, and that stopping ends the broadcast within 5 s. OBS is not part of the
-automated run.
+them, and that stopping ends the broadcast within 5 s. It also runs
+[wallclock.spec.ts](../../web/e2e/wallclock.spec.ts), which checks that the
+player's wall clock for 60 frames of an SRT stream is within 100 ms of the time
+burned into each frame. OBS is not part of the automated run.

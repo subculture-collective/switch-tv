@@ -19,6 +19,8 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 relay_url="${RELAY_URL:-http://127.0.0.1:4480}"
 bind="${INGEST_BIND:-127.0.0.1}"
 moq="${MOQ_BIN:-$root/.tools/bin/moq}"
+# moq refuses to start with an unknown MOQ_* variable in its environment.
+unset MOQ_BIN
 cors=()
 if [[ -n "${INGEST_CORS_ORIGIN:-}" ]]; then
   cors=(--cors-origin "$INGEST_CORS_ORIGIN")
@@ -53,9 +55,9 @@ for stream in "${streams[@]}"; do
     import srt --listen "$bind:$srt_port" --latency 120ms &
   pids+=("$!")
 
-  # The pinned moq CLI calls WHIP `rtc`; later moq-dev builds call it `webrtc`.
+  # moq-cli 0.14.20 called this `import rtc`.
   "$moq" --connect "$relay_url" --broadcast "$name" \
-    import rtc --listen "$bind:$whip_port" --udp-bind "$bind:$whip_port" "${cors[@]}" &
+    import webrtc --listen "$bind:$whip_port" --udp-bind "$bind:$whip_port" "${cors[@]}" &
   pids+=("$!")
 
   echo "ingest: $name  SRT srt://$bind:$srt_port?streamid=$name  WHIP http://$bind:$whip_port/$name"
