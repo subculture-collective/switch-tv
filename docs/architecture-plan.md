@@ -74,7 +74,7 @@ The player picks the tier itself. Viewers never choose a protocol. The only visi
 
 - **WHIP** (WebRTC ingest): OBS 30 and later supports it natively. Sub-second first hop. This is the preferred ingest.
 - **SRT**: for hardware encoders and poor networks. Handles packet loss better than RTMP.
-- **RTMP**: compatibility for older tools. Adds about a second of latency.
+- **RTMP**: compatibility for older tools. Expect about a second more latency on a real network, since it runs over TCP; on loopback it added none over SRT ([measured](../services/ingest/README.md#rtmp-latency-compared-with-srt)).
 - **MoQ ingest** (experimental): the moq-dev OBS plugin publishes directly over MoQ. Its prebuilt binaries cover macOS and Windows only, and are unsigned. Offer it as an opt-in beta.
 - Every input is authenticated by a stream key. The gateway normalises timestamps and adds a wall-clock capture time to each frame. Chat sync depends on it (section 4.8).
 

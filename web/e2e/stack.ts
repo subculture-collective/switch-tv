@@ -17,6 +17,8 @@ const controlPort = port("E2E_CONTROL_PORT", 4502);
 // Seven ports from here up: the packager's origin and MediaMTX's HLS and SRT (UDP) for
 // hls.spec.ts, the same for fallback.spec.ts, and fallback.spec.ts's relay proxy (UDP and TCP).
 const hlsPort = port("E2E_HLS_PORT", controlPort + 8);
+// The RTMP port of the stream streamkey.spec.ts uses, above the packagers' ports.
+const rtmpPort = port("E2E_RTMP_PORT", controlPort + 15);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
@@ -100,7 +102,13 @@ function keyedStream(owner: string, index: number) {
   };
 }
 
-export const keyed = keyedStream("keyed_e2e", 0);
+// The first also takes RTMP.
+const keyedBase = keyedStream("keyed_e2e", 0);
+export const keyed = {
+  ...keyedBase,
+  spec: `${keyedBase.spec}:${rtmpPort}`,
+  rtmpUrl: (key: string) => `rtmp://127.0.0.1:${rtmpPort}/live/${key}`,
+};
 export const listed = keyedStream("listed_e2e", 1);
 
 export const moq = process.env.MOQ_BIN ?? path.resolve(import.meta.dirname, "../../.tools/bin/moq");

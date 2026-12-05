@@ -3,8 +3,8 @@
 // plane whether the stream key a streamer sends may publish that listener's
 // broadcast, and passes the connection on only if it may.
 //
-// SRT carries the key as the stream id; WHIP carries it as the bearer token.
-// Neither key reaches the listener, and the gateway never logs one.
+// SRT carries the key as the stream id, WHIP as the bearer token and RTMP as the
+// stream name. The key never reaches a listener, and the gateway never logs one.
 package ingest
 
 import (

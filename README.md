@@ -2,7 +2,7 @@
 
 A live streaming platform built on Media over QUIC (MoQ). The design and delivery
 plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far a local
-relay plays a test pattern, or a WHIP or SRT stream, into a watch page, with the
+relay plays a test pattern, or a WHIP, SRT or RTMP stream, into a watch page, with the
 stream's chat beside it held to the frame on screen. Signed-in users chat, with
 moderation. A transcoder publishes a rendition ladder for each stream, and a
 packager serves it as LL-HLS too. Users can sign up, sign in with a password or a
@@ -52,7 +52,7 @@ them.
 For example, `RELAY_PORT=4600 WEB_PORT=5600 make dev`.
 
 To go live from OBS or ffmpeg, run `make control` and then
-`make ingest STREAMS=<name>.hang:4481:4482` in other terminals, make a stream key
+`make ingest STREAMS=<name>.hang:4481:4482:4479` in other terminals, make a stream key
 on the account page, and open <http://127.0.0.1:5180/?broadcast=<name>.hang>.
 `INGEST_AUTH=off make ingest` skips keys for a quick local try with `live.hang`.
 URLs, keys and encoder settings are in [services/ingest](services/ingest/README.md).
@@ -90,10 +90,10 @@ make load-chat       # 50 chat messages a second to 1,000 connections, for a min
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501, 4502–4509 and 4510–4512
-(`E2E_RELAY_PORT`, `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`,
-`E2E_CONTROL_PORT`, `E2E_HLS_PORT`; the 4502 range includes the relay's auth
-server). Its relay refuses anonymous sessions, as the managed one does, with a
+`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501, 4502–4509, 4510–4516 and
+4517 (`E2E_RELAY_PORT`, `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`,
+`E2E_CONTROL_PORT`, `E2E_HLS_PORT`, `E2E_RTMP_PORT`; the 4502 range includes the
+relay's auth server). Its relay refuses anonymous sessions, as the managed one does, with a
 test signing key in `.tools/e2e/`. It downloads Playwright's Chromium and
 MediaMTX on first use. Its LL-HLS test needs `ffprobe`, and the transcoder it
 starts falls back to a software encoder without a GPU. `make check` and

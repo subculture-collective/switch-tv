@@ -1,9 +1,9 @@
 // Command ingestd is the ingest gateway's key check: it listens on each
-// stream's public SRT and WHIP ports and forwards only streamers whose key may
-// publish that stream to its `moq import` listeners. services/ingest/ingest.sh
+// stream's public SRT, WHIP and RTMP ports and forwards only streamers whose key
+// may publish that stream to its `moq import` listeners. services/ingest/ingest.sh
 // starts it; see services/ingest/README.md.
 //
-//	ingestd -auth URL|off [-bind ADDR] [-backend ADDR] [-cors-origin ORIGIN]... [-metrics ADDR] NAME.hang:SRT-PORT:WHIP-PORT...
+//	ingestd -auth URL|off [-bind ADDR] [-backend ADDR] [-cors-origin ORIGIN]... [-metrics ADDR] NAME.hang:SRT-PORT:WHIP-PORT[:RTMP-PORT]...
 package main
 
 import (
@@ -27,7 +27,7 @@ import (
 	"github.com/subculture-collective/switch-tv/control/internal/metrics"
 )
 
-var streamPattern = regexp.MustCompile(`^([^:]+\.hang):([0-9]+):([0-9]+)$`)
+var streamPattern = regexp.MustCompile(`^([^:]+\.hang):([0-9]+):([0-9]+)(?::([0-9]+))?$`)
 
 func main() {
 	authURL := flag.String("auth", "", "controld's internal API, such as http://127.0.0.1:4485, or off to accept every stream")
@@ -41,7 +41,7 @@ func main() {
 	})
 	flag.Parse()
 	if *authURL == "" || flag.NArg() == 0 {
-		fmt.Fprintln(os.Stderr, "usage: ingestd -auth URL|off [flags] NAME.hang:SRT-PORT:WHIP-PORT...")
+		fmt.Fprintln(os.Stderr, "usage: ingestd -auth URL|off [flags] NAME.hang:SRT-PORT:WHIP-PORT[:RTMP-PORT]...")
 		flag.PrintDefaults()
 		os.Exit(2)
 	}
@@ -56,11 +56,11 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
-	errs := make(chan error, 2*flag.NArg())
+	errs := make(chan error, 3*flag.NArg())
 	for _, spec := range flag.Args() {
 		m := streamPattern.FindStringSubmatch(spec)
 		if m == nil {
-			log.Fatalf("ingest: want NAME.hang:SRT-PORT:WHIP-PORT, got %q", spec)
+			log.Fatalf("ingest: want NAME.hang:SRT-PORT:WHIP-PORT[:RTMP-PORT], got %q", spec)
 		}
 		name, srtPort, whipPort := m[1], port(m[2]), port(m[3])
 
@@ -88,6 +88,22 @@ func main() {
 		}
 		context.AfterFunc(ctx, func() { _ = server.Close() })
 		go func() { errs <- server.Serve(listener) }()
+
+		if m[4] == "" {
+			continue
+		}
+		rtmpPort := port(m[4])
+		rtmpListener, err := net.Listen("tcp4", net.JoinHostPort(*bind, strconv.Itoa(rtmpPort)))
+		if err != nil {
+			log.Fatalf("ingest: %s RTMP: %v", name, err)
+		}
+		rtmp := &ingest.RTMPProxy{
+			Broadcast: name,
+			Listener:  rtmpListener,
+			Backend:   net.JoinHostPort(*backend, strconv.Itoa(rtmpPort)),
+			Auth:      auth,
+		}
+		go func() { errs <- rtmp.Serve(ctx) }()
 	}
 	log.Printf("ingest: gateway on %s for %d stream(s)", *bind, flag.NArg())
 
