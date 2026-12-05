@@ -1,0 +1,25 @@
+[Unit]
+Description=switch-tv probe packager: LL-HLS of the test stream, on 10.0.0.50:4463
+Wants=network-online.target
+After=network-online.target switch-tv-relay.service
+
+[Service]
+DynamicUser=yes
+Environment=RELAY_URL=https://relay.subcult.tv
+Environment=HLS_LISTEN=10.0.0.50:4463
+Environment=MEDIAMTX_HLS_PORT=4464
+Environment=MEDIAMTX_SRT_PORT=4465
+Environment=MOQ_BIN=/usr/local/lib/switch-tv/bin/moq
+Environment=MEDIAMTX_BIN=/usr/local/lib/switch-tv/bin/mediamtx
+# MOQ_CONNECT_TOKEN, which may only subscribe to probe.hang.
+EnvironmentFile=/etc/switch-tv/probe-packager.env
+ExecStart=/usr/local/lib/switch-tv/bin/switch-tv-packager probe.hang:source-only
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

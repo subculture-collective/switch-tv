@@ -1,0 +1,26 @@
+[Unit]
+Description=switch-tv probe: plays the test stream over MoQ and LL-HLS, for Prometheus
+Wants=network-online.target
+After=network-online.target tailscaled.service
+
+[Service]
+DynamicUser=yes
+Environment=PROBE_RELAY_URL=https://relay.subcult.tv
+Environment=PROBE_BROADCAST=probe.hang
+Environment=PROBE_HLS_URL=http://10.0.0.50:4463/probe.hang/index.m3u8
+Environment=PROBE_VIEWER=/usr/local/lib/switch-tv/probe/bin/switch-tv-load-viewer
+# This host's PROBE_LISTEN, written by install.sh. A setting here wins over the above.
+EnvironmentFile=/etc/switch-tv/probe.env
+# PROBE_TOKEN, which may only subscribe to the test stream.
+EnvironmentFile=/etc/switch-tv/probe-token.env
+ExecStart=/usr/local/lib/switch-tv/probe/bin/node /usr/local/lib/switch-tv/probe/deploy/probe/probe.mjs
+Restart=always
+RestartSec=5
+MemoryMax=512M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -18,3 +18,12 @@
       labels: { component: chat-gateway }
     - targets: ["100.89.86.53:9106"]
       labels: { component: chat }
+# The probes (deploy/probe, issue #69) on Kvant and NUC. SwitchTVProbeDown in
+# switch-tv-alerts.yml goes by this job's name.
+- job_name: switch-tv-probe
+  scrape_interval: 15s
+  static_configs:
+    - targets: ["100.89.86.53:9107"]
+      labels: { host: kvant, project: switch-tv }
+    - targets: ["100.93.201.83:9107"]
+      labels: { host: nuc, project: switch-tv }

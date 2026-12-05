@@ -1,0 +1,87 @@
+# promtool test rules switch-tv-alerts.test.yml, as deploy/probe/alert-test.mjs does.
+rule_files: [switch-tv-alerts.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: a stream that stops pages once it has been gone for 5 minutes
+    interval: 15s
+    input_series:
+      # Playing for 2 minutes, then no media: down time grows by 1 s a second.
+      - series: 'switchtv_probe_down_seconds_total{tier="live", host="kvant"}'
+        values: "0x8 15+15x40"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: SwitchTVProbeNotPlaying
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: SwitchTVProbeNotPlaying
+        exp_alerts:
+          - exp_labels: { severity: critical, project: switch-tv, tier: live, host: kvant }
+            exp_annotations:
+              summary: "switch-tv test stream is not playing on the live tier from kvant"
+              description: "No media for 100% of the last minute, and so on for 5 minutes. live is MoQ, fallback is LL-HLS."
+              runbook: "journalctl -u switch-tv-probe on that host; then switch-tv-relay, switch-tv-probe-stream and switch-tv-probe-packager on Kvant."
+
+  - name: an outage of 2 minutes does not page
+    interval: 15s
+    input_series:
+      - series: 'switchtv_probe_down_seconds_total{tier="fallback", host="nuc"}'
+        values: "0x8 15+15x7 120x32"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SwitchTVProbeNotPlaying
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: SwitchTVProbeNotPlaying
+        exp_alerts: []
+
+  - name: p95 latency over a tier's limit for 5 minutes warns
+    interval: 15s
+    input_series:
+      # Live: every reading between 0.5 and 0.75 s, over its 0.5 s limit.
+      - series: 'switchtv_probe_latency_seconds_bucket{tier="live", host="nuc", le="0.5"}'
+        values: "0x40"
+      - series: 'switchtv_probe_latency_seconds_bucket{tier="live", host="nuc", le="0.75"}'
+        values: "0+450x40"
+      - series: 'switchtv_probe_latency_seconds_bucket{tier="live", host="nuc", le="+Inf"}'
+        values: "0+450x40"
+      # Fallback: every reading between 1 and 1.5 s, under its 2 s limit.
+      - series: 'switchtv_probe_latency_seconds_bucket{tier="fallback", host="nuc", le="1"}'
+        values: "0x40"
+      - series: 'switchtv_probe_latency_seconds_bucket{tier="fallback", host="nuc", le="1.5"}'
+        values: "0+45x40"
+      - series: 'switchtv_probe_latency_seconds_bucket{tier="fallback", host="nuc", le="+Inf"}'
+        values: "0+45x40"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: SwitchTVProbeLatencyHigh
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: SwitchTVProbeLatencyHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, project: switch-tv, tier: live, host: nuc }
+            exp_annotations:
+              summary: "switch-tv live tier latency is high from nuc"
+              description: "p95 from capture to receipt is 737.5ms. The limit is 0.5 s on live (MoQ) and 2 s on fallback (LL-HLS)."
+
+  - name: recurring errors and a missing probe warn
+    interval: 15s
+    input_series:
+      - series: 'switchtv_probe_errors_total{tier="fallback", host="kvant"}'
+        values: "0+1x40"
+      - series: 'up{job="switch-tv-probe", host="nuc"}'
+        values: "0x40"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: SwitchTVProbeErrors
+        exp_alerts:
+          - exp_labels: { severity: warning, project: switch-tv, tier: fallback, host: kvant }
+            exp_annotations:
+              summary: "switch-tv probe keeps failing on the fallback tier from kvant"
+              description: "Viewer sessions or requests have failed in every minute for 5 minutes. journalctl -u switch-tv-probe says how."
+      - eval_time: 7m
+        alertname: SwitchTVProbeDown
+        exp_alerts:
+          - exp_labels: { severity: warning, project: switch-tv, job: switch-tv-probe, host: nuc }
+            exp_annotations:
+              summary: "switch-tv probe on nuc cannot be scraped, so nothing watches from there"

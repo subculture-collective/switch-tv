@@ -17,6 +17,7 @@ page lists the live channels with their viewer counts.
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
 | `deploy/control/` | Local runner for Postgres and `controld` |
 | `tools/load/` | [Load test](tools/load/README.md): synthetic viewers on both tiers, with a report |
+| `deploy/probe/` | The [probe](deploy/monitoring/README.md#probes-and-alerts) that plays a test stream all day, for the alerts |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
 | `spikes/` | Time-boxed experiments |
 
@@ -82,11 +83,12 @@ but its viewer heartbeats fail and the web server logs a proxy error for each.
 ## Check
 
 ```sh
-make check   # format check, lint and tests: Rust, Go, TypeScript, the load test
+make check   # format check, lint and tests: Rust, Go, TypeScript, the load test and probe
 make e2e     # starts the stack, ingest and chat; checks them in headless Chromium
 make e2e-transcode   # checks the rendition ladder; needs a hardware H.264 encoder
 make load            # 10 streams and 1,000 synthetic viewers on MoQ and LL-HLS, with a report
 make load-chat       # 50 chat messages a second to 1,000 connections, for a minute
+make probe-alert     # stops a test stream and waits for the probe's alert; needs Docker
 make fmt     # apply formatters
 ```
 

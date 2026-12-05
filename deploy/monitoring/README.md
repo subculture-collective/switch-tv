@@ -1,15 +1,18 @@
 # Monitoring
 
-Issues #28 and #65. Every switch-tv component serves Prometheus metrics, and
-players' QoE events are stored in Postgres. The homelab's Prometheus and Grafana
-run on Dozor; this directory holds what they need:
+Issues #28, #65 and #69. Every switch-tv component serves Prometheus metrics,
+players' QoE events are stored in Postgres, and probes play a test stream all
+day. The homelab's Prometheus, Alertmanager and Grafana run on Dozor; this
+directory holds what they need:
 
 | File | What |
 |---|---|
-| [prometheus-scrape.yml](prometheus-scrape.yml) | The scrape job, to add to Dozor's Prometheus |
+| [prometheus-scrape.yml](prometheus-scrape.yml) | The scrape jobs, to add to Dozor's Prometheus |
+| [switch-tv-alerts.yml](switch-tv-alerts.yml) | The alerts on the [probes](#probes-and-alerts), for Dozor's Prometheus |
+| [switch-tv-alerts.test.yml](switch-tv-alerts.test.yml) | `promtool` tests of those rules |
 | [switch-tv-dashboard.json](switch-tv-dashboard.json) | The Grafana dashboard from Prometheus: player QoE, then server health |
 | [qoe-dashboard.json](qoe-dashboard.json) | The Grafana dashboard from Postgres: QoE per stream and tier |
-| [local.sh](local.sh) | Prometheus and Grafana on loopback, to try both on a local stack |
+| [local.sh](local.sh) | Prometheus with the alerts, and Grafana, on loopback, to try them on a local stack |
 | [dashboard.png](dashboard.png) | The first dashboard on a local test stream |
 | [qoe-dashboard.png](qoe-dashboard.png) | The second on a load test run |
 
@@ -160,6 +163,164 @@ events, so the broadcast list shows whatever names players sent.
 `make check` runs every query of this dashboard against Postgres
 ([control/qoe/dashboard_test.go](../../control/qoe/dashboard_test.go)).
 
+## Probes and alerts
+
+A probe ([deploy/probe/probe.mjs](../probe/probe.mjs)) plays a test stream,
+`probe.hang`, around the clock with the load test's two headless viewers
+([tools/load](../../tools/load/README.md#the-viewers)): one on MoQ (tier
+`live`) and one on LL-HLS (tier `fallback`). Neither decodes anything. Each
+session is replaced after 10 minutes, so joining is probed too, and after 30 s
+without media. The probe serves, per tier:
+
+| Metric | What |
+|---|---|
+| `switchtv_probe_up` | 1 while media came in the last 2 s |
+| `switchtv_probe_down_seconds_total` | Time without media, past the first 2 s of each gap |
+| `switchtv_probe_latency_seconds` | Histogram: a frame's capture (the first frame of a part on LL-HLS) to the probe having it |
+| `switchtv_probe_errors_total` | Failed sessions and requests |
+| `switchtv_probe_sessions_total` | Viewer sessions started |
+
+Two hosts run one: Kvant, beside the relay, and NUC, across the LAN. The test
+stream and its LL-HLS run on Kvant. Both probes reach the relay and the packager
+over the LAN, so they say nothing about the path through Cloudflare, which
+carries only the relay's WebSocket fallback.
+
+### The alerts
+
+Each must hold for 5 minutes. Dozor's Alertmanager pushes `severity="critical"`
+to ntfy at once and puts everything else in the daily digest.
+
+| Alert | Condition, per host and tier | Severity |
+|---|---|---|
+| `SwitchTVProbeNotPlaying` | More than 3 s of each minute without media, past the first 2 s of each gap | critical |
+| `SwitchTVProbeLatencyHigh` | p95 latency over 0.5 s on `live` or 2 s on `fallback` | warning |
+| `SwitchTVProbeErrors` | A session or request failed in every minute | warning |
+| `SwitchTVProbeDown` | Prometheus cannot scrape the probe | warning |
+
+The latency limits are not the viewers' targets of 1 s and 4 s: a probe holds no
+player buffer. In the [phase 1 exit run](../../docs/phase-1-exit.md#results),
+headless viewers' p95 was 101 ms on MoQ and 703 ms on LL-HLS, where browser
+players were 332 ms and 2.3 s behind the picture. The test publisher
+(`moq import ts`) also puts the catalog clock 39 to 191 ms ahead of the picture
+([tools/load](../../tools/load/README.md#the-figures)), so readings run that much
+low, and a negative one counts as zero. On NUC the reading also depends on its
+clock and Kvant's agreeing, as NTP keeps them.
+
+### Install the probes
+
+These are owner steps; nothing here has been installed. The relay on Kvant must
+already run ([deploy/relay](../relay/README.md)).
+
+On Kvant, from a checkout of main (needs `ffmpeg`, Rust and Node 26):
+
+1. Build, then install the test stream, its packager and Kvant's probe:
+
+   ```sh
+   scripts/install-moq.sh
+   scripts/install-mediamtx.sh
+   (cd services && cargo build --release --locked -p switch-tv-packager)
+   (cd tools/load/viewer && cargo build --release --locked)
+   sudo deploy/probe/install.sh stream
+   sudo NODE="$(mise which node)" deploy/probe/install.sh probe
+   ```
+
+   `stream` signs three tokens for `probe.hang` with the relay's key, valid for
+   a year, in `/etc/switch-tv/probe-*.env`. It installs
+   `switch-tv-probe-stream.service` and `switch-tv-probe-packager.service`
+   (LL-HLS on `10.0.0.50:4463`, loopback ports 4464 and 4465). The test stream
+   costs about 0.2 of a core, nearly all x264.
+2. Let NUC read the LL-HLS, and Dozor the probe's metrics:
+
+   ```sh
+   sudo ufw allow proto tcp from 10.0.0.56 to 10.0.0.50 port 4463 comment 'switch-tv probe HLS from NUC'
+   sudo ufw allow in on tailscale0 from 100.122.18.109 to 100.89.86.53 port 9107 proto tcp comment 'switch-tv probe metrics from Dozor'
+   ```
+
+3. Check that both tiers play:
+   `curl -s http://100.89.86.53:9107/metrics | grep '^switchtv_probe_up'` shows
+   1 twice.
+4. Copy the probe and its token to NUC. NUC has the same Debian and
+   architecture, so the viewer built on Kvant runs there.
+
+   ```sh
+   rsync -aR deploy/probe tools/load/hls-viewers.mjs \
+     tools/load/viewer/target/release/switch-tv-load-viewer nuc:switch-tv-probe/
+   sudo cat /etc/switch-tv/probe-token.env | ssh nuc 'umask 077; cat > switch-tv-probe-token.env'
+   ```
+
+On NUC:
+
+1. Install the token and the probe:
+
+   ```sh
+   sudo install -D -m 600 ~/switch-tv-probe-token.env /etc/switch-tv/probe-token.env
+   rm ~/switch-tv-probe-token.env
+   cd ~/switch-tv-probe
+   sudo NODE="$(mise which node)" deploy/probe/install.sh probe
+   ```
+
+2. If ufw is on, let Dozor scrape it:
+
+   ```sh
+   sudo ufw allow in on tailscale0 from 100.122.18.109 to 100.93.201.83 port 9107 proto tcp comment 'switch-tv probe metrics from Dozor'
+   ```
+
+3. Check as on Kvant, at `http://100.93.201.83:9107/metrics`.
+
+On Dozor, in `/srv/apps/monitoring`:
+
+1. Copy [switch-tv-alerts.yml](switch-tv-alerts.yml) to
+   `config/prometheus/alerts/switch-tv.yml`.
+2. Back up `config/prometheus/prometheus.yml`. Add
+   `- /etc/prometheus/alerts/switch-tv.yml` under `rule_files`, and the
+   `switch-tv-probe` job from [prometheus-scrape.yml](prometheus-scrape.yml)
+   under `scrape_configs`. Edit the file in place (`sudoedit` does): the
+   container mounts that one file.
+3. Check and reload:
+
+   ```sh
+   docker exec prometheus promtool check config /etc/prometheus/prometheus.yml
+   docker kill -s HUP prometheus
+   ```
+
+4. Check that `up{job="switch-tv-probe"}` is 1 for both hosts. Then prove the
+   push once: on Kvant, `sudo systemctl stop switch-tv-probe-stream`, wait for
+   the ntfy message from `alerts-critical` (about 7 minutes), and start it again.
+
+Record the changes with their date in the Kvant, NUC and Dozor host notes in
+Machinum.
+
+To upgrade, repeat the build, the install and, for NUC, the copy. Running
+`install.sh stream` again also renews the tokens; do that, and copy
+`probe-token.env` to NUC again, within a year. An expired token stops the stream
+and pages.
+
+### Remove the probes
+
+On Dozor, take the rule file, its `rule_files` line and the scrape job out, and
+send `HUP` again. On NUC and Kvant:
+
+```sh
+sudo systemctl disable --now switch-tv-probe.service
+sudo rm /etc/systemd/system/switch-tv-probe.service /etc/switch-tv/probe.env /etc/switch-tv/probe-token.env
+sudo rm -r /usr/local/lib/switch-tv/probe
+sudo systemctl daemon-reload
+```
+
+On Kvant, also:
+
+```sh
+sudo systemctl disable --now switch-tv-probe-stream.service switch-tv-probe-packager.service
+sudo rm /etc/systemd/system/switch-tv-probe-stream.service /etc/systemd/system/switch-tv-probe-packager.service
+sudo rm /etc/switch-tv/probe-stream.env /etc/switch-tv/probe-packager.env
+sudo rm /usr/local/lib/switch-tv/bin/switch-tv-packager /usr/local/lib/switch-tv/bin/mediamtx
+sudo systemctl daemon-reload
+```
+
+Delete the ufw rules added above with the same commands after `ufw delete`.
+Removing the services does not revoke the tokens; only a new relay signing key
+does.
+
 ## Try it locally
 
 [local.sh](local.sh) runs Prometheus 3.16.0 and Grafana 13.3.1 as containers on
@@ -172,6 +333,17 @@ TEXTFILE_DIR=/tmp/transcode-metrics QOE_DB=127.0.0.1:4483 deploy/monitoring/loca
   relay=127.0.0.1:4640 control=127.0.0.1:4641 ingest=127.0.0.1:4642 \
   packager=127.0.0.1:4643 chat-gateway=127.0.0.1:4644 chat=127.0.0.1:4645
 ```
+
+A target named `probe` is scraped as the `switch-tv-probe` job. Prometheus loads
+the alerts and shows them at `/alerts`; nothing local sends them.
+
+`make probe-alert` proves that they fire, in about 15 minutes, with Docker
+([alert-test.mjs](../probe/alert-test.mjs)). It runs the `promtool` tests, then a
+local relay that needs tokens, a test stream, the packager, a probe and this
+Prometheus. It fails if anything alerts in 6 minutes of healthy playing, stops
+the test stream, waits for `SwitchTVProbeNotPlaying` to fire on both tiers, and
+starts the stream again until they resolve. Its ports are 4800 to 4807
+(`ALERT_PORT` moves them).
 
 Then open `http://127.0.0.1:4651/d/switch-tv` or
 `http://127.0.0.1:4651/d/switch-tv-qoe`. `dashboard.png` came from a stack started

@@ -65,7 +65,8 @@ It exits with status 1 if a process of the stack died or a viewer never got medi
   the [player](../../web/player/README.md) on MoQ and hls.js in low-latency mode
   on LL-HLS.
 
-Neither headless kind decodes anything.
+Neither headless kind decodes anything. The [probe](../../deploy/monitoring/README.md#probes-and-alerts)
+runs one of each around the clock.
 
 ## Fallback and QoE
 

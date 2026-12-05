@@ -1,10 +1,10 @@
-//! Headless MoQ viewers for the load test (../load.mjs): many subscribers in one
-//! process, each on a session of its own. A viewer reads the broadcast's catalog,
-//! subscribes to its first video and audio renditions at the live edge, as a
-//! player does, and decodes nothing.
+//! Headless MoQ viewers for the load test (../load.mjs) and the probe
+//! (deploy/probe): many subscribers in one process, each on a session of its
+//! own. A viewer reads the broadcast's catalog, subscribes to its first video
+//! and audio renditions at the live edge, as a player does, and decodes nothing.
 //!
 //! Usage: switch-tv-load-viewer --url <relay-url> --broadcast <name>
-//!        --viewers <n> --ramp-ms <ms> --until-ms <unix-ms>
+//!        --viewers <n> --ramp-ms <ms> --until-ms <unix-ms> [--bind <addr>]
 //! A relay that needs a token gets it from LOAD_TOKEN, out of the process list.
 //!
 //! Prints one tab-separated line per event, which ../meter.mjs turns into figures:
@@ -13,6 +13,7 @@
 //!   error <viewer> <unix-ms> <message>
 
 use std::io::Write;
+use std::net::SocketAddr;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
@@ -37,11 +38,14 @@ struct Args {
     viewers: u32,
     ramp: Duration,
     until_ms: u64,
+    /// The local address to dial from; the load test gives loopback.
+    bind: Option<SocketAddr>,
 }
 
 fn parse(mut args: impl Iterator<Item = String>) -> anyhow::Result<Args> {
     let (mut url, mut broadcast, mut viewers, mut ramp_ms, mut until_ms) =
         (None, None, None, None, None);
+    let mut bind = None;
     while let Some(flag) = args.next() {
         let value = args
             .next()
@@ -52,6 +56,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> anyhow::Result<Args> {
             "--viewers" => viewers = Some(value.parse()?),
             "--ramp-ms" => ramp_ms = Some(value.parse()?),
             "--until-ms" => until_ms = Some(value.parse()?),
+            "--bind" => bind = Some(value.parse()?),
             _ => anyhow::bail!("unknown flag {flag}"),
         }
     }
@@ -61,6 +66,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> anyhow::Result<Args> {
         viewers: viewers.context("--viewers is required")?,
         ramp: Duration::from_millis(ramp_ms.context("--ramp-ms is required")?),
         until_ms: until_ms.context("--until-ms is required")?,
+        bind,
     })
 }
 
@@ -76,8 +82,7 @@ async fn main() -> anyhow::Result<()> {
     moq_tokio::crypto::install_default();
 
     let mut config = moq_tokio::connect::Config::default();
-    // The load test's stack is on loopback.
-    config.bind = Some("127.0.0.1:0".parse()?);
+    config.bind = args.bind;
     // QUIC only: a viewer that fell back to WebSocket would measure another path.
     config.websocket.enabled = Some(false);
     if let Ok(token) = std::env::var("LOAD_TOKEN") {
@@ -248,6 +253,7 @@ mod tests {
         let args = "--url http://relay --broadcast a.hang --viewers 3 --ramp-ms 10 --until-ms 20";
         let parsed = parse(args.split(' ').map(String::from)).unwrap();
         assert_eq!((parsed.viewers, parsed.until_ms), (3, 20));
+        assert_eq!(parsed.bind, None);
         assert!(parse(["--url".into(), "x".into()].into_iter()).is_err());
     }
 }
