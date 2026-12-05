@@ -2,8 +2,8 @@
 
 A live streaming platform built on Media over QUIC (MoQ). The design and delivery
 plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far a local
-relay plays a test pattern, or a WHIP or SRT stream, into a watch page, and a
-chat page lets browsers talk in a stream's channel. A transcoder publishes a
+relay plays a test pattern, or a WHIP or SRT stream, into a watch page, with the
+stream's chat beside it held to the frame on screen. A transcoder publishes a
 rendition ladder for each stream. Users can sign up, sign in with a password or a
 passkey, and hold a role. Streamers go live with a stream key.
 
@@ -11,7 +11,7 @@ passkey, and hold a role. Streamers go live with a stream key.
 |---|---|
 | `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md) and the [transcoder](services/transcode/README.md) |
 | `control/` | Go module for the control plane ([accounts and stream keys](control/README.md)), the ingest gateway's key check and the chat service |
-| `web/` | TypeScript web app (watch and chat pages) and the [player component](web/player/README.md) |
+| `web/` | TypeScript web app (watch and chat pages), the [player component](web/player/README.md) and the [chat panel](web/chat/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
 | `deploy/control/` | Local runner for Postgres and `controld` |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
@@ -58,8 +58,9 @@ For 720p, 480p and 360p rungs of `live.hang`, run `make transcode` in another
 terminal and open <http://127.0.0.1:5180/?broadcast=live.hang/transcode.hang>.
 See [services/transcode](services/transcode/README.md).
 
-To chat, run `make chat` in another terminal and open
-<http://127.0.0.1:5180/chat.html>. Ports and the client protocol are in
+To chat, run `make chat` in another terminal. The watch page shows the stream's
+chat beside the video, [in step with it](web/chat/README.md);
+<http://127.0.0.1:5180/chat.html> is chat alone. Ports and the client protocol are in
 [deploy/chat](deploy/chat/README.md).
 
 For accounts, run `make control` in another terminal and open
