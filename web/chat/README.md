@@ -66,3 +66,24 @@ That is more than the 34–91 ms measured for
 [ingest](../../services/ingest/README.md#capture-wall-clock-time); why it differs
 between sessions was not examined. The latency here is added before the relay;
 neither LL-HLS nor a real network was measured.
+
+## Beside a recording
+
+The VOD page (`vod.html`, [src/vod.ts](../src/vod.ts)) plays a finished broadcast
+and replays its chat ([replay.ts](replay.ts)). It connects as a guest, reads every
+message the channel received from the recording's first captured frame to its
+end through [`chat:replay`](../../deploy/chat/README.md#replay), and shows each
+once the frame on screen was captured at or after the message's `received_at_ms`.
+The frame's capture time comes from the playlist's `EXT-X-PROGRAM-DATE-TIME`,
+which the recorder took from the stream's catalog clock (hls.js `playingDate`;
+Safari's own player, `getStartDate()` plus the position). Seeking back removes
+the messages after the new frame again. There is no 15 s cap: a recording has no
+live edge to fall behind.
+
+A recording with no clock (`started_at` null) gets no chat replay. Messages sent
+while no recorder ran are in no recording.
+
+Measured by [vod.spec.ts](../e2e/vod.spec.ts) on Kvant, 2026-12-05, in Chromium,
+four runs of a 19–21 s recording: after each of three seeks the frame on screen
+was 23 to 112 ms earlier than the time the playlist gives for it, and every
+message showed beside the right frames, outside a 0.5 s margin.

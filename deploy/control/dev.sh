@@ -23,6 +23,8 @@
 #   LIVEKIT_API_KEY, LIVEKIT_API_SECRET  its API key and secret
 #                     default devkey and scripts/stage-secret.sh, as deploy/stage/dev.sh
 #   STAGE_FRONT_ROW_SEATS  front-row seats per stream, passed to controld  default 5
+#   RECORD_S3_*, RECORD_PREFIX, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#                     passed to controld for past broadcasts; see control/README.md
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

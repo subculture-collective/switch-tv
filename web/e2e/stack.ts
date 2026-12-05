@@ -24,6 +24,8 @@ const stagePort = port("E2E_STAGE_PORT", controlPort + 16);
 // Three ports from here up, for mix.spec.ts: the SRT and WHIP ports of the stream it mixes a
 // Stage room into, and that stream's mix port (TCP and UDP).
 const mixPort = port("E2E_MIX_PORT", controlPort + 18);
+// Two ports from here up: Garage's S3 API and its RPC, the store vod.spec.ts records to.
+const recordPort = port("E2E_RECORD_S3_PORT", controlPort + 21);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
@@ -57,6 +59,19 @@ export const stage = {
   port: stagePort,
   url: `ws://127.0.0.1:${stagePort}`,
   healthUrl: `http://127.0.0.1:${stagePort}/`,
+};
+
+// A throwaway Garage (scripts/garage-dev.sh) that controld reads recordings from. The key is
+// fixed so that every process of the run agrees on it; the store lives on loopback for one run.
+export const recordings = {
+  port: recordPort,
+  env: {
+    RECORD_S3_ENDPOINT: `http://127.0.0.1:${recordPort}`,
+    RECORD_S3_BUCKET: "recordings",
+    RECORD_S3_REGION: "garage",
+    AWS_ACCESS_KEY_ID: "GK0123456789abcdef01234567",
+    AWS_SECRET_ACCESS_KEY: "e2e0".repeat(16),
+  },
 };
 
 // Front-row seats per stream; frontrow.spec.ts fills them.

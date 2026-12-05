@@ -10,6 +10,7 @@ client ⇄ Centrifugo gateway ── send, history, moderation (HTTP proxy) ─�
               ├────────────────── NATS subject chat.<stream> ◄────────────────┤
               │                                                               │
         (live only)       JetStream: messages and deletions (history) ◄───────┤
+                          JetStream: every message for 30 days (replay) ◄─────┤
                           JetStream: each user's messages, audit log ◄────────┤
                           JetStream key-value: bans, time-outs, slow mode,  ◄─┘
                             link rules, messages held for review
@@ -100,6 +101,13 @@ against `ws://<gateway>/connection/websocket`.
    from there, as a busy channel's batch may leave it out. If the reply has
    `"pending": true`, the message waits for review and nobody else has it yet.
    Clients cannot publish to a channel directly.
+5. To play chat back beside a recording, call `chat:replay` with
+   `{"channel": "chat:test.hang", "from_ms": …, "to_ms": …}` (Unix
+   milliseconds, at most 48 hours apart). Anyone may call it, without
+   subscribing. The reply is `{"messages": [...], "next": N}`: up to 1,000
+   messages received in that time, in the order they were logged, without
+   deleted ones. While `next` is there, call again with `"after": N` for the rest.
+   See [Replay](#replay).
 
 A publication on the channel has a `type`: `batch`, or a
 [moderator's action](#moderation). A batch:
@@ -138,6 +146,21 @@ A refused call gets an error that only the caller sees, with a reason to show:
 | 422 | The message contains a blocked term |
 | 423 | Banned from the channel, or timed out |
 | 429 | Rate limit or slow mode; the reason says how long to wait |
+
+## Replay
+
+Every message is also logged in the JetStream stream `CHAT_REPLAY`, on its own
+subject (`chatreplay.<stream>.<id>`), for 30 days (`ReplayAge`) up to 4 GiB; the
+oldest go first. The [VOD page](../../web/chat/README.md#beside-a-recording)
+reads a recording's stretch of it with `chat:replay`. Deleting a message erases
+it here too, found by its subject, so the channel need not be read. A message
+held for review is logged when a moderator approves it, with its first
+`received_at_ms`: a replay finds it if the approval came within an hour of the
+end of the stretch asked for. Rejected messages are never logged.
+
+A message is published even if its replay copy fails. JetStream keeps an entry
+in memory for each subject, so a busy month costs some memory in nats-server;
+this was not measured.
 
 ## Batching and sampling
 

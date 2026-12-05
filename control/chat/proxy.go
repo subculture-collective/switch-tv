@@ -33,6 +33,10 @@ type rpcRequest struct {
 	Data   struct {
 		moderation
 		Text string `json:"text"`
+		// FromMS, ToMS and After ask chat:replay for a stretch of time.
+		FromMS int64  `json:"from_ms"`
+		ToMS   int64  `json:"to_ms"`
+		After  uint64 `json:"after"`
 	} `json:"data"`
 }
 
@@ -100,6 +104,8 @@ func (s *Service) rpc(w http.ResponseWriter, r *http.Request) {
 		data, err = s.send(r.Context(), req.Data.Channel, from, req.Data.Text, receivedAt)
 	case "chat:history":
 		data, err = s.recent(r.Context(), req.Data.Channel, from)
+	case "chat:replay":
+		data, err = s.replay(r.Context(), req.Data.Channel, req.Data.FromMS, req.Data.ToMS, req.Data.After)
 	case "chat:delete", "chat:timeout", "chat:ban", "chat:unban", "chat:slow",
 		"chat:approve", "chat:reject", "chat:links":
 		data, err = s.moderate(r.Context(), strings.TrimPrefix(req.Method, channelPrefix), from, req.Data.moderation, receivedAt)

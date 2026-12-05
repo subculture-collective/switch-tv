@@ -357,6 +357,62 @@ MoQ or LL-HLS. `auth/frontrow.go` hands out the seats:
   in [deploy/stage](../deploy/stage/README.md)): 5 seats leave room for the
   streamer, the compositor and three guests. Raise both together.
 
+## Past broadcasts
+
+`control/vod` plays back what the [recorder](../services/recorder/README.md)
+stored. Watch pages list a stream's finished broadcasts under the picture, and
+each opens `/vod.html`, which plays it in hls.js (or Safari's own player) and
+[replays its chat](../web/chat/README.md#beside-a-recording). None of these
+endpoints needs a session.
+
+| Method and path | Result |
+|---|---|
+| `GET /api/vods?broadcast=NAME` | `recordings`, newest first: `id`, `started_at` (capture time of the first frame, or null), `duration_ms`, `playlist`; 503 without a bucket |
+| `GET /api/vods/{broadcast}/{recording}/index.m3u8` | Multivariant playlist: every video rendition, the source first, with the sound as their audio group |
+| `GET /api/vods/{broadcast}/{recording}/{rendition}/index.m3u8` | Media playlist, `EXT-X-PLAYLIST-TYPE:VOD` |
+| `GET /api/vods/{broadcast}/{recording}/{rendition}/{init or segment}` | The object from the bucket, `Range` passed through |
+
+- **Finished** means the source rendition's `index.json` says `ended`, or was
+  last written more than 5 minutes ago (the recorder rewrites it every minute
+  while it records, so its recorder stopped before the broadcast ended). Only
+  finished recordings are listed or played, and the list looks at the newest 50
+  of a stream.
+- **Playlists** come from each rendition's `index.json`. Each segment carries
+  `EXT-X-PROGRAM-DATE-TIME` from its stored capture time, and runs up to the
+  start of the next, so a gap a recorder restart left stays in the timeline:
+  position plus the first capture time is the capture time of the picture
+  everywhere. A player has to skip the missing media in the gap; hls.js's gap
+  handling should, but no test plays a recording with a gap. `BANDWIDTH` is the highest segment's bitrate, and `CODECS` and
+  `RESOLUTION` come from each rendition's initialization segment. A new
+  initialization segment mid-recording gets `EXT-X-DISCONTINUITY`.
+- **Segments pass through controld.** It signs its reads of the bucket with
+  Signature Version 4 (`internal/s3`), and answers with
+  `Cache-Control: public, max-age=31536000, immutable`, since segments never
+  change. Proxying was chosen over handing out presigned R2 URLs because the
+  bucket has no public domain or CORS rules yet (#127): proxied media stays on
+  the page's origin, so it needs no CORS and passes the watch pages'
+  cross-origin isolation, no URL expires in the middle of a long recording, and
+  the credentials never reach browsers. The cost is that every byte of VOD
+  passes through controld. Once the bucket has a public custom domain, the
+  media playlists can point their segments at it, and controld serves only the
+  playlists; that is not built.
+- `index.json` files of finished recordings and parsed initialization segments
+  are cached in memory for a day, everything else for 10 s, up to 4,096
+  entries. The list endpoint takes 30 requests from a client address at once,
+  then one a second.
+
+controld reads the bucket with the recorder's variables
+([services/recorder](../services/recorder/README.md#run)): `RECORD_S3_ENDPOINT`,
+`RECORD_S3_BUCKET`, `RECORD_S3_REGION`, `RECORD_PREFIX`, `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY`. It only reads, so give it an R2 API token with
+read-only access to the bucket rather than the recorder's.
+
+**Not checked:** playback in Safari, on macOS or iOS. hls.js runs where Media
+Source Extensions exist, which includes desktop Safari; only an iPhone without
+them uses the native player and `getStartDate()`. The recordings carry H.264 as
+`avc3` (parameter sets in the stream), and whether Safari accepts that in
+fragmented MP4 HLS is unknown. No request has gone to R2: the tests use Garage.
+
 ## Configuration
 
 | Variable | Meaning | Default |
@@ -382,6 +438,7 @@ MoQ or LL-HLS. `auth/frontrow.go` hands out the seats:
 | `LIVEKIT_URL` | The LiveKit signalling URL handed to browsers, `ws://` or `wss://` | |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit's API key and secret (at least 32 bytes), for Stage join tokens | no Stage (`make control` uses the local ones) |
 | `STAGE_FRONT_ROW_SEATS` | Front-row seats per stream; 0 turns the front row off | `5` |
+| `RECORD_S3_ENDPOINT`, `RECORD_S3_BUCKET`, `RECORD_S3_REGION`, `RECORD_PREFIX`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The bucket of [past broadcasts](#past-broadcasts), as the recorder's; the region defaults to `auto` | no past broadcasts |
 | `METRICS_ADDR` | Address that serves Prometheus metrics at `/metrics`, such as `127.0.0.1:9102` | none |
 
 `controld` refuses to start without `BREVO_API_KEY` or `MAIL_DIR`, so a deployment

@@ -44,12 +44,25 @@ const (
 	DefaultUserInterval = time.Second
 	DefaultUserBurst    = 5
 
+	// ReplayAge is how long messages are kept for replay beside recordings.
+	ReplayAge   = 30 * 24 * time.Hour
+	replayBytes = 4 << 30
+	// ReplayPage is the most messages one chat:replay call returns.
+	ReplayPage = 1000
+	// replayLate is how long after a recording ends a replay still looks for
+	// its messages: one held for review is logged when a moderator approves it,
+	// with the time it was first received.
+	replayLate = time.Hour
+	// maxReplaySpan bounds the time one replay covers.
+	maxReplaySpan = 48 * time.Hour
+
 	maxTextRunes  = 500
 	maxStreamName = 100
 
 	logStream       = "CHAT"
 	deletionsStream = "CHAT_DELETIONS"
 	userLogStream   = "CHAT_USERS"
+	replayStream    = "CHAT_REPLAY"
 	auditStream     = "CHAT_AUDIT"
 	stateBucket     = "CHAT_MODERATION"
 	pendingBucket   = "CHAT_PENDING"
@@ -61,7 +74,10 @@ const (
 	logSubject     = "chatlog."
 	deletedSubject = "chatdel."
 	userSubject    = "chatuser."
-	auditSubject   = "chataudit."
+	// chatreplay.<stream>.<message id>: one subject a message, so that a
+	// deletion finds it without reading the channel.
+	replaySubject = "chatreplay."
+	auditSubject  = "chataudit."
 )
 
 // Stream names are dot-separated words, so each one is a literal NATS subject.
@@ -123,6 +139,8 @@ type Service struct {
 	history, deletions jetstream.Stream
 	// users holds each user's latest messages, and audit every moderator action.
 	users, audit jetstream.Stream
+	// replay holds every channel's messages for ReplayAge.
+	replays jetstream.Stream
 	// state holds bans, time-outs, slow mode and link rules.
 	state jetstream.KeyValue
 	// pending holds the messages waiting for review.
@@ -181,6 +199,15 @@ func New(ctx context.Context, nc *nats.Conn, cfg Config) (*Service, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create stream %s: %w", userLogStream, err)
+	}
+	s.replays, err = s.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+		Name:     replayStream,
+		Subjects: []string{replaySubject + ">"},
+		MaxAge:   ReplayAge,
+		MaxBytes: replayBytes,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create stream %s: %w", replayStream, err)
 	}
 	s.audit, err = s.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
 		Name:     auditStream,
@@ -312,6 +339,10 @@ func (s *Service) fanOut(ctx context.Context, stream string, msg Message) error 
 	if _, err := s.js.Publish(ctx, logSubject+stream, data); err != nil {
 		return fmt.Errorf("log message in %s: %w", msg.Channel, err)
 	}
+	// Nor does the live channel need the replay's.
+	if _, err := s.js.Publish(ctx, replaySubject+stream+"."+msg.ID, data); err != nil {
+		log.Printf("log message in %s for replay: %v", msg.Channel, err)
+	}
 	// History does not need the user's copy, so the message goes out without it.
 	if userIDPattern.MatchString(msg.UserID) {
 		if _, err := s.js.Publish(ctx, userSubject+msg.UserID, data); err != nil {
@@ -363,6 +394,63 @@ func (s *Service) recent(ctx context.Context, channel string, from caller) (Hist
 		}
 	}
 	return history, nil
+}
+
+// Replay is one page of a channel's messages from a stretch of time.
+type Replay struct {
+	// Messages were received in the stretch, in the order they were logged.
+	// Deleted ones are left out.
+	Messages []Message `json:"messages"`
+	// Next, when not 0, is the `after` that asks for the next page.
+	Next uint64 `json:"next,omitempty"`
+}
+
+// replay returns the messages a channel received from fromMS to toMS (Unix
+// milliseconds), for playing back beside a recording. after continues from a
+// page's Next.
+func (s *Service) replay(ctx context.Context, channel string, fromMS, toMS int64, after uint64) (Replay, error) {
+	stream, err := streamFor(channel)
+	if err != nil {
+		return Replay{}, err
+	}
+	from, to := time.UnixMilli(fromMS), time.UnixMilli(toMS)
+	if fromMS <= 0 || !to.After(from) || to.Sub(from) > maxReplaySpan {
+		return Replay{}, &refusal{codeBadRequest, fmt.Sprintf("need from_ms before to_ms, at most %s apart", maxReplaySpan)}
+	}
+	config := jetstream.ConsumerConfig{
+		FilterSubject: replaySubject + stream + ".*",
+		DeliverPolicy: jetstream.DeliverByStartTimePolicy,
+		OptStartTime:  &from,
+	}
+	if after > 0 {
+		config.DeliverPolicy, config.OptStartTime, config.OptStartSeq = jetstream.DeliverByStartSequencePolicy, nil, after+1
+	}
+	logged, err := consume(ctx, s.replays, config, ReplayPage)
+	if err != nil {
+		return Replay{}, err
+	}
+	page := Replay{Messages: []Message{}}
+	for _, raw := range logged {
+		meta, err := raw.Metadata()
+		if err != nil {
+			return Replay{}, err
+		}
+		if meta.Timestamp.After(to.Add(replayLate)) {
+			return page, nil
+		}
+		page.Next = meta.Sequence.Stream
+		var msg Message
+		if err := json.Unmarshal(raw.Data(), &msg); err != nil {
+			return Replay{}, fmt.Errorf("decode replay of %s: %w", channel, err)
+		}
+		if msg.ReceivedAtMS >= fromMS && msg.ReceivedAtMS <= toMS {
+			page.Messages = append(page.Messages, msg)
+		}
+	}
+	if len(logged) < ReplayPage {
+		page.Next = 0
+	}
+	return page, nil
 }
 
 // read returns what a stream holds on one subject, oldest first.

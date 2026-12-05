@@ -54,6 +54,9 @@
       a {
         color: #8cf;
       }
+      #past h2 {
+        font-size: 1rem;
+      }
       .controls {
         display: flex;
         flex-wrap: wrap;
@@ -76,6 +79,10 @@
           <button id="front-row" type="button" hidden>Watch from the front row</button>
           <output id="status">connecting</output>
         </div>
+        <section id="past" aria-labelledby="past-title" hidden>
+          <h2 id="past-title">Past broadcasts</h2>
+          <ul id="past-list"></ul>
+        </section>
       </main>
       <aside aria-label="Chat">
         <h2>Chat</h2>

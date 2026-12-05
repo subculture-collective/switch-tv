@@ -154,7 +154,19 @@ func (s *Service) delete(ctx context.Context, stream string, args moderation, do
 	if err := s.publish(stream, &done.Event); err != nil {
 		return err
 	}
-	return errors.Join(erase(ctx, s.history, logged), erase(ctx, s.users, copies))
+	return errors.Join(erase(ctx, s.history, logged), erase(ctx, s.users, copies), s.eraseReplay(ctx, stream, args.ID))
+}
+
+// eraseReplay removes a message from the replay log.
+func (s *Service) eraseReplay(ctx context.Context, stream, id string) error {
+	raw, err := s.replays.GetLastMsgForSubject(ctx, replaySubject+stream+"."+id)
+	if errors.Is(err, jetstream.ErrMsgNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("find message for replay: %w", err)
+	}
+	return erase(ctx, s.replays, []uint64{raw.Sequence})
 }
 
 // find returns the sequence numbers of the message with this ID on a subject,
