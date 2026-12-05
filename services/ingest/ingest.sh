@@ -69,16 +69,18 @@ trap 'exit 130' INT TERM HUP
 # The listeners take the ports' other halves: ingestd has TCP and UDP on the
 # public address, the listeners have them on the backend address, and WHIP media
 # (UDP) goes straight to its listener on the public address.
+# `--linger 0s` retracts a broadcast as soon as its stream ends. By default the
+# importer keeps it announced for 30 s, and the directory would show it as live.
 for stream in "${streams[@]}"; do
   IFS=: read -r name srt_port whip_port <<<"$stream"
 
   "$moq" --connect "$relay_url" --broadcast "$name" \
-    import srt --listen "$backend:$srt_port" --latency 120ms &
+    import --linger 0s srt --listen "$backend:$srt_port" --latency 120ms &
   pids+=("$!")
 
   # moq-cli 0.14.20 called this `import rtc`.
   "$moq" --connect "$relay_url" --broadcast "$name" \
-    import webrtc --listen "$backend:$whip_port" --udp-bind "$bind:$whip_port" &
+    import --linger 0s webrtc --listen "$backend:$whip_port" --udp-bind "$bind:$whip_port" &
   pids+=("$!")
 done
 

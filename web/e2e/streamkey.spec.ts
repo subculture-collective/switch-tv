@@ -1,12 +1,11 @@
 // Stream keys end to end: a streamer makes a key on the account page and replaces it,
 // then publishes over SRT and WHIP with no key, the replaced key and the current key.
 // Only the current key goes live.
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
+import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { control, keyed, relayUrl } from "./stack.ts";
+import { keyed, relayUrl } from "./stack.ts";
+import { publishSrt, signUpStreamer } from "./streamer.ts";
 
 const moq = process.env.MOQ_BIN ?? fileURLToPath(new URL("../../.tools/bin/moq", import.meta.url));
 const children: ChildProcess[] = [];
@@ -28,13 +27,13 @@ test("only the current stream key publishes, over SRT and WHIP", async ({ contex
 
   // SRT: the gateway rejects the handshake, so ffmpeg gives up at once.
   for (const key of ["", replaced]) {
-    const ffmpeg = publishSrt(keyed.srtUrl(key));
+    const ffmpeg = publish(keyed.srtUrl(key));
     await expect.poll(() => ffmpeg.exitCode, { timeout: 10_000 }).not.toBeNull();
     expect(ffmpeg.exitCode, `SRT with key "${key && "replaced"}"`).not.toBe(0);
   }
   expect(watched.bytes()).toBe(0);
 
-  const ffmpeg = publishSrt(keyed.srtUrl(current));
+  const ffmpeg = publish(keyed.srtUrl(current));
   await expect.poll(watched.bytes).toBeGreaterThan(50_000);
   ffmpeg.kill("SIGINT");
   await expectEnded(watched.process);
@@ -52,27 +51,7 @@ test("only the current stream key publishes, over SRT and WHIP", async ({ contex
 
 /** Signs up the stream's owner, makes them a streamer, and makes and replaces a key. */
 async function makeKeys(page: Page): Promise<[string, string]> {
-  const email = `${keyed.owner}@example.com`;
-  const status = page.getByRole("status");
-  await page.goto(control.accountUrl);
-  const signUp = page.getByRole("form", { name: "Sign up" });
-  await signUp.getByLabel("Email").fill(email);
-  await signUp.getByLabel("Name").fill(keyed.owner);
-  await signUp.getByLabel("Password").fill("correct horse battery");
-  await signUp.getByRole("button", { name: "Sign up" }).click();
-  await expect(status).toHaveText(/check your email/);
-  let link: string | undefined;
-  await expect.poll(async () => (link = await verifyLink(email))).toBeTruthy();
-
-  const setRole = spawnSync(control.bin, ["set-role", email, "streamer"], {
-    env: { ...process.env, DATABASE_URL: control.databaseUrl },
-    encoding: "utf8",
-  });
-  expect(setRole.status, setRole.stderr).toBe(0);
-
-  await page.goto("about:blank");
-  await page.goto(link as string);
-  await expect(status).toHaveText(`signed in as ${keyed.owner} (streamer)`);
+  await signUpStreamer(page, keyed.owner);
   const section = page.getByRole("region", { name: "Stream key" });
   await expect(section).toContainText(`no stream key for ${keyed.name}`);
   const value = section.getByLabel(/New key/);
@@ -88,16 +67,6 @@ async function makeKeys(page: Page): Promise<[string, string]> {
   await expect(section).toContainText(`Your key for ${keyed.name} was made`);
   await expect(section.getByLabel(/New key/)).toBeHidden();
   return [first, second];
-}
-
-async function verifyLink(address: string): Promise<string | undefined> {
-  const files = (await readdir(control.mailDir).catch(() => [])).sort().reverse();
-  for (const file of files) {
-    const mail = JSON.parse(await readFile(path.join(control.mailDir, file), "utf8"));
-    if (mail.to === address)
-      return mail.text.match(/http:\/\/localhost:\d+\/account\.html#verify=[\w-]+/)?.[0];
-  }
-  return undefined;
 }
 
 /** Offers a WHIP stream from the page's camera, as ingest.spec.ts does, and returns the status. */
@@ -150,14 +119,10 @@ function subscribe(broadcast: string) {
   return { process: child, bytes: () => bytes };
 }
 
-function publishSrt(url: string): ChildProcess {
-  return run("ffmpeg", [
-    ..."-nostdin -hide_banner -loglevel warning -re".split(" "),
-    ...["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"],
-    ...["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"],
-    ..."-c:v libx264 -preset ultrafast -tune zerolatency -g 30 -bf 0 -c:a aac".split(" "),
-    ...["-f", "mpegts", url],
-  ]);
+function publish(url: string): ChildProcess {
+  const ffmpeg = publishSrt(url);
+  children.push(ffmpeg);
+  return ffmpeg;
 }
 
 function run(command: string, args: string[]): ChildProcess {

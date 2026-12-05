@@ -1,8 +1,9 @@
 # Control plane
 
 The Go module for the control plane and the chat service. The chat service is
-described in [deploy/chat](../deploy/chat/README.md). This file covers accounts
-and stream keys: `controld` and the `auth` package. The ingest gateway's key
+described in [deploy/chat](../deploy/chat/README.md). This file covers
+`controld`: accounts and stream keys (the `auth` package) and the directory of
+live channels (the `directory` package). The ingest gateway's key
 check, `ingestd` and the `ingest` package, is described in
 [services/ingest](../services/ingest/README.md#stream-keys).
 
@@ -25,7 +26,8 @@ To make the first admin, sign up and confirm the address, then run:
 cd control && DATABASE_URL=postgres://postgres:postgres@127.0.0.1:4483/postgres go run ./cmd/controld set-role you@example.com admin
 ```
 
-Use `streamer` instead of `admin` to try stream keys with `make ingest`.
+Use `streamer` instead of `admin` to try stream keys with `make ingest`. Live
+channels are listed on <http://localhost:5180/directory.html>.
 
 ## Accounts
 
@@ -132,6 +134,45 @@ ingest can reach it, and never route it through the public proxy.
 | `POST /internal/ingest/authorize` | `key` | 200 `user_id`, `name`, `broadcast`; 403 for a missing, unknown or replaced key, or a user who is no longer a streamer or admin |
 | `GET /healthz` | | 200 |
 
+## Directory and viewer counts
+
+`/directory.html` lists the channels that are live, with approximate viewer
+counts, and asks again every 2 s. Neither endpoint needs a session.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, most watched first; 503 if the relay or database cannot be asked |
+| `POST /api/directory/heartbeat` | `viewer` (a random ID of 16 to 64 characters), `broadcast` | 200 `interval_ms`, how long to wait before the next one |
+
+**Live status** comes from the relay: `controld` reads its HTTP list of announced
+broadcasts (`GET /announced` under `RELAY_URL`), at most once a second however
+many viewers ask. A channel is a user with the streamer or admin role whose
+`<name>.hang` is on that list; other broadcasts, such as the test pattern or a
+transcoder's ladder, are not listed. The relay is where viewers get the stream,
+so its list covers every way of publishing, drops a stream however it ended and
+is still right after `controld` restarts. Connect and disconnect notices from the
+ingest gateway were not used: WHIP media does not pass through `ingestd`, so it
+cannot tell that a WHIP streamer is gone.
+
+A stream appears within about 3 s of going live and goes within about 3 s of
+the relay dropping it. When the relay drops it depends on how it stopped
+([services/ingest](../services/ingest/README.md#when-a-stream-ends)): at once
+for a clean stop and after about 5 s for a lost SRT streamer, but about 22 s for
+a WHIP streamer who vanishes without ending the session, so that one case stays
+listed for about 25 s.
+
+A relay that needs a token to subscribe takes it in `RELAY_URL` as `?jwt=`; the
+token must cover every channel, and it is not logged.
+
+**Viewer counts** come from the watch page, which sends a heartbeat while it is
+not paused ([web/src/heartbeat.ts](../web/src/heartbeat.ts)), every
+`VIEWER_HEARTBEAT` (30 s). A viewer counts until two and a half intervals, 75 s,
+pass without one: a closed or paused page drops off within that time, and a page
+that resumes is counted again within 30 s. The counts are approximate. Anyone can
+send heartbeats, so one client address adds at most 200 viewers (set
+`TRUST_PROXY` behind a proxy, or all viewers share its address). They are kept in
+memory: each instance counts on its own, and a restart starts from zero.
+
 ## Configuration
 
 | Variable | Meaning | Default |
@@ -140,6 +181,8 @@ ingest can reach it, and never route it through the public proxy.
 | `PUBLIC_URL` | The web app's origin, for email links and passkeys | `http://localhost:5180` |
 | `CONTROL_ADDR` | Listen address | `127.0.0.1:4484` |
 | `INTERNAL_ADDR` | Listen address of the internal API, for the ingest gateway | `127.0.0.1:4485` |
+| `RELAY_URL` | The relay's HTTP listener, which the directory reads live broadcasts from | `http://127.0.0.1:4480` |
+| `VIEWER_HEARTBEAT` | How often players report that they are watching; a Go duration of 1s or more | `30s` |
 | `SESSION_TTL` | Session lifetime, a Go duration | `336h` |
 | `TRUST_PROXY` | Rate-limit by the last `X-Forwarded-For` entry; set only behind a proxy that appends it | `false` |
 | `BREVO_API_KEY` | Sends email through Brevo's transactional API | |

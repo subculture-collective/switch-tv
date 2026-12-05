@@ -12,6 +12,9 @@
 #   CONTROL_MAIL_DIR  where emails are written default .tools/control/mail-<port>
 #   WEB_PORT          web app port; links and passkeys use
 #                     http://localhost:<port>                 default 5180
+#   RELAY_URL         relay the directory reads live channels from
+#                                            default http://127.0.0.1:4480
+#   VIEWER_HEARTBEAT  how often players report they are watching  default 30s
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

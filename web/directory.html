@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>switch-tv live channels</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 32rem;
+        background: #000;
+        color: #ddd;
+        font-family: system-ui, sans-serif;
+      }
+      a {
+        color: #8cf;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        padding: 8px 0;
+        border-bottom: 1px solid #333;
+        overflow-wrap: anywhere;
+      }
+      .live {
+        color: #f66;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Live channels</h1>
+      <p id="status" role="status">loading</p>
+      <ul id="channels" aria-label="Live channels"></ul>
+    </main>
+    <script type="module" src="/src/directory.ts"></script>
+  </body>
+</html>

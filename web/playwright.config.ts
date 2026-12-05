@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { chat, control, keyed, ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
+import { chat, control, keyed, listed, ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
 
 // SIGTERM lets the scripts stop their children; the default SIGKILL would orphan them.
 const gracefulShutdown = { signal: "SIGTERM", timeout: 10_000 } as const;
@@ -32,13 +32,13 @@ export default defineConfig({
       stdout: "pipe",
     },
     {
-      command: `../services/ingest/ingest.sh ${keyed.spec}`,
+      command: `../services/ingest/ingest.sh ${keyed.spec} ${listed.spec}`,
       env: {
         RELAY_URL: relayUrl,
         INGEST_CORS_ORIGIN: webUrl,
         INGEST_AUTH_URL: control.internalUrl,
       },
-      port: keyed.whipPort,
+      port: listed.whipPort,
       gracefulShutdown,
       stdout: "pipe",
     },
@@ -66,6 +66,9 @@ export default defineConfig({
         CONTROL_DB_DIR: "",
         CONTROL_MAIL_DIR: control.mailDir,
         WEB_PORT: String(ports.web),
+        RELAY_URL: relayUrl,
+        // Short, so directory.spec.ts sees viewers come and go; 30 s outside tests.
+        VIEWER_HEARTBEAT: "1s",
       },
       url: control.healthUrl,
       // The first run compiles controld and downloads Postgres.

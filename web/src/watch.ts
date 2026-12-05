@@ -2,6 +2,7 @@ import { joinChat } from "../chat/panel.ts";
 import { createPlayer } from "../player/index.ts";
 import { chatConfig, guestName, watchConfig } from "./config.ts";
 import { element } from "./dom.ts";
+import { startHeartbeat } from "./heartbeat.ts";
 
 const playButton = element<HTMLButtonElement>("play");
 const muteButton = element<HTMLButtonElement>("mute");
@@ -62,4 +63,9 @@ player.on("latency", () => {
 player.on("error", (error) => {
   problem = error.message;
   showStatus();
+});
+
+startHeartbeat({
+  broadcast: watchConfig(import.meta.env, location.search).broadcast,
+  watching: () => !player.paused,
 });

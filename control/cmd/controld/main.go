@@ -1,5 +1,6 @@
-// Command controld runs the control plane's account API, and on a second
-// address the internal API that the ingest gateway calls.
+// Command controld runs the control plane's API for accounts and the directory
+// of live channels, and on a second address the internal API that the ingest
+// gateway calls.
 //
 //	controld                    serve
 //	controld set-role EMAIL ROLE  give an account a role, such as the first admin
@@ -20,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/subculture-collective/switch-tv/control/auth"
+	"github.com/subculture-collective/switch-tv/control/directory"
 )
 
 func main() {
@@ -74,10 +76,36 @@ func main() {
 	internal := &http.Server{Addr: internalAddr, Handler: service.InternalHandler(), ReadHeaderTimeout: 5 * time.Second}
 	go func() { log.Fatal(internal.ListenAndServe()) }()
 
+	channels, err := newDirectory(service)
+	if err != nil {
+		log.Fatal(err)
+	}
+	public := http.NewServeMux()
+	public.Handle("/", service.Handler())
+	public.Handle("/api/directory", channels)
+	public.Handle("/api/directory/", channels)
+
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
-	server := &http.Server{Addr: addr, Handler: service.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("control plane on %s for %s; internal API on %s", addr, cfg.PublicURL, internalAddr)
 	log.Fatal(server.ListenAndServe())
+}
+
+// newDirectory serves the live channels the relay announces and their viewers.
+func newDirectory(service *auth.Service) (http.Handler, error) {
+	relay, err := directory.NewRelay(cmp.Or(os.Getenv("RELAY_URL"), "http://127.0.0.1:4480"))
+	if err != nil {
+		return nil, fmt.Errorf("RELAY_URL: %w", err)
+	}
+	cfg := directory.Config{Announced: relay.Announced, ChannelNames: service.ChannelNames, ClientIP: service.ClientIP}
+	if every := os.Getenv("VIEWER_HEARTBEAT"); every != "" {
+		d, err := time.ParseDuration(every)
+		if err != nil || d < time.Second {
+			return nil, fmt.Errorf("VIEWER_HEARTBEAT %q: need a duration of 1s or more", every)
+		}
+		cfg.Heartbeat = d
+	}
+	return directory.New(cfg).Handler(), nil
 }
 
 func config() (auth.Config, error) {
