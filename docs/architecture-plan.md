@@ -123,8 +123,9 @@ Built in [services/packager](../services/packager/README.md): 1.3–2.4 s glass-
 
 ### 4.6 Stage tier (WebRTC)
 
-- LiveKit (self-hosted or LiveKit Cloud) for rooms: the streamer and guests talk in under 300 ms.
-- A compositor (LiveKit Egress, or a GStreamer pipeline) mixes the room into one program feed and sends it to the transcoder like any other ingest.
+- LiveKit, self-hosted, for rooms: the streamer and guests talk in under 300 ms.
+- A compositor mixes the room into one program feed and sends it to the transcoder like any other ingest.
+- **Decided in S7 (2026-12-05):** one `livekit-server` 1.13 process, single node, no Redis. Guests saw each other in 36–50 ms on loopback and 102–249 ms with each guest 25–100 ms from the server. The compositor is a headless Chromium page of our own that joins the room, draws the guests and sends WHIP to the existing ingest: 100 ms from guest to MoQ viewer, 0.7 of a core per room. LiveKit Egress took 1.5 s and GStreamer 465 ms, and GStreamer's LiveKit source is not packaged. The ingest must ask the compositor for a keyframe every second, or late viewers fetch the whole stream; a patch to the WHIP importer does that. See [spikes/s7-stage](../spikes/s7-stage/README.md).
 - Optional "front row": up to a few hundred viewers subscribe to the room directly for the lowest latency. Useful for auctions, Q&A and games. Charge or limit it; it is the most expensive tier per viewer.
 
 ### 4.7 Player (web)
@@ -271,7 +272,7 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 | WebCodecs decode drains mobile batteries faster than native video playback | Complaints on phones | Measure in S1; default phones to LL-HLS if the difference is large |
 | No DRM on the MoQ path | Licensed content cannot use MoQ | DRM streams use LL-HLS only |
 | Bandwidth cost at 300k | Losses on large events | Committed CDN volume, own relays, AV1, P2P offload later |
-| Small team running three delivery paths | Operational load | Shared packager and observability; Stage stays on LiveKit, not custom code |
+| Small team running three delivery paths | Operational load | Shared packager and observability; Stage stays on LiveKit; our only Stage code is the compositor page (S7) |
 
 ## 9. Decisions
 

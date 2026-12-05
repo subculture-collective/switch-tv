@@ -1,0 +1,8 @@
+{
+  "name": "s7-stage",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "livekit-client": "2.25.0"
+  }
+}
