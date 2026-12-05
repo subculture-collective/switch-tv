@@ -16,6 +16,13 @@ test("takes the relay and broadcast from the environment", () => {
   );
 });
 
+test("fetches relay tokens from the session endpoint when one is set", () => {
+  assert.deepEqual(
+    watchConfig({ VITE_RELAY_URL: "http://127.0.0.1:9000", VITE_SESSION_URL: "/api/session" }),
+    { sessionUrl: "/api/session", broadcast: "test.hang" },
+  );
+});
+
 test("takes the broadcast from the page's query string first", () => {
   assert.equal(watchConfig({ VITE_BROADCAST: "a.hang" }, "?broadcast=b.hang").broadcast, "b.hang");
   assert.equal(watchConfig({ VITE_BROADCAST: "a.hang" }, "?broadcast=").broadcast, "a.hang");

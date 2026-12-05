@@ -8,6 +8,7 @@ export type {
   PlayerError,
   PlayerEvents,
   PlayerOptions,
+  RelayGrant,
   Rung,
   Tier,
 } from "./player.ts";

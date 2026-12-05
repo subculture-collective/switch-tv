@@ -19,16 +19,16 @@ player.on("latency", ({ ms }) => console.log(ms));
 
 The player adds a canvas to the container, sized to its width, and starts playing.
 
-| Member                             | Meaning                                                                                   |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- |
-| `createPlayer(container, options)` | Options: `relayUrl`, `broadcast`, `muted` (default `false`), `volume` (0 to 1, default 1) |
-| `play()`, `pause()`, `paused`      | Pause holds the picture and silences the sound. Play resumes at the live edge             |
-| `muted`                            | Read or set. Browsers play no sound until the viewer has interacted with the page         |
-| `volume`                           | Read or set, clamped to 0 to 1. Setting it does not unmute                                |
-| `tier`, `rung`, `latency`          | Latest values of those events                                                             |
-| `wallClock`                        | When the frame on screen was captured, as a `Date`; see [Wall clock](#wall-clock)         |
-| `on(event, listener)`              | Returns a function that stops listening. A late listener gets the latest value at once    |
-| `close()`                          | Stops playback and removes the canvas                                                     |
+| Member                             | Meaning                                                                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `createPlayer(container, options)` | Options: `relayUrl` or `session` (see [Relay tokens](#relay-tokens)), `broadcast`, `muted` (default `false`), `volume` (0 to 1, default 1) |
+| `play()`, `pause()`, `paused`      | Pause holds the picture and silences the sound. Play resumes at the live edge                                                              |
+| `muted`                            | Read or set. Browsers play no sound until the viewer has interacted with the page                                                          |
+| `volume`                           | Read or set, clamped to 0 to 1. Setting it does not unmute                                                                                 |
+| `tier`, `rung`, `latency`          | Latest values of those events                                                                                                              |
+| `wallClock`                        | When the frame on screen was captured, as a `Date`; see [Wall clock](#wall-clock)                                                          |
+| `on(event, listener)`              | Returns a function that stops listening. A late listener gets the latest value at once                                                     |
+| `close()`                          | Stops playback and removes the canvas                                                                                                      |
 
 | Event     | Value                                                                                                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,6 +36,26 @@ The player adds a canvas to the container, sized to its width, and starts playin
 | `rung`    | `{ id, width, height, bitrate }` of the video on screen; before the first picture, of the one selected. Fields the stream does not declare are `undefined`                   |
 | `latency` | `{ ms, targetMs }`, twice a second while playing and on screen                                                                                                               |
 | `error`   | `{ code, message, fatal }`. `unsupported`: no video rendition this browser can decode. `connection`: no session with the relay; not fatal while the engine is still retrying |
+
+## Relay tokens
+
+The managed relay serves only viewers with a token (#26). Instead of `relayUrl`,
+pass `session`: a function that returns `{ url, ttlMs }`, the relay URL with the
+token as its `jwt` parameter and how long the token lasts. The watch page uses
+`relaySession` from `web/src/session.ts`, which asks the control plane's
+`GET /api/session`.
+
+The relay closes a session when its token expires, and `@moq/watch` 0.6.6 cannot
+hand a live session a new token. So after three quarters of the lifetime the
+engine fetches a new token, opens a second connection with it, waits until that
+connection sees the broadcast (at most 5 s), and only then moves the player to
+it and closes the old one. The new subscription starts at the latest group
+while the old picture stays on the canvas. In `make e2e`, with 15 s tokens, the
+picture held still for at most 35–83 ms across four renewals, one to three
+frames at 30 fps.
+
+A failed renewal is reported as a non-fatal `connection` error and retried after
+1, 2, 4, 8 and then every 10 s. A refused token is retried the same way.
 
 ## Latency
 

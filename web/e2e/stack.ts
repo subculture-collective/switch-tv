@@ -1,4 +1,6 @@
 // The e2e run starts its own stack, on other ports than `make dev` so both can run.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, renameSync } from "node:fs";
 import path from "node:path";
 
 const port = (name: string, fallback: number) => Number(process.env[name] ?? fallback);
@@ -9,8 +11,8 @@ const webPort = port("E2E_WEB_PORT", 5190);
 const ingestPort = port("E2E_INGEST_PORT", 4491);
 // Three ports from here up: nats-server, the chat gateway and the chat service.
 const chatPort = port("E2E_CHAT_PORT", 4499);
-// Seven ports from here up: controld, its Postgres, controld's internal API, and the
-// SRT and WHIP ports of two streams that need keys.
+// Eight ports from here up: controld, its Postgres, controld's internal API, the SRT
+// and WHIP ports of two streams that need keys, and the relay's auth server.
 const controlPort = port("E2E_CONTROL_PORT", 4502);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
@@ -79,3 +81,62 @@ function keyedStream(owner: string, index: number) {
 
 export const keyed = keyedStream("keyed_e2e", 0);
 export const listed = keyedStream("listed_e2e", 1);
+
+export const moq = process.env.MOQ_BIN ?? path.resolve(import.meta.dirname, "../../.tools/bin/moq");
+/** The environment for the moq CLI, which refuses to start with an unknown MOQ_* variable. */
+export const moqEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("MOQ_")),
+);
+
+// The relay refuses anonymous sessions, as the managed one does (deploy/relay). Publishers
+// get tokens signed with this key, and viewers get theirs from controld's session endpoint.
+const relayKeyDir = path.resolve(import.meta.dirname, `../../.tools/e2e/relay-${relayPort}`);
+export const relayAuth = {
+  port: controlPort + 7,
+  signingKey: path.join(relayKeyDir, "signing.jwk"),
+  // Short, so the tests see the player renew tokens.
+  viewerTtlSeconds: 15,
+};
+
+/** Makes the relay's signing key once; playwright.config.ts calls it before the stack starts. */
+export function ensureRelayKey(): void {
+  if (existsSync(relayAuth.signingKey)) return;
+  mkdirSync(relayKeyDir, { recursive: true });
+  const partial = `${relayAuth.signingKey}.${process.pid}`;
+  execFileSync(moq, ["auth", "generate", "--algorithm", "EdDSA", "--out", partial], {
+    env: moqEnv,
+  });
+  renameSync(partial, relayAuth.signingKey);
+}
+
+/**
+ * Signs a relay token for `publish` and `subscribe` broadcasts. It lasts `ttl`, or until
+ * `expires` (Unix seconds).
+ */
+export function relayToken({
+  publish = [],
+  subscribe = [],
+  ttl = "1h",
+  expires,
+}: {
+  publish?: string[];
+  subscribe?: string[];
+  ttl?: string;
+  expires?: number;
+}): string {
+  const args = ["auth", "sign", "--key", relayAuth.signingKey];
+  args.push(...(expires === undefined ? ["--ttl", ttl] : ["--expires", String(expires)]));
+  for (const p of publish) args.push("--publish", p);
+  for (const s of subscribe) args.push("--subscribe", s);
+  return execFileSync(moq, args, { env: moqEnv, encoding: "utf8" }).trim();
+}
+
+/** The relay URL with a token that may subscribe to `broadcast`. */
+export function subscribeUrl(broadcast: string): string {
+  return `${relayUrl}/?jwt=${relayToken({ subscribe: [broadcast] })}`;
+}
+
+/** The relay URL with a token that may publish `broadcast`. */
+export function publishUrl(broadcast: string): string {
+  return `${relayUrl}/?jwt=${relayToken({ publish: [broadcast] })}`;
+}

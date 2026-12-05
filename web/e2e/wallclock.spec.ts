@@ -8,7 +8,7 @@ import { once } from "node:events";
 import { expect, type Page, test } from "@playwright/test";
 import type { Player } from "../player/index.ts";
 import { signUp } from "./accounts.ts";
-import { control, relayUrl, streams } from "./stack.ts";
+import { control, streams, subscribeUrl } from "./stack.ts";
 
 declare global {
   interface Window {
@@ -128,7 +128,11 @@ async function openProbe(page: Page): Promise<void> {
       const container = document.getElementById("probe") as HTMLElement;
       window.clockPlayer = createPlayer(container, { relayUrl, broadcast, muted: true });
     },
-    { module: "/player/index.ts", relayUrl, broadcast: streams.clock.name },
+    {
+      module: "/player/index.ts",
+      relayUrl: subscribeUrl(streams.clock.name),
+      broadcast: streams.clock.name,
+    },
   );
   await expect(page.locator("#probe canvas")).toHaveJSProperty("width", 1280, { timeout: 30_000 });
 }

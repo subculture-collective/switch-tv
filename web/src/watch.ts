@@ -3,14 +3,19 @@ import { createPlayer } from "../player/index.ts";
 import { chatConfig, watchConfig } from "./config.ts";
 import { element } from "./dom.ts";
 import { startHeartbeat } from "./heartbeat.ts";
+import { relaySession } from "./session.ts";
 
 const playButton = element<HTMLButtonElement>("play");
 const muteButton = element<HTMLButtonElement>("mute");
 const volume = element<HTMLInputElement>("volume");
 const status = element<HTMLOutputElement>("status");
 
+const config = watchConfig(import.meta.env, location.search);
 const player = createPlayer(element("player"), {
-  ...watchConfig(import.meta.env, location.search),
+  broadcast: config.broadcast,
+  ...("sessionUrl" in config
+    ? { session: relaySession(config.sessionUrl, config.broadcast) }
+    : { relayUrl: config.relayUrl }),
   muted: true,
   volume: Number(volume.value),
 });

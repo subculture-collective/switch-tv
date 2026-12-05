@@ -4,7 +4,7 @@
 #
 #   sudo deploy/relay/install.sh
 #
-# Idempotent. Creates the switch-relay user, a publish signing key on first run,
+# Idempotent. Creates the switch-relay user, a token signing key on first run,
 # installs the binaries, config and units, obtains the certificate if missing,
 # and (re)starts the services. Firewall, Caddy and DNS steps are in README.md.
 set -euo pipefail
@@ -40,8 +40,9 @@ if [[ ! -x "$lib/lego" || "$("$lib/lego" --version)" != *"$lego_version"* ]]; th
   install -m 755 "$tmp/lego" "$lib/lego"
 fi
 
-# Publish signing key. The private half stays root-only; the auth server reads
-# the public half. Sign a publisher token with:
+# Signing key for every relay token: publishers' and, through the control
+# plane's session endpoint, viewers'. The private half stays root-only; the auth
+# server reads the public half. Sign a publisher token with:
 #   sudo /usr/local/lib/switch-tv/bin/moq auth sign --key /etc/switch-tv/relay-auth/signing.jwk --publish <prefix> --ttl 720h
 if [[ ! -f /etc/switch-tv/relay-auth/signing.jwk ]]; then
   "$lib/moq" auth generate --algorithm EdDSA \

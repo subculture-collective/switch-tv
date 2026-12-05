@@ -1,0 +1,9 @@
+# Local relay that needs tokens, as the managed relay does (deploy/relay): no
+# anonymous publish or subscribe. scripts/dev.sh uses it when RELAY_SIGNING_KEY
+# is set, and sets the listen addresses and MOQ_AUTH_URL.
+
+[log]
+level = "info"
+
+[listen]
+tls.generate = ["localhost"]

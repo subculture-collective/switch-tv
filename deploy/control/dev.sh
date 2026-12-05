@@ -17,6 +17,8 @@
 #   DIRECTORY_RELAY_URL  relay the directory reads live channels from
 #                                            default http://127.0.0.1:4480
 #   VIEWER_HEARTBEAT  how often players report they are watching  default 30s
+#   RELAY_SIGNING_KEY, RELAY_URL, RELAY_TOKEN_TTL, HLS_URL
+#                     passed to controld for viewer tokens; see control/README.md
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

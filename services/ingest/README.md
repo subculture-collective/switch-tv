@@ -62,11 +62,13 @@ Limits:
   existed. Use it only for local tests; `make e2e` uses it for the streams that
   test media.
 
-Relay publish tokens (#26): ingest publishes with whatever `RELAY_URL` carries,
-such as a prefix-scoped `?jwt=`. The control plane's answer to a key check
-(`user_id`, `name`, `broadcast`) is where a per-broadcast publish token can be
-added; since the CLI fixes its relay URL at start, using a per-session token
-also needs listeners started on demand.
+Relay publish tokens (#26): with `RELAY_SIGNING_KEY`, `ingest.sh` signs a token
+for each stream that may publish that one broadcast and the paths beneath it,
+and passes it to the listener in `MOQ_CONNECT_TOKEN`, out of the process list.
+The `moq` CLI keeps one token for its whole run, and the relay closes a session
+whose token has expired, so these last `RELAY_PUBLISH_TTL` (default 720 h)
+rather than minutes. Shorter, per-session publish tokens need listeners started
+on demand for each stream key check.
 
 ## Run
 
