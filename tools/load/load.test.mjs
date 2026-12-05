@@ -135,6 +135,27 @@ test("a tier sums its viewers and groups their errors", () => {
   assert.match(text, /The run failed/);
 });
 
+test("with a control plane, the report counts the MoQ players that fell back", () => {
+  const run = { bufferMs: { moq: 300, hls: 1000 }, host: {}, control: "http://127.0.0.1:1" };
+  const browserTiers = [
+    { tier: "moq", changes: [{ tier: "live", reason: "start" }] },
+    {
+      tier: "moq",
+      changes: [
+        { tier: "live", reason: "start" },
+        { tier: "fallback", reason: "stalls" },
+      ],
+    },
+    { tier: "hls", changes: [] },
+  ];
+  const text = markdown({ run, tiers: [], browserTiers, failures: [] });
+  assert.match(text, /1 of 2 fell back\. Tier changes: live \(start\) 2, fallback \(stalls\) 1\./);
+  assert.doesNotMatch(
+    markdown({ run: { ...run, control: undefined }, tiers: [], failures: [] }),
+    /Fallback/,
+  );
+});
+
 const media = `#EXTM3U
 #EXT-X-TARGETDURATION:1
 #EXT-X-PART-INF:PART-TARGET=0.33333

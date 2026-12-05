@@ -1,0 +1,210 @@
+{
+  "run": {
+    "startedAt": "2026-12-05T09:27:46.741Z",
+    "commit": "53292c8 plus uncommitted changes",
+    "streams": 10,
+    "video": "1280x720 at 30 fps, H.264 3M with AAC",
+    "viewers": 1000,
+    "moqViewers": 500,
+    "hlsViewers": 500,
+    "browsers": 3,
+    "durationS": 300,
+    "rampS": 60,
+    "warmupS": 5,
+    "bufferMs": {
+      "moq": 300,
+      "hls": 1000
+    },
+    "clockOffsetMs": [
+      {
+        "stream": "load-1.hang",
+        "atStart": 105,
+        "atEnd": 105
+      },
+      {
+        "stream": "load-2.hang",
+        "atStart": 132,
+        "atEnd": 132
+      },
+      {
+        "stream": "load-3.hang",
+        "atStart": 168,
+        "atEnd": 168
+      },
+      {
+        "stream": "load-4.hang",
+        "atStart": 168,
+        "atEnd": 168
+      },
+      {
+        "stream": "load-5.hang",
+        "atStart": 103,
+        "atEnd": 103
+      },
+      {
+        "stream": "load-6.hang",
+        "atStart": 165,
+        "atEnd": 165
+      },
+      {
+        "stream": "load-7.hang",
+        "atStart": 136,
+        "atEnd": 136
+      },
+      {
+        "stream": "load-8.hang",
+        "atStart": 129,
+        "atEnd": 129
+      },
+      {
+        "stream": "load-9.hang",
+        "atStart": 107,
+        "atEnd": 107
+      },
+      {
+        "stream": "load-10.hang",
+        "atStart": 168,
+        "atEnd": 168
+      }
+    ],
+    "host": {
+      "cpus": 24,
+      "loadAtStart": "5.9",
+      "loadAtEnd": "47.8"
+    },
+    "control": "http://127.0.0.1:4910"
+  },
+  "tiers": [
+    {
+      "name": "MoQ headless",
+      "asked": 500,
+      "started": 500,
+      "samples": 4499945,
+      "latencyMs": {
+        "p50": 49,
+        "p95": 101,
+        "max": 252
+      },
+      "startupMs": {
+        "p50": 6,
+        "p95": 123,
+        "max": 163
+      },
+      "stalls": 0,
+      "stalledViewers": 0,
+      "stalledShare": 0,
+      "skippedShare": 0,
+      "erroredViewers": 0,
+      "errors": []
+    },
+    {
+      "name": "MoQ browser",
+      "asked": 3,
+      "started": 3,
+      "samples": 26833,
+      "latencyMs": {
+        "p50": 314,
+        "p95": 332,
+        "max": 422
+      },
+      "startupMs": {
+        "p50": 276,
+        "p95": 278,
+        "max": 278
+      },
+      "stalls": 0,
+      "stalledViewers": 0,
+      "stalledShare": 0,
+      "erroredViewers": 0,
+      "errors": []
+    },
+    {
+      "name": "LL-HLS headless",
+      "asked": 500,
+      "started": 500,
+      "samples": 449962,
+      "latencyMs": {
+        "p50": 641,
+        "p95": 703,
+        "max": 834
+      },
+      "startupMs": {
+        "p50": 5,
+        "p95": 88,
+        "max": 143
+      },
+      "stalls": 0,
+      "stalledViewers": 0,
+      "stalledShare": 0,
+      "skippedShare": 0,
+      "erroredViewers": 0,
+      "errors": []
+    },
+    {
+      "name": "LL-HLS browser",
+      "asked": 3,
+      "started": 3,
+      "samples": 26666,
+      "latencyMs": {
+        "p50": 1986,
+        "p95": 2313,
+        "max": 2318
+      },
+      "startupMs": {
+        "p50": 319,
+        "p95": 321,
+        "max": 321
+      },
+      "stalls": 0,
+      "stalledViewers": 0,
+      "stalledShare": 0,
+      "erroredViewers": 0,
+      "errors": []
+    }
+  ],
+  "browserTiers": [
+    {
+      "tier": "moq",
+      "changes": [
+        {
+          "at": 1796462874758,
+          "tier": "live",
+          "reason": "start"
+        }
+      ]
+    },
+    {
+      "tier": "moq",
+      "changes": [
+        {
+          "at": 1796462874756,
+          "tier": "live",
+          "reason": "start"
+        }
+      ]
+    },
+    {
+      "tier": "moq",
+      "changes": [
+        {
+          "at": 1796462874767,
+          "tier": "live",
+          "reason": "start"
+        }
+      ]
+    },
+    {
+      "tier": "hls",
+      "changes": []
+    },
+    {
+      "tier": "hls",
+      "changes": []
+    },
+    {
+      "tier": "hls",
+      "changes": []
+    }
+  ],
+  "failures": []
+}

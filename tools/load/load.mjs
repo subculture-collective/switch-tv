@@ -41,6 +41,8 @@ const { values } = parseArgs({
     "moq-buffer": { type: "string", default: "300" },
     "hls-buffer": { type: "string", default: "1000" },
     port: { type: "string", default: "4800" },
+    control: { type: "string" },
+    metrics: { type: "boolean", default: false },
     out: { type: "string" },
   },
 });
@@ -67,6 +69,7 @@ const ports = {
   hls: base + 3,
   mediamtxHls: base + 4,
   mediamtxSrt: base + 5,
+  ...(values.metrics ? { relayMetrics: base + 6, packagerMetrics: base + 7 } : {}),
 };
 const { streams, processes, views, moqViewers, hlsViewers } = plan(options);
 const wantsHls = hlsViewers > 0 || views.some((v) => v.tier === "hls");
@@ -179,6 +182,7 @@ async function startStack() {
       MOQ_AUTH_URL: `http://127.0.0.1:${ports.auth}/`,
       MOQ_LISTEN: `127.0.0.1:${ports.relay}`,
       MOQ_WEB_HTTP_LISTEN: `127.0.0.1:${ports.relay}`,
+      ...(values.metrics ? { MOQ_INTERNAL_LISTEN: `127.0.0.1:${ports.relayMetrics}` } : {}),
     },
   });
   await until("the relay", () => fetched(`${relayUrl}/certificate.sha256`));
@@ -221,6 +225,9 @@ async function startStack() {
           HLS_LISTEN: `127.0.0.1:${ports.hls}`,
           MEDIAMTX_HLS_PORT: String(ports.mediamtxHls),
           MEDIAMTX_SRT_PORT: String(ports.mediamtxSrt),
+          ...(values.metrics
+            ? { MEDIAMTX_METRICS_ADDR: `127.0.0.1:${ports.packagerMetrics}` }
+            : {}),
         },
       },
     );
@@ -243,7 +250,8 @@ async function startStack() {
       "web",
       file("web/node_modules/.bin/vite"),
       ["--host", "127.0.0.1", "--port", String(ports.web), "--strictPort"],
-      { cwd: file("web") },
+      // The web server passes /api to controld, so the players' QoE reaches it.
+      { cwd: file("web"), vars: values.control ? { CONTROL_URL: values.control } : {} },
     );
     await until("the web server", () => fetched(`${webUrl}/e2e/blank.html`));
   }
@@ -308,6 +316,8 @@ async function watch(from, end, offsets) {
       tier,
       broadcast: stream,
       url: tier === "moq" ? subscribeUrl(stream) : playlist(stream),
+      // With a control plane, the MoQ players run as on the watch page: they may fall back.
+      ...(values.control && tier === "moq" ? { hlsUrl: playlist(stream), qoe: "/api/qoe" } : {}),
     })),
     { from, until: end },
   );
@@ -331,7 +341,12 @@ async function watch(from, end, offsets) {
       tiers.push(summarize(`${label} browser`, results.length, results, behind));
     }
   }
-  return tiers;
+  const changes = seen.map((page, i) => ({
+    broadcast: views[i].broadcast,
+    tier: views[i].tier,
+    changes: page.tiers ?? [],
+  }));
+  return { tiers, changes };
 }
 
 function commit() {
@@ -357,7 +372,7 @@ async function main() {
   console.log(
     `load: streams are up; watching for ${Math.round((end - Date.now()) / 1000)} s (ramp, settling, measurement)`,
   );
-  const tiers = await watch(from, end, offsets);
+  const { tiers, changes } = await watch(from, end, offsets);
   const loadAtEnd = load();
   // A stream that has died by now still leaves the run's figures to report.
   const offsetsAtEnd = await clockOffsets().catch((error) => {
@@ -389,7 +404,8 @@ async function main() {
       failures.push(`${tier.name}: ${tier.asked - tier.started} viewers never got media`);
     }
   }
-  const report = { run, tiers, failures: [...failures] };
+  run.control = values.control;
+  const report = { run, tiers, browserTiers: changes, failures: [...failures] };
   writeFileSync(path.join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(path.join(out, "report.md"), markdown(report));
   console.log(`\n${markdown(report)}\nload: report in ${out}`);
