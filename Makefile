@@ -4,11 +4,13 @@ STREAMS ?= live.hang:4481:4482:4479
 TRANSCODE_STREAMS ?= live.hang
 # Streams to serve as LL-HLS too, marked the same way.
 HLS_STREAMS ?= $(TRANSCODE_STREAMS)
+# Streams to record, marked the same way.
+RECORD_STREAMS ?= $(TRANSCODE_STREAMS)
 # Streams whose Stage room is mixed in, as <name>.hang:<mix-port>; give the same
 # mix port as the fifth field in STREAMS.
 MIX_STREAMS ?= live.hang:4478
 
-.PHONY: dev ingest chat control stage mix transcode packager check check-rust check-go check-transcode check-mixer check-web check-load e2e e2e-transcode load load-chat probe-alert fmt
+.PHONY: dev ingest chat control stage mix transcode packager record check check-rust check-go check-transcode check-mixer check-web check-load e2e e2e-transcode e2e-record load load-chat probe-alert fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -54,6 +56,12 @@ packager:
 	scripts/install-moq.sh
 	scripts/install-mediamtx.sh
 	services/packager/packager.sh $(HLS_STREAMS)
+
+# Every rendition to an S3-compatible bucket; needs RECORD_S3_* set. See
+# services/recorder/README.md.
+record:
+	scripts/install-moq.sh
+	services/recorder/recorder.sh $(RECORD_STREAMS)
 
 check: check-rust check-go check-transcode check-mixer check-web check-load
 
@@ -124,6 +132,12 @@ load-chat:
 e2e-transcode:
 	scripts/install-moq.sh
 	node --test services/transcode/ladder.e2e.mjs
+
+# A 60 s broadcast recorded to a local Garage through two recorder restarts.
+e2e-record:
+	scripts/install-moq.sh
+	scripts/install-garage.sh
+	node --test services/recorder/record.e2e.mjs
 
 fmt: $(web_deps)
 	cd services && cargo fmt --all
