@@ -14,8 +14,9 @@ const chatPort = port("E2E_CHAT_PORT", 4499);
 // Eight ports from here up: controld, its Postgres, controld's internal API, the SRT
 // and WHIP ports of two streams that need keys, and the relay's auth server.
 const controlPort = port("E2E_CONTROL_PORT", 4502);
-// Three ports from here up: the packager's origin, and MediaMTX's HLS and SRT (UDP).
-const hlsPort = port("E2E_HLS_PORT", 4510);
+// Seven ports from here up: the packager's origin and MediaMTX's HLS and SRT (UDP) for
+// hls.spec.ts, the same for fallback.spec.ts, and fallback.spec.ts's relay proxy (UDP and TCP).
+const hlsPort = port("E2E_HLS_PORT", controlPort + 8);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
@@ -44,17 +45,23 @@ export const control = {
   accountUrl: `${signedInUrl}/account.html`,
 };
 
+/** A stream packaged as LL-HLS by its own packager, which listens from `firstPort` up. */
+function packaged(stream: string, firstPort: number) {
+  return {
+    stream,
+    url: `http://127.0.0.1:${firstPort}/${stream}/index.m3u8`,
+    env: {
+      HLS_LISTEN: `127.0.0.1:${firstPort}`,
+      MEDIAMTX_HLS_PORT: String(firstPort + 1),
+      MEDIAMTX_SRT_PORT: String(firstPort + 2),
+    },
+  };
+}
+
 // A stream the HLS test publishes, transcodes and packages itself.
-const hlsStream = "hls.hang";
-export const hls = {
-  stream: hlsStream,
-  url: `http://127.0.0.1:${hlsPort}/${hlsStream}/index.m3u8`,
-  env: {
-    HLS_LISTEN: `127.0.0.1:${hlsPort}`,
-    MEDIAMTX_HLS_PORT: String(hlsPort + 1),
-    MEDIAMTX_SRT_PORT: String(hlsPort + 2),
-  },
-};
+export const hls = packaged("hls.hang", hlsPort);
+// The one the fallback tests publish and package, without a ladder.
+export const fallback = { ...packaged("fallback.hang", hlsPort + 3), proxyPort: hlsPort + 6 };
 
 function stream(name: string, index: number) {
   const srtPort = ingestPort + 2 * index;

@@ -10,6 +10,8 @@ const RUNG_INTERVAL_MS = 100;
 const LATENCY_INTERVAL_MS = 500;
 const DOWNSWITCH_PATIENCE_MS = 2000;
 const VISIBLE_MARGIN = "20%";
+// A picture that should be moving and has not for this long has stalled.
+const STALL_MS = 500;
 // How long a renewed connection may take to see the broadcast before the player switches anyway.
 const HANDOVER_TIMEOUT_MS = 5000;
 
@@ -83,6 +85,11 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     renewTimer = setTimeout(() => void renew(), ms);
   };
   let renewing = false;
+  // A new connection loads the broadcast again. For a moment it has no catalog and, while
+  // playing, no frame, so the canvas goes black. The clock stays on the last frame meanwhile,
+  // so chat held for the picture is not let go all at once.
+  let handoverUntil = 0;
+  let lastClock: number | undefined;
   const renew = async () => {
     clearTimeout(renewTimer);
     // One renewal at a time; the one running schedules the next.
@@ -115,6 +122,7 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
       return;
     }
     grant = next;
+    if (previous) handoverUntil = performance.now() + HANDOVER_TIMEOUT_MS;
     active.set(connection);
     previous?.close();
     const delay = renewDelay(next.ttlMs);
@@ -180,6 +188,27 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     restart = setTimeout(() => visible.set(VISIBLE_MARGIN));
   }, RUNG_INTERVAL_MS);
 
+  // Tells the player when the picture starts moving and when it stalls. A picture held on
+  // purpose, by pause or off screen, has not stalled.
+  let lastShown: number | undefined;
+  let movedAt = 0;
+  let moving = false;
+  const playbackTimer = setInterval(() => {
+    const now = performance.now();
+    const shown = player.renderer.out.timestamp.peek();
+    if (shown !== undefined && shown !== lastShown) {
+      lastShown = shown;
+      movedAt = now;
+      if (!moving) options.playback("playing");
+      moving = true;
+    } else if (paused.peek() || !player.renderer.out.visible.peek()) {
+      movedAt = now;
+    } else if (moving && now - movedAt > STALL_MS) {
+      moving = false;
+      options.playback("stalled");
+    }
+  }, RUNG_INTERVAL_MS);
+
   // The engine's clock maps a frame's timestamp to the earliest moment such a
   // frame has arrived. The age of the frame on screen against that is how far the
   // picture trails the live edge.
@@ -201,13 +230,21 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
       muted.set(nextMuted);
       volume.set(nextVolume);
     },
-    wallClock: () =>
-      frameWallClock(player.broadcast.out.catalog.peek(), player.renderer.out.timestamp.peek()),
+    wallClock: () => {
+      const ms = frameWallClock(
+        player.broadcast.out.catalog.peek(),
+        player.renderer.out.timestamp.peek(),
+      );
+      if (ms !== undefined) lastClock = ms;
+      else if (performance.now() < handoverUntil) return lastClock;
+      return ms;
+    },
     close: () => {
       closed = true;
       clearTimeout(renewTimer);
       clearInterval(rungTimer);
       clearInterval(latencyTimer);
+      clearInterval(playbackTimer);
       clearTimeout(restart);
       resize.disconnect();
       signals.close();
