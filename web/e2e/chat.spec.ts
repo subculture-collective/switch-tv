@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { Centrifuge } from "centrifuge";
-import { signUp } from "./accounts.ts";
+import { signUp, unique } from "./accounts.ts";
 import { chat, control } from "./stack.ts";
 
 async function open(browser: Browser): Promise<Page> {
@@ -69,7 +69,7 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   browser,
 }) => {
   // A channel and accounts of its own, so earlier runs' history does not show up.
-  const run = Date.now();
+  const run = unique();
   const broadcast = `chat-${run}.hang`;
   const alice = await join(browser, broadcast, `alice_${run}`);
   const bob = await join(browser, broadcast, `bob_${run}`);
@@ -83,7 +83,7 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   const guest = await watch(browser, broadcast);
   await expect(guest.getByLabel("Message")).toBeDisabled();
   const items = guest.getByRole("listitem");
-  await expect(items).toHaveText([/alice_\d+: hello bob$/, /bob_\d+: hello alice$/]);
+  await expect(items).toHaveText([/alice_\w+: hello bob$/, /bob_\w+: hello alice$/]);
   for (const item of await items.all()) {
     await expect(item).toHaveAttribute("data-received-at", /^\d{13}$/);
   }
@@ -93,7 +93,7 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   await deleteAs(moderator, `chat:${broadcast}`, id as string);
   const late = await watch(browser, broadcast);
   for (const page of [alice, bob, guest, moderator, late]) {
-    await expect(page.getByRole("listitem")).toHaveText([/bob_\d+: hello alice$/]);
+    await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
 
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();

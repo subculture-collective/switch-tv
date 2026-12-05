@@ -121,10 +121,10 @@ The relay closes a session when its token expires, and `@moq/watch` 0.6.6 cannot
 hand a live session a new token. So after three quarters of the lifetime the
 engine fetches a new token, opens a second connection with it, waits until that
 connection sees the broadcast (at most 5 s), and only then moves the player to
-it and closes the old one. The new subscription starts at the latest group
-while the old picture stays on the canvas. In `make e2e`, with 15 s tokens, the
-picture held still for at most 35–83 ms across four renewals, one to three
-frames at 30 fps.
+it and closes the old one. The new subscription starts at the latest group.
+While playing, the renderer has no frame for a moment and paints the canvas black
+(see [Wall clock](#wall-clock)). In `make e2e`, with 15 s tokens, the gap lasted
+at most 35–83 ms across four renewals, one to three frames at 30 fps.
 
 A failed renewal is reported as a non-fatal `connection` error and retried after
 1, 2, 4, 8 and then every 10 s. A refused token is retried the same way.
