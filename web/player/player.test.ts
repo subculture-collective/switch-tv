@@ -10,6 +10,7 @@ function play(options: Partial<PlayerOptions> = {}) {
     tier: "live",
     setPaused: (paused) => calls.push(["paused", paused]),
     setAudio: (muted, volume) => calls.push(["audio", muted, volume]),
+    wallClock: () => 1_733_270_400_000,
     close: () => calls.push(["close"]),
   };
   let created: PlayerOptions | undefined;
@@ -78,6 +79,13 @@ test("delivers events, repeating the latest one to a late listener", () => {
   player.on("tier", (tier) => tiers.push(tier));
   assert.deepEqual(tiers, ["live"]);
   assert.equal(player.latency, undefined);
+});
+
+test("gives the engine's wall clock as a date until closed", () => {
+  const { player } = play();
+  assert.equal(player.wallClock?.toISOString(), "2024-12-04T00:00:00.000Z");
+  player.close();
+  assert.equal(player.wallClock, undefined);
 });
 
 test("closes the engine once and then stays quiet", () => {

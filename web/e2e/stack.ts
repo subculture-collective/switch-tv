@@ -3,10 +3,10 @@ const port = (name: string, fallback: number) => Number(process.env[name] ?? fal
 
 const relayPort = port("E2E_RELAY_PORT", 4490);
 const webPort = port("E2E_WEB_PORT", 5190);
-// Six ports from here up: an SRT and a WHIP port for each of three ingest streams.
+// Eight ports from here up: an SRT and a WHIP port for each of four ingest streams.
 const ingestPort = port("E2E_INGEST_PORT", 4491);
 // Three ports from here up: nats-server, the chat gateway and the chat service.
-const chatPort = port("E2E_CHAT_PORT", 4497);
+const chatPort = port("E2E_CHAT_PORT", 4499);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
@@ -33,4 +33,5 @@ export const streams = {
   srt: stream("srt.hang", 0),
   srtOther: stream("srt-other.hang", 1),
   whip: stream("whip.hang", 2),
+  clock: stream("clock.hang", 3),
 };

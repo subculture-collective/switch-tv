@@ -30,9 +30,19 @@ jobs:
 
   e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Building the pinned moq-dev revision takes most of this on a cache miss.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - name: Restore the moq and moq-relay build
+        uses: actions/cache@v6
+        with:
+          path: |
+            .tools/bin
+            .tools/moq-rev
+          key: moq-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-moq.sh', 'scripts/moq-srt-send-time.patch') }}
+      - name: Build the pinned moq and moq-relay
+        run: scripts/install-moq.sh
       - uses: actions/setup-go@v7
         with:
           go-version-file: control/go.mod

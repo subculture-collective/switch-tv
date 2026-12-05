@@ -1,51 +1,53 @@
 #!/usr/bin/env bash
-# Downloads the pinned moq-relay and moq CLI release binaries into .tools/bin and
-# checks them against the SHA-256 sums below. Linux x86_64 and aarch64 only.
+# Builds the pinned moq-dev revision's `moq` CLI and `moq-relay` into .tools/bin.
+# One build serves ingest, the test publisher, the relay and the transcoder, so
+# they all run the same revision.
 #
-# To upgrade, change a version and copy the new sums from the release's
-# SHA256SUMS file on https://github.com/moq-dev/moq/releases.
+# Needs git, Rust through rustup (the checkout's rust-toolchain.toml picks the
+# compiler), a C/C++ compiler and libclang. The first build takes 10 minutes or
+# more; later runs only check the stamp in .tools/moq-rev.
+#
+# Why a commit and not a release: releases up to moq-cli 0.14.20 and moq-relay
+# 0.17.19 publish ingested frames on another timeline than the catalog clock, and
+# 0.14.20 has no `transcode` command. The patch makes the SRT importer count the
+# clock from when the sender sent the stream, not from when SRT's receive latency
+# released it (services/ingest/README.md#capture-wall-clock-time). To return to
+# releases once one carries both, restore the release download in this script
+# from commit 56e54ae with the new versions and sums, and rerun `make e2e`.
 set -euo pipefail
 
-relay_version=0.17.19
-cli_version=0.14.20
+rev=650aae78153aace7a8d13f2a297ea02b9cdb9ffa
+scripts="$(cd "$(dirname "$0")" && pwd)"
+patch="$scripts/moq-srt-send-time.patch"
 
-case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64)
-    target=x86_64-unknown-linux-gnu
-    relay_sha=4a71a2f7b21a003321ae77534178fae2f363fdeac236d8a77bc05e796b785839
-    cli_sha=e4200100c4ddc026042799d8fc319a2779f56455a074fd8a02993b6b0e1c2e2c
-    ;;
-  Linux-aarch64)
-    target=aarch64-unknown-linux-gnu
-    relay_sha=614994c728142f26d1e0a9ff989d0eb3df91bb9e9f76d1b5ee96dd90b1b0d6bb
-    cli_sha=1ff8dd7d1fe7692bbebcdb84d0859655de96f94fb950e7a6b0e75275425cad97
-    ;;
-  *)
-    echo "install-moq: no pinned binaries for $(uname -s)-$(uname -m); set RELAY_BIN and MOQ_BIN" >&2
-    exit 1
-    ;;
-esac
+tools="$scripts/../.tools"
+bin="$tools/bin"
+stamp="$tools/moq-rev"
+want="$rev $(sha256sum <"$patch" | cut -c1-16)"
+if [[ -x "$bin/moq" && -x "$bin/moq-relay" && "$(cat "$stamp" 2>/dev/null)" == "$want" ]]; then
+  exit 0
+fi
 
-bin="$(cd "$(dirname "$0")/.." && pwd)/.tools/bin"
+src="$tools/src/moq"
+if [[ "$(git -C "$src" rev-parse HEAD 2>/dev/null)" != "$rev" ]]; then
+  echo "install-moq: fetching moq-dev ${rev:0:7}"
+  rm -rf "$src"
+  git init --quiet "$src"
+  git -C "$src" fetch --quiet --depth 1 https://github.com/moq-dev/moq.git "$rev"
+  git -C "$src" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+fi
+# Keeps target/, so a changed patch rebuilds only what it touches.
+git -C "$src" checkout --quiet -- .
+git -C "$src" apply "$patch"
+
+echo "install-moq: building moq and moq-relay (10 minutes or more the first time)"
+# `transcode` and the OpenH264 software encoder are for services/transcode; the
+# default features add the VA-API and NVIDIA hardware encoders.
+(
+  cd "$src"
+  cargo build --release --locked -p moq-relay -p moq-cli \
+    --features moq-cli/transcode,moq-cli/openh264
+)
 mkdir -p "$bin"
-
-# install <release-name> <version> <binary> <sha256>
-install_release() {
-  local name="$1" version="$2" binary="$3" sha="$4"
-  if [[ -x "$bin/$binary" && "$("$bin/$binary" --version)" == "$binary $version" ]]; then
-    return
-  fi
-  local dir="$name-v$version-$target"
-  local tmp
-  tmp="$(mktemp -d)"
-  echo "install-moq: downloading $binary $version"
-  curl -fsSL --retry 3 -o "$tmp/release.tar.gz" \
-    "https://github.com/moq-dev/moq/releases/download/$name-v$version/$dir.tar.gz"
-  echo "$sha  $tmp/release.tar.gz" | sha256sum --check --quiet
-  tar -xzf "$tmp/release.tar.gz" -C "$tmp" "$dir/bin/$binary"
-  mv "$tmp/$dir/bin/$binary" "$bin/$binary"
-  rm -rf "$tmp"
-}
-
-install_release moq-relay "$relay_version" moq-relay "$relay_sha"
-install_release moq-cli "$cli_version" moq "$cli_sha"
+install -m 755 "$src/target/release/moq" "$src/target/release/moq-relay" "$bin/"
+echo "$want" >"$stamp"

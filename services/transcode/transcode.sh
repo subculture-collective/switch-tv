@@ -12,13 +12,13 @@
 #   RELAY_URL          relay to read from and publish to   default http://127.0.0.1:4480
 #   TRANSCODE_ENCODER  auto (hardware first, else OpenH264 in software),
 #                      hardware, software, vaapi, ...      default auto
-#   MOQ_BIN            moq CLI built with transcode        default .tools/transcode/bin/moq
+#   MOQ_BIN            moq CLI built with transcode        default .tools/bin/moq
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 relay_url="${RELAY_URL:-http://127.0.0.1:4480}"
 encoder="${TRANSCODE_ENCODER:-auto}"
-moq="${MOQ_BIN:-$root/.tools/transcode/bin/moq}"
+moq="${MOQ_BIN:-$root/.tools/bin/moq}"
 # Newer builds of the CLI reject MOQ_ variables they do not know.
 unset MOQ_BIN
 # Rungs taller than the source are dropped, and so is a same-height rung unless
@@ -46,7 +46,7 @@ done
 ((${#names[@]})) || exit 0
 
 "$moq" --connect "$relay_url" --broadcast probe.hang transcode --help >/dev/null 2>&1 || {
-  echo "transcode: $moq has no transcode command; run services/transcode/build-moq.sh" >&2
+  echo "transcode: $moq has no transcode command; run scripts/install-moq.sh" >&2
   exit 1
 }
 

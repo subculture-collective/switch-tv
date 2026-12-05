@@ -129,7 +129,9 @@ function publishSrt(url: string, size: string): ChildProcess {
 }
 
 function run(command: string, args: string[]): ChildProcess {
-  const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"] });
+  // moq refuses to start with an unknown MOQ_* variable in its environment.
+  const env = { ...process.env, MOQ_BIN: undefined };
+  const child = spawn(command, args, { env, stdio: ["ignore", "pipe", "ignore"] });
   children.push(child);
   return child;
 }

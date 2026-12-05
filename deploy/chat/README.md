@@ -90,7 +90,7 @@ chat service and two gateways with this directory's `centrifugo.json`, and
 WebSocket clients on both. It checks that messages cross between them within 500
 ms, carry the receive time, and come back as history. It uses free ports, or four
 from `CHAT_TEST_PORT` up. `make e2e` repeats the two-browser case on the chat
-page, on ports 4497–4499 (`E2E_CHAT_PORT`).
+page, on ports 4499–4501 (`E2E_CHAT_PORT`).
 
 ## Before this leaves a development machine
 

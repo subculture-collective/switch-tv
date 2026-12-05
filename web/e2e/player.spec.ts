@@ -219,9 +219,8 @@ function publishLadder(broadcast: string) {
   const importer = spawn(
     moq,
     ["--connect", testRelayUrl, "--broadcast", broadcast, "import", "ts"],
-    {
-      stdio: ["pipe", "ignore", "ignore"],
-    },
+    // moq refuses to start with an unknown MOQ_* variable in its environment.
+    { env: { ...process.env, MOQ_BIN: undefined }, stdio: ["pipe", "ignore", "ignore"] },
   );
   ffmpeg.stdout.pipe(importer.stdin);
   // Writing into an importer that has just stopped is not a failure.

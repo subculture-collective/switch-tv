@@ -55,7 +55,7 @@ test("a moq without transcode is refused", () => {
   const moq = fakeMoq("exit 2");
   const run = spawnSync(script, ["a.hang"], { env: moq.env, encoding: "utf8" });
   assert.equal(run.status, 1);
-  assert.match(run.stderr, /build-moq\.sh/);
+  assert.match(run.stderr, /install-moq\.sh/);
 });
 
 test("a stream that is not <name>.hang is refused", () => {

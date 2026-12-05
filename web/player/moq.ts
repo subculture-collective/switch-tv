@@ -1,6 +1,7 @@
 // The MoQ engine. This is the only file that knows @moq/watch, so a version bump
 // of the wrapped player is made here. See README.md for what the engine does.
 import * as Watch from "@moq/watch";
+import { frameWallClock } from "./clock.ts";
 import type { EngineFactory, Rung } from "./player.ts";
 import { overdueDownswitch, shownRung } from "./rungs.ts";
 
@@ -125,6 +126,8 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
       muted.set(nextMuted);
       volume.set(nextVolume);
     },
+    wallClock: () =>
+      frameWallClock(player.broadcast.out.catalog.peek(), player.renderer.out.timestamp.peek()),
     close: () => {
       clearInterval(rungTimer);
       clearInterval(latencyTimer);

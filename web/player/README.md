@@ -26,6 +26,7 @@ The player adds a canvas to the container, sized to its width, and starts playin
 | `muted`                            | Read or set. Browsers play no sound until the viewer has interacted with the page         |
 | `volume`                           | Read or set, clamped to 0 to 1. Setting it does not unmute                                |
 | `tier`, `rung`, `latency`          | Latest values of those events                                                             |
+| `wallClock`                        | When the frame on screen was captured, as a `Date`; see [Wall clock](#wall-clock)         |
 | `on(event, listener)`              | Returns a function that stops listening. A late listener gets the latest value at once    |
 | `close()`                          | Stops playback and removes the canvas                                                     |
 
@@ -41,12 +42,26 @@ The player adds a canvas to the container, sized to its width, and starts playin
 `ms` is how far the picture on screen trails the live edge: its age against the
 earliest arrival the engine has seen for a frame with that timestamp. It includes
 the player's buffer (`targetMs`). It leaves out capture, encoding, the upload and
-the network's one-way delay, so it is not glass-to-glass time; that needs the
-capture clock (issue #39).
+the network's one-way delay, so it is not glass-to-glass time; `wallClock` gives
+that.
 
 On loopback on 2026-12-04, against the burned-in clock of
 `spikes/s1-impairment/publish-barcode.sh`, median readings of 90–121 ms went with
 median glass-to-glass times of 109–141 ms (six 15 s runs, muted and audible).
+
+## Wall clock
+
+`wallClock` is the capture time of the frame on screen, read when called. Chat
+sync uses it to line messages up with the picture. It is the catalog's wall time
+of PTS zero plus the frame's presentation time, read from `sync.clock`, where the
+pinned moq-dev build writes it, or from the root `clock` of older publishers
+([clock.ts](clock.ts)). It is undefined before the first picture and for a
+broadcast whose catalog has no clock.
+
+The time is when ingest placed the frame, which is within a few tens of
+milliseconds of capture for a live encoder; `make e2e` checks it against the
+burned-in clock of an SRT stream. Measurements and the OBS exception are in
+[services/ingest](../../services/ingest/README.md#capture-wall-clock-time).
 
 ## Rung switching
 

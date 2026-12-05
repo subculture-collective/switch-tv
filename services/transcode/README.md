@@ -27,7 +27,7 @@ make transcode TRANSCODE_STREAMS="alice.hang partner.hang:source-only"
 | ------------------- | ------------------------------------------------------- |
 | `RELAY_URL`         | `http://127.0.0.1:4480`                                 |
 | `TRANSCODE_ENCODER` | `auto`: hardware first (VA-API on Kvant), else OpenH264 |
-| `MOQ_BIN`           | `.tools/transcode/bin/moq`                              |
+| `MOQ_BIN`           | `.tools/bin/moq`                                        |
 
 A transcoder waits for its stream, ends with it, and is started again a second
 later. A transcoder that fails is also restarted, and logs its exit status; that
@@ -64,9 +64,10 @@ rendition is the streamer's own encoding, B-frames included.
 
 ## Which `moq`
 
-The transcoder needs its own build: [build-moq.sh](build-moq.sh) compiles
-moq-dev at `650aae7`, the commit spike S3 ran, into `.tools/transcode`. Relay,
-ingest and player keep the pinned releases.
+The transcoder uses the same `moq` as ingest:
+[scripts/install-moq.sh](../../scripts/install-moq.sh) builds moq-dev at
+`650aae7`, the commit spike S3 ran, with `transcode,openh264`, together with
+the relay. The player keeps the 0.6.6 release.
 
 | Build (checked 2026-12-04 on Kvant)                 | Result                                                                                |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -74,8 +75,8 @@ ingest and player keep the pinned releases.
 | tag `moq-cli-v0.14.20` built with `transcode,vaapi` | exits on the first stream: `vaapi emitted no usable parameter sets` (AMD Radeon iGPU) |
 | `650aae7` built with `transcode,openh264`           | works with the pinned relay, CLI subscriber and `@moq/watch` over `moq-lite-06`       |
 
-Replace it with a pinned release once one transcodes on Kvant. The build needs
-git, rustup, a C/C++ compiler and libclang.
+Replace it with a pinned release once one transcodes on Kvant and carries the
+ingest clock fixes.
 
 ## Test
 

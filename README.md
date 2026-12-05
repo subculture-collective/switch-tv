@@ -17,9 +17,10 @@ rendition ladder for each stream.
 
 ## Requirements
 
-Linux (x86_64 or aarch64) with `make`, `curl`, `ffmpeg` (with libx264,
+Linux (x86_64 or aarch64) with `make`, `curl`, `git`, `ffmpeg` (with libx264,
 drawtext and libsrt), Rust through `rustup`, Go 1.27, and Node 26 with npm
-(`web/.node-version`).
+(`web/.node-version`). The first `make dev`, `make ingest` or `make e2e` builds
+the pinned `moq` and `moq-relay` from source, which takes several minutes.
 
 ## Run
 
@@ -38,6 +39,10 @@ all three.
 | `WEB_PORT` | `5180` |
 | `BROADCAST` | `test.hang` |
 | `RELAY_BIN`, `MOQ_BIN` | `.tools/bin/moq-relay`, `.tools/bin/moq` |
+
+The pinned `moq` and `moq-relay` refuse to start when any other variable whose
+name begins with `MOQ_` is set, so the scripts unset `MOQ_BIN` before running
+them.
 
 For example, `RELAY_PORT=4600 WEB_PORT=5600 make dev`.
 
@@ -62,7 +67,7 @@ make e2e-transcode   # checks the rendition ladder; needs a hardware H.264 encod
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490, 5190, 4491–4496 and 4497–4499 (`E2E_RELAY_PORT`,
+`make e2e` uses ports 4490, 5190, 4491–4498 and 4499–4501 (`E2E_RELAY_PORT`,
 `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`) and downloads Playwright's
 Chromium on first use. On a fresh machine its system libraries may need
 `cd web && npx playwright install-deps chromium`.
@@ -72,14 +77,19 @@ GitHub Actions runs `make check` and `make e2e`.
 
 | Component | Version | Pinned in |
 |---|---|---|
-| moq-relay (release binary) | 0.17.19 | `scripts/install-moq.sh` |
-| moq-cli, the `moq` command (release binary) | 0.14.20 | `scripts/install-moq.sh` |
-| `moq` for the transcoder only (source build) | moq-dev `650aae7` | `services/transcode/build-moq.sh` ([why](services/transcode/README.md#which-moq)) |
-| `@moq/watch` (player) | 0.6.6 | `web/package.json` |
+| moq-relay, built from source | moq-dev `650aae7` (unreleased, 2026-12-04) plus one patch | `scripts/install-moq.sh` |
+| moq-cli, the `moq` command, built from source with `transcode` | moq-dev `650aae7` plus one patch | `scripts/install-moq.sh` |
+| `@moq/watch` (player) | 0.6.6, the latest release | `web/package.json` |
 | `@moq/hang`, `@moq/net` (via `@moq/watch`) | 0.5.4, 0.4.8 | `web/package-lock.json` |
 
-Publisher, relay and player negotiate `moq-lite-06`. Upgrade these together and
-rerun `make e2e`.
+The CLI and relay come from a commit on moq-dev main because no release puts
+ingested frames on the catalog clock yet (moq-dev/moq#9633; see
+[services/ingest](services/ingest/README.md#capture-wall-clock-time)). The
+player stays on the 0.6.6 release: it plays the newer relay over `moq-lite-06`,
+and `web/player/clock.ts` reads the clock where the newer publisher writes it.
+To return to releases once one carries the fix, restore the release download in
+`scripts/install-moq.sh` from commit 56e54ae with the new versions and sums.
+Upgrade these together and rerun `make e2e`.
 
 Chat versions are listed in [deploy/chat](deploy/chat/README.md#pinned-versions).
 
