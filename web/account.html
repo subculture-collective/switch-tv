@@ -65,6 +65,14 @@
       <button type="submit">Set password</button>
     </form>
 
+    <section id="stream-key" aria-labelledby="stream-key-title" hidden>
+      <h2 id="stream-key-title">Stream key</h2>
+      <p id="stream-key-status"></p>
+      <label id="stream-key-new" hidden>New key, shown only now <input id="stream-key-value" readonly /></label>
+      <p>Send the key as the SRT stream id or the WHIP bearer token. Replacing it stops the old key at once.</p>
+      <button id="make-stream-key" type="button">Make a stream key</button>
+    </section>
+
     <section id="signed-in" aria-labelledby="passkeys-title" hidden>
       <h2 id="passkeys-title">Passkeys</h2>
       <ul id="passkeys"></ul>

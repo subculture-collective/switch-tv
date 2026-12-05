@@ -9,7 +9,8 @@ const webPort = port("E2E_WEB_PORT", 5190);
 const ingestPort = port("E2E_INGEST_PORT", 4491);
 // Three ports from here up: nats-server, the chat gateway and the chat service.
 const chatPort = port("E2E_CHAT_PORT", 4499);
-// Two ports from here up: controld and its Postgres.
+// Five ports from here up: controld, its Postgres, controld's internal API, and the
+// SRT and WHIP ports of the stream that needs a key.
 const controlPort = port("E2E_CONTROL_PORT", 4502);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
@@ -22,8 +23,12 @@ export const chat = {
 };
 
 export const control = {
-  ports: { api: controlPort, db: controlPort + 1 },
+  ports: { api: controlPort, db: controlPort + 1, internal: controlPort + 2 },
   apiUrl: `http://127.0.0.1:${controlPort}`,
+  internalUrl: `http://127.0.0.1:${controlPort + 2}`,
+  databaseUrl: `postgres://postgres:postgres@127.0.0.1:${controlPort + 1}/postgres?sslmode=disable`,
+  // deploy/control/dev.sh builds it; `set-role` makes a streamer.
+  bin: path.resolve(import.meta.dirname, `../../.tools/bin/controld-${controlPort}`),
   healthUrl: `http://127.0.0.1:${controlPort}/healthz`,
   // Where controld writes the emails it would send.
   mailDir: path.resolve(import.meta.dirname, `../../.tools/control/e2e-mail-${controlPort}`),
@@ -48,4 +53,17 @@ export const streams = {
   srtOther: stream("srt-other.hang", 1),
   whip: stream("whip.hang", 2),
   clock: stream("clock.hang", 3),
+};
+
+// The other streams are served without keys. This one checks them against the control plane,
+// and belongs to the user named keyed_e2e.
+const keyedPort = controlPort + 3;
+export const keyed = {
+  owner: "keyed_e2e",
+  name: "keyed_e2e.hang",
+  spec: `keyed_e2e.hang:${keyedPort}:${keyedPort + 1}`,
+  srtUrl: (key: string) =>
+    `srt://127.0.0.1:${keyedPort}?mode=caller&latency=120000${key ? `&streamid=${key}` : ""}`,
+  whipUrl: `http://127.0.0.1:${keyedPort + 1}/keyed_e2e.hang`,
+  whipPort: keyedPort + 1,
 };

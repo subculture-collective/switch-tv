@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # The ingest gateway: `moq import` listeners (spike S3) that accept SRT and WHIP
-# from streamers and publish each stream to the relay as a MoQ broadcast. A
-# listener bridges one broadcast, so every stream gets its own SRT process and
-# WHIP process on its own ports. Stops all of them when any one exits or on
-# Ctrl-C. Streamer settings and limits: services/ingest/README.md.
+# from streamers and publish each stream to the relay as a MoQ broadcast, behind
+# ingestd (control/cmd/ingestd), which lets a streamer through only with a stream
+# key for that broadcast. A listener bridges one broadcast, so every stream gets
+# its own SRT process and WHIP process on its own ports. Stops all of them when
+# any one exits or on Ctrl-C. Streamer settings and limits:
+# services/ingest/README.md.
 #
 # Usage: ingest.sh [broadcast:srt-port:whip-port ...]   default live.hang:4481:4482
 # The SRT port is UDP. The WHIP port is TCP for HTTP and UDP for media.
@@ -11,6 +13,11 @@
 # Environment (all optional):
 #   RELAY_URL           relay to publish to            default http://127.0.0.1:4480
 #   INGEST_BIND         IPv4 address to listen on      default 127.0.0.1
+#   INGEST_BACKEND      loopback address the moq listeners bind, on the same
+#                       ports, behind ingestd           default 127.0.0.2
+#   INGEST_AUTH_URL     controld's internal API, which checks stream keys
+#                                                       default http://127.0.0.1:4485
+#   INGEST_AUTH         set to off to accept streams without a key (local tests only)
 #   INGEST_CORS_ORIGIN  browser origin allowed to publish over WHIP (OBS needs none)
 #   MOQ_BIN             moq CLI binary                 default .tools/bin/moq
 set -euo pipefail
@@ -18,12 +25,15 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 relay_url="${RELAY_URL:-http://127.0.0.1:4480}"
 bind="${INGEST_BIND:-127.0.0.1}"
+backend="${INGEST_BACKEND:-127.0.0.2}"
+auth="${INGEST_AUTH_URL:-http://127.0.0.1:4485}"
+[[ "${INGEST_AUTH:-}" == off ]] && auth=off
 moq="${MOQ_BIN:-$root/.tools/bin/moq}"
 # moq refuses to start with an unknown MOQ_* variable in its environment.
 unset MOQ_BIN
 cors=()
 if [[ -n "${INGEST_CORS_ORIGIN:-}" ]]; then
-  cors=(--cors-origin "$INGEST_CORS_ORIGIN")
+  cors=(-cors-origin "$INGEST_CORS_ORIGIN")
 fi
 
 streams=("$@")
@@ -34,6 +44,14 @@ for stream in "${streams[@]}"; do
     exit 2
   }
 done
+
+# Named by port, so several instances can build at once.
+IFS=: read -r _ first_port _ <<<"${streams[0]}"
+ingestd="$root/.tools/bin/ingestd-$first_port"
+mkdir -p "$root/.tools/bin"
+(cd "$root/control" && go build -o "$ingestd" ./cmd/ingestd)
+
+listening() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null; }
 
 # Job control puts each listener in its own process group, as in scripts/dev.sh.
 set -m
@@ -48,19 +66,43 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
+# The listeners take the ports' other halves: ingestd has TCP and UDP on the
+# public address, the listeners have them on the backend address, and WHIP media
+# (UDP) goes straight to its listener on the public address.
 for stream in "${streams[@]}"; do
   IFS=: read -r name srt_port whip_port <<<"$stream"
 
   "$moq" --connect "$relay_url" --broadcast "$name" \
-    import srt --listen "$bind:$srt_port" --latency 120ms &
+    import srt --listen "$backend:$srt_port" --latency 120ms &
   pids+=("$!")
 
   # moq-cli 0.14.20 called this `import rtc`.
   "$moq" --connect "$relay_url" --broadcast "$name" \
-    import webrtc --listen "$bind:$whip_port" --udp-bind "$bind:$whip_port" "${cors[@]}" &
+    import webrtc --listen "$backend:$whip_port" --udp-bind "$bind:$whip_port" &
   pids+=("$!")
+done
 
-  echo "ingest: $name  SRT srt://$bind:$srt_port?streamid=$name  WHIP http://$bind:$whip_port/$name"
+# Opens the public ports only once the listeners are up.
+for stream in "${streams[@]}"; do
+  IFS=: read -r name srt_port whip_port <<<"$stream"
+  for _ in $(seq 100); do
+    listening "$backend" "$whip_port" && break
+    sleep 0.1
+  done
+  listening "$backend" "$whip_port" || {
+    echo "ingest: the $name WHIP listener did not start" >&2
+    exit 1
+  }
+done
+
+"$ingestd" -auth "$auth" -bind "$bind" -backend "$backend" "${cors[@]}" "${streams[@]}" &
+pids+=("$!")
+
+key="<stream key>"
+[[ "$auth" == off ]] && key="any"
+for stream in "${streams[@]}"; do
+  IFS=: read -r name srt_port whip_port <<<"$stream"
+  echo "ingest: $name  SRT srt://$bind:$srt_port?streamid=$key  WHIP http://$bind:$whip_port/$name (bearer token: $key)"
 done
 
 wait -n || true

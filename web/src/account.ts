@@ -1,5 +1,6 @@
-// The account page: sign up, sign in with a password or a passkey, reset a password, and manage
-// passkeys. It calls the control plane's /api on the same origin; see control/README.md.
+// The account page: sign up, sign in with a password or a passkey, reset a password, manage
+// passkeys, and for streamers make a stream key. It calls the control plane's /api on the same
+// origin; see control/README.md.
 
 // A module, so its names do not clash with globals such as window.status.
 export {};
@@ -13,6 +14,13 @@ interface Passkey {
   id: string;
   name: string;
   created_at: string;
+}
+
+interface StreamKey {
+  broadcast: string;
+  created_at: string | null;
+  // Only in the reply that made the key.
+  key?: string;
 }
 
 interface Challenge<T> {
@@ -31,6 +39,11 @@ const signedOut = element<HTMLElement>("#signed-out");
 const signedIn = element<HTMLElement>("#signed-in");
 const resetForm = element<HTMLFormElement>("#reset");
 const passkeyList = element<HTMLUListElement>("#passkeys");
+const streamKey = element<HTMLElement>("#stream-key");
+const streamKeyStatus = element<HTMLElement>("#stream-key-status");
+const streamKeyNew = element<HTMLElement>("#stream-key-new");
+const streamKeyValue = element<HTMLInputElement>("#stream-key-value");
+const makeStreamKey = element<HTMLButtonElement>("#make-stream-key");
 
 class ApiError extends Error {}
 
@@ -59,11 +72,25 @@ async function attempt(action: () => Promise<void>): Promise<void> {
   }
 }
 
+/** Shows a streamer's key: when it was made, and the key itself only right after making it. */
+async function showStreamKey(user: User, made?: StreamKey): Promise<void> {
+  streamKey.hidden = user.role !== "streamer" && user.role !== "admin";
+  if (streamKey.hidden) return;
+  const info = made ?? (await api<StreamKey>("GET", "/api/stream-key"));
+  streamKeyStatus.textContent = info.created_at
+    ? `Your key for ${info.broadcast} was made ${new Date(info.created_at).toLocaleString()}.`
+    : `You have no stream key for ${info.broadcast} yet.`;
+  streamKeyValue.value = info.key ?? "";
+  streamKeyNew.hidden = !info.key;
+  makeStreamKey.textContent = info.created_at ? "Replace the stream key" : "Make a stream key";
+}
+
 async function showSignedIn(user: User): Promise<void> {
   status.textContent = `signed in as ${user.name} (${user.role})`;
   signedOut.hidden = true;
   resetForm.hidden = true;
   signedIn.hidden = false;
+  await showStreamKey(user);
   const { passkeys } = await api<{ passkeys: Passkey[] }>("GET", "/api/passkeys");
   passkeyList.replaceChildren(
     ...passkeys.map((key) => {
@@ -87,6 +114,7 @@ async function showSignedIn(user: User): Promise<void> {
 function showSignedOut(message: string): void {
   status.textContent = message;
   signedIn.hidden = true;
+  streamKey.hidden = true;
   resetForm.hidden = true;
   signedOut.hidden = false;
 }
@@ -151,6 +179,13 @@ element("#add-passkey").addEventListener("click", () =>
       credential: credential.toJSON(),
     });
     await showSignedIn(await api<User>("GET", "/api/me"));
+  }),
+);
+
+makeStreamKey.addEventListener("click", () =>
+  attempt(async () => {
+    const made = await api<StreamKey>("POST", "/api/stream-key");
+    await showStreamKey(await api<User>("GET", "/api/me"), made);
   }),
 );
 

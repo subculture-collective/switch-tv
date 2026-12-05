@@ -1,13 +1,15 @@
 # Control plane
 
 The Go module for the control plane and the chat service. The chat service is
-described in [deploy/chat](../deploy/chat/README.md). This file covers accounts:
-`controld` and the `auth` package.
+described in [deploy/chat](../deploy/chat/README.md). This file covers accounts
+and stream keys: `controld` and the `auth` package. The ingest gateway's key
+check, `ingestd` and the `ingest` package, is described in
+[services/ingest](../services/ingest/README.md#stream-keys).
 
 ## Run locally
 
 ```sh
-make control   # Postgres on 127.0.0.1:4483, controld on 127.0.0.1:4484
+make control   # Postgres on 127.0.0.1:4483, controld on 127.0.0.1:4484 and 4485
 make dev       # in another terminal; the web app proxies /api to controld
 ```
 
@@ -22,6 +24,8 @@ To make the first admin, sign up and confirm the address, then run:
 ```sh
 cd control && DATABASE_URL=postgres://postgres:postgres@127.0.0.1:4483/postgres go run ./cmd/controld set-role you@example.com admin
 ```
+
+Use `streamer` instead of `admin` to try stream keys with `make ingest`.
 
 ## Accounts
 
@@ -73,6 +77,7 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 | Endpoints | Allowed |
 |---|---|
 | `/api/me`, `/api/passkeys…` | any signed-in user |
+| `/api/stream-key` | streamer, admin |
 | `/api/moderation/…` | moderator, admin |
 | `/api/admin/…` | admin |
 
@@ -101,9 +106,31 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `GET /api/moderation/users/{name}` | | ID, name, role and creation time; no email |
 | `GET /api/admin/users?offset=N` | | `users`, 100 at a time |
 | `PUT /api/admin/users/{id}/role` | `role` | 200 user |
+| `GET /api/stream-key` | | `broadcast`, and `created_at` or null if there is no key |
+| `POST /api/stream-key` | | 201 `broadcast`, `created_at` and `key`; replaces any old key |
 
 `credential` is the browser's `PublicKeyCredential.toJSON()`. A user is `id`,
 `email`, `name`, `role`, `email_verified` and `created_at`.
+
+## Stream keys
+
+- A stream key is a random 256-bit token, shown once in the reply that makes it.
+  Postgres stores only its SHA-256, in `stream_keys`, one row per user.
+- A key publishes one broadcast: `<name>.hang`, the owner's display name in
+  lower case.
+- Making a new key replaces the row in one statement, so the old key fails its
+  next check. The key check also reads the role, so a streamer who loses the
+  role loses the key at once.
+- Keys are not logged; making one is logged with the user ID.
+
+The ingest gateway checks keys through the internal API, which `controld` serves
+on `INTERNAL_ADDR`. It has no authentication of its own: bind it where only
+ingest can reach it, and never route it through the public proxy.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `POST /internal/ingest/authorize` | `key` | 200 `user_id`, `name`, `broadcast`; 403 for a missing, unknown or replaced key, or a user who is no longer a streamer or admin |
+| `GET /healthz` | | 200 |
 
 ## Configuration
 
@@ -112,6 +139,7 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `DATABASE_URL` | Postgres connection URL; migrations run at start | required |
 | `PUBLIC_URL` | The web app's origin, for email links and passkeys | `http://localhost:5180` |
 | `CONTROL_ADDR` | Listen address | `127.0.0.1:4484` |
+| `INTERNAL_ADDR` | Listen address of the internal API, for the ingest gateway | `127.0.0.1:4485` |
 | `SESSION_TTL` | Session lifetime, a Go duration | `336h` |
 | `TRUST_PROXY` | Rate-limit by the last `X-Forwarded-For` entry; set only behind a proxy that appends it | `false` |
 | `BREVO_API_KEY` | Sends email through Brevo's transactional API | |

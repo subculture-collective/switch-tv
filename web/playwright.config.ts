@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { chat, control, ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
+import { chat, control, keyed, ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
 
 // SIGTERM lets the scripts stop their children; the default SIGKILL would orphan them.
 const gracefulShutdown = { signal: "SIGTERM", timeout: 10_000 } as const;
@@ -24,9 +24,21 @@ export default defineConfig({
     },
     {
       command: `../services/ingest/ingest.sh ${ingestStreams.map((s) => s.spec).join(" ")}`,
-      env: { RELAY_URL: relayUrl, INGEST_CORS_ORIGIN: webUrl },
-      // The last WHIP listener's HTTP port.
+      // These streams test media, not keys; streamkey.spec.ts tests keys.
+      env: { RELAY_URL: relayUrl, INGEST_CORS_ORIGIN: webUrl, INGEST_AUTH: "off" },
+      // ingest.sh opens the public ports last.
       port: streams.clock.whipPort,
+      gracefulShutdown,
+      stdout: "pipe",
+    },
+    {
+      command: `../services/ingest/ingest.sh ${keyed.spec}`,
+      env: {
+        RELAY_URL: relayUrl,
+        INGEST_CORS_ORIGIN: webUrl,
+        INGEST_AUTH_URL: control.internalUrl,
+      },
+      port: keyed.whipPort,
       gracefulShutdown,
       stdout: "pipe",
     },
@@ -49,6 +61,7 @@ export default defineConfig({
       env: {
         CONTROL_PORT: String(control.ports.api),
         CONTROL_DB_PORT: String(control.ports.db),
+        CONTROL_INTERNAL_PORT: String(control.ports.internal),
         // A temporary database for each run.
         CONTROL_DB_DIR: "",
         CONTROL_MAIL_DIR: control.mailDir,

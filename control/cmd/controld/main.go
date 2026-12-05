@@ -1,4 +1,5 @@
-// Command controld runs the control plane's account API.
+// Command controld runs the control plane's account API, and on a second
+// address the internal API that the ingest gateway calls.
 //
 //	controld                    serve
 //	controld set-role EMAIL ROLE  give an account a role, such as the first admin
@@ -69,9 +70,13 @@ func main() {
 		}
 	}()
 
+	internalAddr := cmp.Or(os.Getenv("INTERNAL_ADDR"), "127.0.0.1:4485")
+	internal := &http.Server{Addr: internalAddr, Handler: service.InternalHandler(), ReadHeaderTimeout: 5 * time.Second}
+	go func() { log.Fatal(internal.ListenAndServe()) }()
+
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: service.Handler(), ReadHeaderTimeout: 5 * time.Second}
-	log.Printf("control plane on %s for %s", addr, cfg.PublicURL)
+	log.Printf("control plane on %s for %s; internal API on %s", addr, cfg.PublicURL, internalAddr)
 	log.Fatal(server.ListenAndServe())
 }
 

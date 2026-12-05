@@ -5,6 +5,7 @@
 #
 # Environment (all optional):
 #   CONTROL_PORT      controld port                        default 4484
+#   CONTROL_INTERNAL_PORT  controld's internal API, for ingest default 4485
 #   CONTROL_DB_PORT   Postgres port                        default 4483
 #   CONTROL_DB_DIR    Postgres data; empty for a temporary one
 #                                            default .tools/control/db-<db port>
@@ -15,6 +16,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 port="${CONTROL_PORT:-4484}"
+internal_port="${CONTROL_INTERNAL_PORT:-4485}"
 db_port="${CONTROL_DB_PORT:-4483}"
 db_dir="${CONTROL_DB_DIR-$root/.tools/control/db-$db_port}"
 mail_dir="${CONTROL_MAIL_DIR:-$root/.tools/control/mail-$port}"
@@ -23,7 +25,7 @@ bin="$root/.tools/bin"
 
 listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
-for p in "$port" "$db_port"; do
+for p in "$port" "$internal_port" "$db_port"; do
   if listening "$p"; then
     echo "control: port $p is already in use" >&2
     exit 1
@@ -64,13 +66,14 @@ wait_for Postgres "$!" listening "$db_port"
 
 DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$db_port/postgres?sslmode=disable" \
   CONTROL_ADDR="127.0.0.1:$port" \
+  INTERNAL_ADDR="127.0.0.1:$internal_port" \
   PUBLIC_URL="http://localhost:$web_port" \
   MAIL_DIR="$mail_dir" \
   "$bin/controld-$port" &
 pids+=("$!")
 wait_for controld "$!" curl -fs -o /dev/null "http://127.0.0.1:$port/healthz"
 
-echo "control: API on http://127.0.0.1:$port; open http://localhost:$web_port/account.html; emails in $mail_dir (Ctrl-C stops everything)"
+echo "control: API on http://127.0.0.1:$port, internal API on http://127.0.0.1:$internal_port; open http://localhost:$web_port/account.html; emails in $mail_dir (Ctrl-C stops everything)"
 wait -n || true
 echo "control: a process exited; stopping the rest" >&2
 exit 1
