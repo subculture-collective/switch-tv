@@ -1,9 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
-// A channel of its own, so earlier runs' history does not show up.
-const broadcast = `chat-${Date.now()}.hang`;
-
-async function join(browser: Browser, name: string): Promise<Page> {
+async function join(browser: Browser, broadcast: string, name: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto(`/chat.html?broadcast=${broadcast}&name=${name}`);
   await expect(page.getByRole("status")).toHaveText(`joined chat:${broadcast} as ${name}`);
@@ -42,8 +39,10 @@ async function deliveryTime(from: Page, to: Page, text: string): Promise<number>
 test("two browsers chat in a stream's channel, and a late one gets the history", async ({
   browser,
 }) => {
-  const alice = await join(browser, "alice");
-  const bob = await join(browser, "bob");
+  // A channel of its own, so earlier runs' history does not show up.
+  const broadcast = `chat-${Date.now()}.hang`;
+  const alice = await join(browser, broadcast, "alice");
+  const bob = await join(browser, broadcast, "bob");
 
   const there = await deliveryTime(alice, bob, "hello bob");
   const back = await deliveryTime(bob, alice, "hello alice");
@@ -51,7 +50,7 @@ test("two browsers chat in a stream's channel, and a late one gets the history",
   expect(there).toBeLessThan(500);
   expect(back).toBeLessThan(500);
 
-  const carol = await join(browser, "carol");
+  const carol = await join(browser, broadcast, "carol");
   const items = carol.getByRole("listitem");
   await expect(items).toHaveText([/alice: hello bob$/, /bob: hello alice$/]);
   for (const item of await items.all()) {
