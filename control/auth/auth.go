@@ -21,6 +21,9 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/subculture-collective/switch-tv/control/internal/chattoken"
+	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
 )
 
 // Role is what a user may do. Each user has exactly one.
@@ -65,6 +68,9 @@ type Config struct {
 	// X-Forwarded-For entry. Set it only behind a proxy that appends one.
 	TrustProxy bool
 	Mailer     Mailer
+	// ChatTokenSecret signs the tokens that connect a signed-in user to chat.
+	// The chat gateways hold the same secret. Without it there are no tokens.
+	ChatTokenSecret []byte
 }
 
 // Service serves the account endpoints.
@@ -79,9 +85,9 @@ type Service struct {
 	dummyHash string
 
 	// Rate limits, by client address and by email address.
-	perIP     *limiter
-	signInFor *limiter
-	mailTo    *limiter
+	perIP     *ratelimit.Limiter
+	signInFor *ratelimit.Limiter
+	mailTo    *ratelimit.Limiter
 }
 
 // New returns a service on a migrated database.
@@ -92,6 +98,9 @@ func New(db *pgxpool.Pool, cfg Config) (*Service, error) {
 	}
 	if cfg.Mailer == nil {
 		return nil, errors.New("no mailer")
+	}
+	if n := len(cfg.ChatTokenSecret); n > 0 && n < chattoken.MinSecretBytes {
+		return nil, fmt.Errorf("chat token secret: %d bytes, need at least %d", n, chattoken.MinSecretBytes)
 	}
 	cfg.SessionTTL = cmp.Or(cfg.SessionTTL, DefaultSessionTTL)
 	origin := public.Scheme + "://" + public.Host
@@ -115,9 +124,9 @@ func New(db *pgxpool.Pool, cfg Config) (*Service, error) {
 		webauthn:  wa,
 		hasher:    h,
 		dummyHash: h.hash(rand.Text()),
-		perIP:     newLimiter(2*time.Second, 30),
-		signInFor: newLimiter(3*time.Minute, 5),
-		mailTo:    newLimiter(10*time.Minute, 3),
+		perIP:     ratelimit.New(2*time.Second, 30),
+		signInFor: ratelimit.New(3*time.Minute, 5),
+		mailTo:    ratelimit.New(10*time.Minute, 3),
 	}, nil
 }
 

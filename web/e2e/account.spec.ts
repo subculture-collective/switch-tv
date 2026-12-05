@@ -1,23 +1,6 @@
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { lastMailTo, type Mail } from "./accounts.ts";
 import { control } from "./stack.ts";
-
-interface Mail {
-  to: string;
-  subject: string;
-  text: string;
-}
-
-/** Returns the newest email controld wrote for the address. */
-async function lastMailTo(address: string): Promise<Mail | undefined> {
-  const files = (await readdir(control.mailDir).catch(() => [])).sort().reverse();
-  for (const file of files) {
-    const mail: Mail = JSON.parse(await readFile(path.join(control.mailDir, file), "utf8"));
-    if (mail.to === address) return mail;
-  }
-  return undefined;
-}
 
 test("sign up by email, add a passkey, and sign in with it", async ({ page }) => {
   // Chromium's virtual authenticator stands in for a platform passkey with user verification.

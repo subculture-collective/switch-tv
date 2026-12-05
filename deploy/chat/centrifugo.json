@@ -13,20 +13,15 @@
     "disabled": true
   },
   "client": {
-    "allowed_origins": ["http://127.0.0.1:5180"],
-    "proxy": {
-      "connect": {
-        "enabled": true,
-        "endpoint": "http://127.0.0.1:4488/centrifugo/connect",
-        "timeout": "3s"
-      }
-    }
+    "allowed_origins": ["http://127.0.0.1:5180", "http://localhost:5180"],
+    "allow_anonymous_connect_without_token": true
   },
   "channel": {
     "namespaces": [
       {
         "name": "chat",
         "allow_subscribe_for_client": true,
+        "allow_subscribe_for_anonymous": true,
         "channel_regex": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
         "publication_data_format": "json_object"
       }
@@ -35,7 +30,8 @@
   "rpc": {
     "proxy": {
       "endpoint": "http://127.0.0.1:4488/centrifugo/rpc",
-      "timeout": "3s"
+      "timeout": "3s",
+      "include_connection_meta": true
     },
     "namespaces": [
       {

@@ -2,30 +2,37 @@
 
 Each stream has a chat channel. Clients hold one WebSocket to a Centrifugo
 gateway, and the [Go chat service](../../control/chat) handles what they send.
+Signed-in users send; anyone can read.
 
 ```
-client ⇄ Centrifugo gateway ── connect, send, history (HTTP proxy) ──► chat service
-              ▲                                                            │
-              └────────────── NATS subject chat.<stream> ◄─── publish ─────┘
-                                   └─► JetStream stream CHAT (history)
+client ⇄ Centrifugo gateway ── send, history, moderation (HTTP proxy) ──► chat service
+              ▲                                                               │
+              ├────────────────── NATS subject chat.<stream> ◄────────────────┤
+              │                                                               │
+        (live only)       JetStream: messages and deletions (history) ◄───────┤
+                          JetStream key-value: bans, time-outs, slow mode ◄───┘
 ```
 
-The chat service stamps each message with the time it received it and publishes
-it once. Core NATS delivers that publish to every gateway with a subscriber, and
-JetStream keeps it. The gateways use Centrifugo's NATS broker in raw mode, which
-keeps no history of its own, so history comes from JetStream.
+Every message passes the chat service's checks before anyone else sees it. The
+service stamps it with the time it received it, logs it in JetStream for
+history, and publishes it on the subject every gateway with a subscriber
+listens to. The gateways use Centrifugo's NATS broker in raw mode, which keeps
+no history of its own, so history comes from JetStream.
 
 ## Run
 
 ```sh
-make chat   # nats-server, the chat service and one gateway
-make dev    # in a second terminal: the web app
+make chat     # nats-server, the chat service and one gateway
+make control  # in a second terminal: accounts, which issue chat tokens
+make dev      # in a third: the web app
 ```
 
-Open <http://127.0.0.1:5180/?name=ann>, the watch page with chat beside the video,
-and <http://127.0.0.1:5180/chat.html?name=bob>, chat alone. `?broadcast=live.hang`
-picks another stream's channel; the default is `test.hang`. Everything listens on
-127.0.0.1.
+Sign up at <http://localhost:5180/account.html> (see
+[control](../../control/README.md)), then open <http://localhost:5180/>, the watch
+page with chat beside the video, or <http://localhost:5180/chat.html>, chat alone.
+`?broadcast=live.hang` picks another stream's channel; the default is `test.hang`.
+Without a session, or on `127.0.0.1`, which does not get the `localhost` cookie,
+the pages only read. Everything listens on 127.0.0.1.
 
 | Variable | Default |
 |---|---|
@@ -34,34 +41,60 @@ picks another stream's channel; the default is `test.hang`. Everything listens o
 | `CHAT_SERVICE_PORT` (gateways only) | `4488` |
 | `WEB_PORT` (web app allowed to connect) | `5180` |
 | `CHAT_DATA_DIR` (JetStream storage) | `.tools/chat/<nats port>` |
+| `CHAT_TOKEN_SECRET` (also read by controld) | made once by `scripts/chat-secret.sh`, kept in `.tools/chat/token-secret` |
 | `NATS_SERVER_BIN`, `CENTRIFUGO_BIN` | `.tools/bin/nats-server`, `.tools/bin/centrifugo` |
 
 If you change `CHAT_GATEWAY_PORT`, start the web app with
 `VITE_CHAT_URL=ws://127.0.0.1:<port>/connection/websocket`.
+
+The chat service reads these, from `make chat` too:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `CHAT_BLOCKLIST` | File of blocked words and phrases, one per line; `#` starts a comment | none |
+| `CHAT_USER_INTERVAL`, `CHAT_USER_BURST` | Per-user rate limit: a burst of messages, then one every interval | `1s`, `5` |
+| `CHAT_ADDR` | Listen address | `127.0.0.1:4488` |
+| `NATS_URL` | NATS server | `nats://127.0.0.1:4486` |
+
+## Identity
+
+A signed-in user connects with a [connection token](https://centrifugal.dev/docs/server/authentication)
+from controld's `GET /api/chat/token`: a JWT signed with `CHAT_TOKEN_SECRET`
+(HS256) whose `sub` is the account ID and whose `meta` holds the display name and
+role. The gateway verifies it and passes both to the chat service; other clients
+never see the token. A token lasts 5 minutes and clients fetch a new one before
+it expires, so signing out or changing a role reaches chat within 5 minutes.
+
+A client without a token is a **guest**: it can subscribe and read history, and
+cannot send. Guests have no name, so a ban cannot be dodged by picking another.
 
 ## Client protocol
 
 Use any [Centrifugo client SDK](https://centrifugal.dev/docs/transports/client_sdk)
 against `ws://<gateway>/connection/websocket`.
 
-1. Connect with data `{"name": "ann"}`. The name is a placeholder identity of 1
-   to 32 characters; nothing verifies it until accounts exist.
+1. Connect with the token, and give the SDK a function that fetches a new one.
+   Connect without a token to read as a guest.
 2. Subscribe to `chat:<stream>`, for example `chat:test.hang`. A stream name is
    up to 100 characters: words of letters, digits, `_` and `-`, joined by dots.
 3. Once subscribed, call `chat:history` with `{"channel": "chat:test.hang"}`. The
-   reply is `{"messages": [...]}`, oldest first: the channel's last 50 messages
-   from the past 24 hours. Call it again after a reconnect. A message can arrive
-   both live and in history, so drop repeats by `id`.
+   reply is `{"messages": [...], "deleted": [...]}`: the channel's last 50
+   messages from the past 24 hours, oldest first, and the IDs of up to 500
+   messages deleted in that time. Call it again after a reconnect, and remove
+   the deleted ones from the screen. A message can arrive both live and in
+   history, so drop repeats by `id`.
 4. Send with `chat:send` and `{"channel": "chat:test.hang", "text": "hi"}`. Text
    is one line of 1 to 500 characters. The reply is the stored message. Clients
    cannot publish to a channel directly.
 
-A message, live, in history and in the reply to `chat:send`:
+A publication on the channel is a message, or a moderator's action, which has a
+`type`. A message, live, in history and in the reply to `chat:send`:
 
 ```json
 {
   "id": "KNLBV4WQGEHL2Q6KJZ2M3SGE5Q",
   "channel": "chat:test.hang",
+  "user_id": "0b7f6a52-4f0e-4f8e-9d3c-1f2a7c9d8e10",
   "user": "ann",
   "text": "hi",
   "received_at_ms": 1796431475952
@@ -71,6 +104,51 @@ A message, live, in history and in the reply to `chat:send`:
 `received_at_ms` is when the chat service received the message, in Unix
 milliseconds. The watch page holds each message until the video frame of that
 moment is on screen ([web/chat](../../web/chat/README.md#in-step-with-the-video)).
+
+A refused call gets an error that only the caller sees, with a reason to show:
+
+| Code | Why |
+|---|---|
+| 400 | Invalid channel, text or argument |
+| 401 | Guests cannot send |
+| 403 | Only moderators can do that |
+| 422 | The message contains a blocked term |
+| 423 | Banned from the channel, or timed out |
+| 429 | Rate limit or slow mode; the reason says how long to wait |
+
+## Moderation
+
+Accounts with the `moderator` or `admin` role can act in every channel. Each
+call takes the `channel`; the reply is the action, which is also published on the
+channel.
+
+| Call | Other arguments | Effect | Published `type` and fields |
+|---|---|---|---|
+| `chat:delete` | `id` | Removes the message from screens and history, and erases it from the log | `delete`, `id` |
+| `chat:timeout` | `user_id`, `seconds` (1 to 1209600) | The user cannot send in the channel until then | `timeout`, `user_id`, `until_ms` |
+| `chat:ban` | `user_id` | The user cannot send in the channel | `ban`, `user_id` |
+| `chat:unban` | `user_id` | Lifts a ban and a time-out | `unban`, `user_id` |
+| `chat:slow` | `seconds` (0 to 600; 0 is off) | Everyone but moderators waits that long between messages in the channel | `slow`, `slow_seconds` |
+
+Every action has `channel` and `at_ms` too. Actions are logged with the
+moderator's and the user's account IDs.
+
+Limits, in the order a message meets them:
+
+1. **Per-user rate limit**, across all channels and connections, for every role.
+   An attempt it refuses is not counted.
+2. **Ban or time-out** in the channel.
+3. **Blocklist**, for every role. A term matches whole words, ignoring case,
+   punctuation, full-width and other compatibility letters, and invisible
+   characters. Look-alike letters from other alphabets get past it.
+4. **Slow mode**, which moderators skip.
+
+Bans, time-outs and slow mode are kept in NATS and survive restarts. The rate
+limit and the last send times for slow mode are kept in the chat service's
+memory, so each instance counts on its own.
+
+A deleted message is erased from the log, and clients remove it, but whoever
+received it may keep a copy.
 
 ## Pinned versions
 
@@ -87,17 +165,23 @@ release binaries and checks their SHA-256 sums.
 
 ## Test
 
-`make check` runs the integration test in `control/chat`: pinned nats-server, the
-chat service and two gateways with this directory's `centrifugo.json`, and
-WebSocket clients on both. It checks that messages cross between them within 500
-ms, carry the receive time, and come back as history. It uses free ports, or four
-from `CHAT_TEST_PORT` up. `make e2e` repeats the two-browser case on the chat
-page, on ports 4499–4501 (`E2E_CHAT_PORT`).
+`make check` runs the integration tests in `control/chat`: pinned nats-server,
+the chat service and two gateways with this directory's `centrifugo.json`, and
+WebSocket clients on both. They check that messages cross between the gateways
+within 500 ms, carry the receive time, and come back as history; and each
+moderator action and limit. They use free ports, or four from `CHAT_TEST_PORT`
+up. `make e2e` signs up accounts and repeats the two-browser case, a guest and a
+deletion on the chat page, with the chat stack on ports 4499–4501
+(`E2E_CHAT_PORT`).
 
 ## Before this leaves a development machine
 
-- The chat service believes the user name in each request. Only the gateways may
-  be able to reach its port.
+- The chat service believes the user and role in each request. Only the gateways
+  may be able to reach its port.
 - NATS has no authentication here. Anyone who can reach it can publish messages
-  the chat service never saw.
-- There is no moderation, rate limit or batching yet.
+  the chat service never saw, and lift bans.
+- Give controld and the gateways their own random `CHAT_TOKEN_SECRET` of at
+  least 32 bytes (`CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY` on a gateway), and
+  set the gateway's allowed origins and endpoints for the real hosts.
+- There is no chat page for moderators yet; they call the methods above.
+- There is no batching yet.

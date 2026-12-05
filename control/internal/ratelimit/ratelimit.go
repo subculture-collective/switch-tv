@@ -1,4 +1,5 @@
-package auth
+// Package ratelimit limits how often each user or address may do something.
+package ratelimit
 
 import (
 	"sync"
@@ -7,9 +8,9 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// limiter is a token bucket per key, kept in memory. Each instance counts on
+// Limiter is a token bucket per key, kept in memory. Each instance counts on
 // its own, so N instances allow up to N times the rate.
-type limiter struct {
+type Limiter struct {
 	every time.Duration
 	burst int
 
@@ -23,14 +24,14 @@ type bucket struct {
 	seen    time.Time
 }
 
-// newLimiter allows burst events at once, then one every interval.
-func newLimiter(every time.Duration, burst int) *limiter {
-	return &limiter{every: every, burst: burst, buckets: map[string]*bucket{}}
+// New allows burst events at once, then one every interval.
+func New(every time.Duration, burst int) *Limiter {
+	return &Limiter{every: every, burst: burst, buckets: map[string]*bucket{}}
 }
 
-// allow takes a token from key's bucket. If none is left it returns false and
+// Allow takes a token from key's bucket. If none is left it returns false and
 // how long until the next one.
-func (l *limiter) allow(key string, now time.Time) (bool, time.Duration) {
+func (l *Limiter) Allow(key string, now time.Time) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	// A bucket left alone for burst*every is full again, the same as a new one.

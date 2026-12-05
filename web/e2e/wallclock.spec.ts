@@ -7,7 +7,8 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { expect, type Page, test } from "@playwright/test";
 import type { Player } from "../player/index.ts";
-import { relayUrl, streams } from "./stack.ts";
+import { signUp } from "./accounts.ts";
+import { control, relayUrl, streams } from "./stack.ts";
 
 declare global {
   interface Window {
@@ -54,11 +55,12 @@ for (const latencyMs of [120, 3000]) {
   }) => {
     const { name, srtUrl } = streams.clock;
     ffmpeg = publishBarcode(srtUrl.replace(/latency=\d+/, `latency=${latencyMs * 1000}`));
-    await page.goto(`/?broadcast=${name}&name=viewer`);
+    // The viewer reads as a guest; a signed-in page sends.
+    await page.goto(`/?broadcast=${name}`);
     await expect(page.locator("#player canvas")).toHaveJSProperty("width", 1280, {
       timeout: 30_000,
     });
-    await expect(page.locator("#chat-status")).toHaveText(`joined chat:${name} as viewer`);
+    await expect(page.locator("#chat-status")).toHaveText(`reading chat:${name}; sign in to send`);
     // The relay can still be serving the previous test's stream when the page opens.
     await page.waitForTimeout(latencyMs + 3000);
 
@@ -74,8 +76,10 @@ for (const latencyMs of [120, 3000]) {
     const tag = `sync-${Date.now()}`;
     await page.evaluate(watchChat, { tag, module: "/e2e/burned.ts" });
     const sender = await (await browser.newContext()).newPage();
-    await sender.goto(`/chat.html?broadcast=${name}&name=sender`);
-    await expect(sender.getByRole("status")).toHaveText(`joined chat:${name} as sender`);
+    const senderName = `sender_${Date.now()}`;
+    await signUp(sender, senderName);
+    await sender.goto(`${control.webUrl}/chat.html?broadcast=${name}`);
+    await expect(sender.getByRole("status")).toHaveText(`joined chat:${name} as ${senderName}`);
     const count = 20;
     for (let i = 0; i < count; i++) {
       await sender.getByLabel("Message").fill(`${tag} ${i}`);

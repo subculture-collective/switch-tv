@@ -81,7 +81,10 @@ func main() {
 }
 
 func config() (auth.Config, error) {
-	cfg := auth.Config{PublicURL: cmp.Or(os.Getenv("PUBLIC_URL"), "http://localhost:5180")}
+	cfg := auth.Config{
+		PublicURL:       cmp.Or(os.Getenv("PUBLIC_URL"), "http://localhost:5180"),
+		ChatTokenSecret: []byte(os.Getenv("CHAT_TOKEN_SECRET")),
+	}
 	if ttl := os.Getenv("SESSION_TTL"); ttl != "" {
 		d, err := time.ParseDuration(ttl)
 		if err != nil || d <= 0 {

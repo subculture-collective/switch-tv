@@ -2,11 +2,15 @@
 // wallclock.spec.ts compares the display time with a clock burned into the video.
 import { expect, type Page, test } from "@playwright/test";
 import { MAX_HOLD_MS } from "../chat/hold.ts";
+import { signUp } from "./accounts.ts";
 import { expectPlaying } from "./player.ts";
+import { control } from "./stack.ts";
 
-async function watch(page: Page, broadcast: string): Promise<void> {
-  await page.goto(`/?broadcast=${broadcast}&name=viewer`);
-  await expect(page.locator("#chat-status")).toHaveText(`joined chat:${broadcast} as viewer`);
+/** Signs up a new account and opens the watch page with it, so the page can send. */
+async function watch(page: Page, broadcast: string, name: string): Promise<void> {
+  await signUp(page, name);
+  await page.goto(`${control.webUrl}/?broadcast=${broadcast}`);
+  await expect(page.locator("#chat-status")).toHaveText(`joined chat:${broadcast} as ${name}`);
 }
 
 async function send(page: Page, text: string): Promise<void> {
@@ -17,15 +21,17 @@ async function send(page: Page, text: string): Promise<void> {
 const message = (page: Page, text: string) => page.locator("#chat-log li", { hasText: text });
 
 test("with no video, the watch page shows messages at once", async ({ page }) => {
-  const tag = `no-video-${Date.now()}`;
-  await watch(page, `${tag}.hang`);
+  const run = Date.now();
+  const tag = `no-video-${run}`;
+  await watch(page, `${tag}.hang`, `novideo_${run}`);
   await send(page, tag);
   await expect(message(page, tag)).toBeVisible({ timeout: 1000 });
 });
 
 test("a paused picture holds new messages until play, or until the cap", async ({ page }) => {
-  const tag = `paused-${Date.now()}`;
-  await watch(page, "test.hang");
+  const run = Date.now();
+  const tag = `paused-${run}`;
+  await watch(page, "test.hang", `paused_${run}`);
   await expectPlaying(page, 1280, 720);
   await send(page, `${tag} playing`);
   await expect(message(page, `${tag} playing`)).toBeVisible({ timeout: 5000 });
