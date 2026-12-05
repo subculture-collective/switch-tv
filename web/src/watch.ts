@@ -1,5 +1,5 @@
 import { joinChat } from "../chat/panel.ts";
-import { createPlayer } from "../player/index.ts";
+import { createPlayer, reportQoE } from "../player/index.ts";
 import { chatConfig, watchConfig } from "./config.ts";
 import { element } from "./dom.ts";
 import { startHeartbeat } from "./heartbeat.ts";
@@ -19,6 +19,8 @@ const player = createPlayer(element("player"), {
   muted: true,
   volume: Number(volume.value),
 });
+// Before any other listener, so the reporter sees the start.
+reportQoE(player, { url: "/api/qoe", broadcast: config.broadcast });
 
 // Chat waits for the picture: each message shows when the frame on screen passes it.
 void joinChat(

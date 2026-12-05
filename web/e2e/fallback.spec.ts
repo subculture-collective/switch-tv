@@ -1,13 +1,14 @@
-// The player's fallback from MoQ to LL-HLS (issue #22): a stream published to the relay
-// and packaged as LL-HLS, played through a proxy in front of the relay that the tests
-// can cut off.
+// The player's fallback from MoQ to LL-HLS (issue #22), and how each tier holds its latency
+// and reports QoE (issue #27): a stream published to the relay and packaged as LL-HLS,
+// played through a proxy in front of the relay that the tests can cut off.
 import { type ChildProcess, spawn } from "node:child_process";
 import dgram from "node:dgram";
 import { once } from "node:events";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import type { Player, TierChange } from "../player/index.ts";
+import type { Player, QoEBatch, TierChange } from "../player/index.ts";
+import { HLS_HOLD, MOQ_HOLD } from "../player/latency.ts";
 import { barcodeArgs } from "./publish-barcode.ts";
 import {
   fallback,
@@ -24,6 +25,9 @@ interface FallbackProbe {
   player: Player;
   tiers: TierChange[];
   latencies: number[];
+  rebuffers: number[];
+  /** The video's playback rate every 100 ms, on LL-HLS. */
+  rates: number[];
 }
 
 declare global {
@@ -136,28 +140,152 @@ test("switches to LL-HLS when the relay is cut off mid-stream, and back once it 
   await expect.poll(() => latencies(page)).toBeGreaterThan(before + 2);
 });
 
-/** Adds a player on the stream to a blank page, through the proxy, and records its events. */
-async function mount(page: Page): Promise<void> {
+/**
+ * Adds a player on the stream to a blank page, through the proxy, and records its events. It
+ * reports QoE to the control plane every second. Without `hls` it stays on MoQ.
+ */
+async function mount(page: Page, { hls = true } = {}): Promise<void> {
   const relay = new URL(subscribeUrl(fallback.stream));
   relay.port = String(fallback.proxyPort);
   await page.goto("/e2e/blank.html");
   await page.evaluate(
     async ({ module, relayUrl, hlsUrl, broadcast }) => {
-      const { createPlayer }: typeof import("../player/index.ts") = await import(module);
+      const { createPlayer, reportQoE }: typeof import("../player/index.ts") = await import(module);
       const container = document.getElementById("probe") as HTMLElement;
       const player = createPlayer(container, { relayUrl, hlsUrl, broadcast, muted: true });
-      const probe: FallbackProbe = { player, tiers: [], latencies: [] };
+      reportQoE(player, { url: "/api/qoe", broadcast, flushMs: 1_000, latencyMs: 1_000 });
+      const probe: FallbackProbe = { player, tiers: [], latencies: [], rebuffers: [], rates: [] };
       player.on("tier", (change) => probe.tiers.push(change));
       player.on("latency", ({ ms }) => probe.latencies.push(ms));
+      player.on("rebuffer", ({ ms }) => probe.rebuffers.push(ms));
+      setInterval(() => {
+        const video = container.querySelector("video");
+        if (video) probe.rates.push(video.playbackRate);
+      }, 100);
       window.fallbackProbe = probe;
     },
     {
       module: "/player/index.ts",
       relayUrl: relay.href,
-      hlsUrl: fallback.url,
+      hlsUrl: hls ? fallback.url : undefined,
       broadcast: fallback.stream,
     },
   );
+}
+
+test("holds MoQ about 300 ms behind, back after a 2 s stall, and reports QoE", async ({ page }) => {
+  test.setTimeout(90_000);
+  const batches = qoeBatches(page);
+  await mount(page, { hls: false });
+  await expectNear(page, MOQ_HOLD.targetMs, 50, 20_000);
+
+  proxy.block();
+  await page.waitForTimeout(2_000);
+  proxy.unblock();
+  const resumedAt = Date.now();
+  await expect.poll(() => rebuffers(page), { timeout: 20_000 }).toHaveLength(1);
+  const [stall] = await rebuffers(page);
+  expect(stall).toBeGreaterThan(1_000);
+  const peak = Math.max(...(await page.evaluate(() => window.fallbackProbe.latencies)));
+  expect(peak).toBeGreaterThan(1_500);
+  await expectNear(page, MOQ_HOLD.targetMs, 50, 20_000);
+  const summary = `MoQ stalled ${stall} ms, latency peaked at ${peak} ms, back within 50 ms of ${MOQ_HOLD.targetMs} ms ${Date.now() - resumedAt} ms after the relay returned`;
+  test.info().annotations.push({ type: "latency", description: summary });
+  console.log(`latency: ${summary}`);
+  expect(await tiers(page)).toEqual([{ tier: "live", reason: "start" }]);
+
+  // The control plane took every batch, with each kind of event the player had.
+  await expect
+    .poll(() => kinds(batches.accepted), { timeout: 10_000 })
+    .toEqual(expect.arrayContaining(["tier", "rung", "startup", "latency", "rebuffer"]));
+  expect(batches.refused).toEqual([]);
+  const latency = batches.accepted.flatMap((b) => b.events).find((e) => e.type === "latency");
+  expect(latency).toMatchObject({ tier: "live", target_ms: MOQ_HOLD.targetMs });
+});
+
+test("holds LL-HLS 2.5 s behind by changing the rate at most 5%, back after a 2 s stall", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => {
+    delete (window as unknown as Record<string, unknown>).WebTransport;
+  });
+  const batches = qoeBatches(page);
+  await mount(page);
+  await expectHlsPlaying(page);
+  await expectNear(page, HLS_HOLD.targetMs, 200, 60_000);
+
+  // Holds every LL-HLS request until the buffer has run dry and the video has waited 2 s.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`${new URL(fallback.url).origin}/**`, async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  const video = page.locator("#probe video");
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 15_000 })
+    .toBeLessThan(3);
+  await page.waitForTimeout(2_000);
+  release();
+  await page.unroute(`${new URL(fallback.url).origin}/**`);
+  const resumedAt = Date.now();
+
+  await expect.poll(() => rebuffers(page), { timeout: 20_000 }).toHaveLength(1);
+  const [stall] = await rebuffers(page);
+  expect(stall).toBeGreaterThan(1_500);
+  await expect
+    .poll(async () => (await page.evaluate(() => window.fallbackProbe.latencies)).at(-1))
+    .toBeGreaterThan(HLS_HOLD.targetMs + 1_000);
+  const behind = (await page.evaluate(() => window.fallbackProbe.latencies)).at(-1) ?? 0;
+  await expectNear(page, HLS_HOLD.targetMs, 200, 100_000);
+  const rates = await page.evaluate(() => window.fallbackProbe.rates);
+  const summary = `LL-HLS stalled ${stall} ms, ${behind} ms behind after it, back within 200 ms of ${HLS_HOLD.targetMs} ms ${Date.now() - resumedAt} ms after; rates ${Math.min(...rates)} to ${Math.max(...rates)}`;
+  test.info().annotations.push({ type: "latency", description: summary });
+  console.log(`latency: ${summary}`);
+  // It caught up by playing faster, never by more than 5% either way.
+  expect(Math.max(...rates)).toBe(1.05);
+  expect(Math.min(...rates)).toBeGreaterThanOrEqual(0.95);
+  expect(await tiers(page)).toEqual([{ tier: "fallback", reason: "unsupported" }]);
+  await expect
+    .poll(() => kinds(batches.accepted), { timeout: 10_000 })
+    .toEqual(expect.arrayContaining(["tier", "startup", "latency", "rebuffer"]));
+  expect(batches.refused).toEqual([]);
+});
+
+/** Waits until the last three latency readings are within `margin` ms of `target`. */
+async function expectNear(page: Page, target: number, margin: number, timeout: number) {
+  await expect
+    .poll(
+      async () => {
+        const last = (await page.evaluate(() => window.fallbackProbe.latencies)).slice(-3);
+        return last.length === 3 && last.every((ms) => Math.abs(ms - target) <= margin);
+      },
+      { timeout, intervals: [500] },
+    )
+    .toBe(true);
+}
+
+/** The QoE batches the page sends, by whether the control plane took them. */
+function qoeBatches(page: Page) {
+  const batches = { accepted: [] as QoEBatch[], refused: [] as string[] };
+  page.on("response", (response) => {
+    if (!response.url().endsWith("/api/qoe")) return;
+    const body = response.request().postData() ?? "";
+    if (response.status() === 204) batches.accepted.push(JSON.parse(body));
+    else batches.refused.push(`${response.status()} ${body}`);
+  });
+  return batches;
+}
+
+function kinds(batches: QoEBatch[]): string[] {
+  return [...new Set(batches.flatMap((b) => b.events.map((e) => e.type)))];
+}
+
+function rebuffers(page: Page): Promise<number[]> {
+  return page.evaluate(() => window.fallbackProbe.rebuffers);
 }
 
 function tiers(page: Page): Promise<TierChange[]> {

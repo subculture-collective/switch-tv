@@ -1,9 +1,13 @@
 // The LL-HLS engine, for the fallback tier. This is the only file that knows hls.js, which
 // it loads only when a viewer needs it. See README.md.
 import type Hls from "hls.js";
+import { HLS_HOLD, holdRate } from "./latency.ts";
 import type { EngineFactory } from "./player.ts";
 
 const LATENCY_INTERVAL_MS = 500;
+// Playback is sped up only with this much media buffered ahead, so catching up does not
+// run the buffer dry.
+const MIN_AHEAD_TO_SPEED_UP_S = 1;
 
 export const hlsEngine: EngineFactory = (container, options, emit) => {
   const video = document.createElement("video");
@@ -56,7 +60,15 @@ export const hlsEngine: EngineFactory = (container, options, emit) => {
       }
       return;
     }
-    hls = new Hls({ lowLatencyMode: true });
+    // The player holds the target itself (see the latency timer), so hls.js's own rate
+    // control, which only speeds up, stays off. hls.js starts and resumes at the target, and
+    // does not raise it after a stall.
+    hls = new Hls({
+      lowLatencyMode: true,
+      liveSyncDuration: HLS_HOLD.targetMs / 1000,
+      liveSyncOnStallIncrease: 0,
+      maxLiveSyncPlaybackRate: 1,
+    });
     hls.on(Hls.Events.LEVEL_SWITCHED, (_, { level }) => {
       const rung = hls?.levels[level];
       if (!rung) return;
@@ -76,13 +88,15 @@ export const hlsEngine: EngineFactory = (container, options, emit) => {
   };
   void start();
 
-  // hls.js measures how far playback trails the newest media the playlist lists.
+  // hls.js measures how far playback trails the newest media the playlist lists. The rate
+  // moves that toward the target, by at most 5%.
   const latencyTimer = setInterval(() => {
     if (!hls || video.paused || hls.latency <= 0) return;
-    emit("latency", {
-      ms: Math.round(hls.latency * 1000),
-      targetMs: Math.round((hls.targetLatency ?? 0) * 1000),
-    });
+    const ms = hls.latency * 1000;
+    emit("latency", { ms: Math.round(ms), targetMs: HLS_HOLD.targetMs });
+    let rate = holdRate(ms, HLS_HOLD);
+    if (rate > 1 && bufferedAhead(video) < MIN_AHEAD_TO_SPEED_UP_S) rate = 1;
+    if (video.playbackRate !== rate) video.playbackRate = rate;
   }, LATENCY_INTERVAL_MS);
 
   return {
@@ -115,3 +129,14 @@ export const hlsEngine: EngineFactory = (container, options, emit) => {
     },
   };
 };
+
+/** Seconds of media buffered past the playback position. */
+function bufferedAhead(video: HTMLVideoElement): number {
+  const { buffered, currentTime } = video;
+  for (let i = 0; i < buffered.length; i++) {
+    if (buffered.start(i) <= currentTime && currentTime <= buffered.end(i)) {
+      return buffered.end(i) - currentTime;
+    }
+  }
+  return 0;
+}

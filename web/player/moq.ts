@@ -2,6 +2,7 @@
 // of the wrapped player is made here. See README.md for what the engine does.
 import * as Watch from "@moq/watch";
 import { frameWallClock } from "./clock.ts";
+import { MOQ_HOLD, nextDelay } from "./latency.ts";
 import type { EngineFactory, RelayGrant, Rung } from "./player.ts";
 import { renewDelay, retryDelay } from "./renew.ts";
 import { overdueDownswitch, shownRung } from "./rungs.ts";
@@ -43,6 +44,10 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   const volume = new Signal(options.volume);
   const visible = new Signal<Watch.Video.Visible>(VISIBLE_MARGIN);
   const target = new Signal<Watch.Video.Target | undefined>(undefined);
+  // A fixed delay in place of the engine's "auto", which sizes it from the round trip. The
+  // latency timer moves it to hold the target; see README.md.
+  let delayMs = MOQ_HOLD.targetMs;
+  const delay = new Signal(Watch.Net.Time.Milli(delayMs));
   const player = new Watch.Player({
     origin,
     probe,
@@ -53,6 +58,7 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     volume,
     visible,
     target,
+    delay,
   });
 
   // No rung bigger than the picture is shown, as the engine's own element does.
@@ -125,8 +131,8 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     if (previous) handoverUntil = performance.now() + HANDOVER_TIMEOUT_MS;
     active.set(connection);
     previous?.close();
-    const delay = renewDelay(next.ttlMs);
-    if (delay !== undefined) renewLater(delay);
+    const renewIn = renewDelay(next.ttlMs);
+    if (renewIn !== undefined) renewLater(renewIn);
   };
   void renew();
 
@@ -211,16 +217,24 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
 
   // The engine's clock maps a frame's timestamp to the earliest moment such a
   // frame has arrived. The age of the frame on screen against that is how far the
-  // picture trails the live edge.
+  // picture trails the live edge. While the picture moves, the delay is shortened or
+  // lengthened to bring that back to the target; a stall is not drift.
+  let lastReading = performance.now();
   const latencyTimer = setInterval(() => {
+    const now = performance.now();
+    const elapsed = Math.min(now - lastReading, 2 * LATENCY_INTERVAL_MS);
+    lastReading = now;
     if (paused.peek() || !player.renderer.out.visible.peek()) return;
     const reference = player.sync.out.reference.peek();
     const shown = player.renderer.out.timestamp.peek();
     if (reference === undefined || shown === undefined) return;
-    emit("latency", {
-      ms: Math.round(Watch.Net.Time.Milli.now() - reference - shown),
-      targetMs: Math.round(player.sync.out.delay.peek()),
-    });
+    const ms = Watch.Net.Time.Milli.now() - reference - shown;
+    emit("latency", { ms: Math.round(ms), targetMs: MOQ_HOLD.targetMs });
+    if (!moving) return;
+    const next = nextDelay(delayMs, ms, elapsed, MOQ_HOLD);
+    if (next === delayMs) return;
+    delayMs = next;
+    delay.set(Watch.Net.Time.Milli(next));
   }, LATENCY_INTERVAL_MS);
 
   return {

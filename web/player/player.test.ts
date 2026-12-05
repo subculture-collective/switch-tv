@@ -321,3 +321,48 @@ test("closes an engine started behind the one on screen", (t) => {
   player.close();
   assert.ok(engines.every(closed));
 });
+
+test("reports how long the first picture took, and each stall on screen", (t) => {
+  const tick = clock(t);
+  const { player, last } = play();
+  const startups: number[] = [];
+  const rebuffers: number[] = [];
+  player.on("startup", ({ ms }) => startups.push(ms));
+  player.on("rebuffer", ({ ms }) => rebuffers.push(ms));
+  tick(800);
+  last().options.playback("playing");
+  tick(5_000);
+  last().options.playback("stalled");
+  tick(1_200);
+  last().options.playback("playing");
+  // A stall reported while paused is not the viewer waiting.
+  player.pause();
+  last().options.playback("stalled");
+  player.play();
+  last().options.playback("playing");
+  assert.deepEqual(startups, [800]);
+  assert.deepEqual(rebuffers, [1_200]);
+});
+
+test("ends startup and a stall with the switch to LL-HLS", (t) => {
+  const tick = clock(t);
+  const late = play(withFallback);
+  const startups: number[] = [];
+  late.player.on("startup", ({ ms }) => startups.push(ms));
+  tick(1_500);
+  tick(700);
+  late.last().options.playback("playing");
+  assert.deepEqual(startups, [2_200]);
+
+  const stalled = play(withFallback);
+  const rebuffers: number[] = [];
+  stalled.player.on("rebuffer", ({ ms }) => rebuffers.push(ms));
+  stalled.engines[0].options.playback("playing");
+  stalled.engines[0].options.playback("stalled");
+  tick(2_000);
+  tick(900);
+  // Nothing moves on screen until LL-HLS takes over.
+  assert.deepEqual(rebuffers, []);
+  stalled.engines[1].options.playback("playing");
+  assert.deepEqual(rebuffers, [2_900]);
+});

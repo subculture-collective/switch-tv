@@ -22,6 +22,7 @@ import (
 
 	"github.com/subculture-collective/switch-tv/control/auth"
 	"github.com/subculture-collective/switch-tv/control/directory"
+	"github.com/subculture-collective/switch-tv/control/qoe"
 	"github.com/subculture-collective/switch-tv/control/session"
 )
 
@@ -90,6 +91,16 @@ func main() {
 		log.Fatal(err)
 	}
 	public.Handle("GET /api/session", sessions)
+	// Player QoE events are counted, and the counts logged once a minute, until they are stored (#28).
+	collector := qoe.New(service.ClientIP)
+	public.Handle("POST /api/qoe", collector)
+	go func() {
+		for range time.Tick(time.Minute) {
+			if counts := collector.Take(); len(counts) > 0 {
+				log.Printf("qoe: events in the last minute by type and tier: %v", counts)
+			}
+		}
+	}()
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}

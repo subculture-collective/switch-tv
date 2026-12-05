@@ -45,15 +45,24 @@ export interface TierChange {
   reason: TierReason;
 }
 
+/** How long something took, in milliseconds. */
+export interface Duration {
+  ms: number;
+}
+
 export interface PlayerEvents {
   tier: TierChange;
   rung: Rung;
   latency: Latency;
   error: PlayerError;
+  /** From the start until the first picture moves. */
+  startup: Duration;
+  /** A picture that stalled while it should have played moves again, after this long. */
+  rebuffer: Duration;
 }
 
-/** The events an engine reports; the player reports the tier itself. */
-export type EngineEvents = Omit<PlayerEvents, "tier">;
+/** The events an engine reports; the player reports the rest itself. */
+export type EngineEvents = Omit<PlayerEvents, "tier" | "startup" | "rebuffer">;
 
 export type Emit = <E extends keyof EngineEvents>(type: E, value: EngineEvents[E]) => void;
 
@@ -164,6 +173,8 @@ export class Player {
     rung: new Set(),
     latency: new Set(),
     error: new Set(),
+    startup: new Set(),
+    rebuffer: new Set(),
   };
   readonly #latest: Partial<PlayerEvents> = {};
   #active: Slot;
@@ -175,6 +186,10 @@ export class Player {
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
   #stalls: number[] = [];
   #stalled = false;
+  readonly #startedAt = Date.now();
+  #started = false;
+  /** When the picture on screen stalled; unset while it moves. */
+  #stalledAt: number | undefined;
   #retries = 0;
   #paused = false;
   #muted: boolean;
@@ -353,7 +368,9 @@ export class Player {
       if (state === "playing") this.#promote();
       return;
     }
-    if (slot !== this.#active || slot.engine.tier !== "live" || !this.#hlsUrl) return;
+    if (slot !== this.#active) return;
+    this.#onScreen(state);
+    if (slot.engine.tier !== "live" || !this.#hlsUrl) return;
     clearTimeout(this.#startTimer);
     clearTimeout(this.#stallTimer);
     this.#stalled = state === "stalled";
@@ -415,7 +432,24 @@ export class Player {
     this.#stalls = [];
     this.#stalled = false;
     this.#emit("tier", { tier: next.engine.tier, reason: next.reason });
+    this.#onScreen("playing");
     if (next.engine.tier === "fallback") this.#retryLater();
+  }
+
+  /** Reports the first picture, and how long each stall on screen lasted. */
+  #onScreen(state: "playing" | "stalled"): void {
+    const now = Date.now();
+    if (state === "stalled") {
+      if (this.#started && this.#stalledAt === undefined && !this.#paused) this.#stalledAt = now;
+      return;
+    }
+    if (!this.#started) {
+      this.#started = true;
+      this.#emit("startup", { ms: now - this.#startedAt });
+    } else if (this.#stalledAt !== undefined) {
+      this.#emit("rebuffer", { ms: now - this.#stalledAt });
+    }
+    this.#stalledAt = undefined;
   }
 
   /** Tries MoQ again behind LL-HLS: after 10 s, then twice as long each time, up to 5 min. */
