@@ -11,6 +11,36 @@ import { control } from "./stack.ts";
 
 const children: ChildProcess[] = [];
 test.afterEach(() => stopAll(children));
+// Logs what the player does to its MediaSource, for a clip that does not play to its end.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    const sources: [string, SourceBuffer][] = [];
+    const w = window as unknown as { mse: { log: string[]; sources: typeof sources } };
+    w.mse = { log, sources };
+    const at = () =>
+      (document.querySelector("video") as HTMLVideoElement | null)?.currentTime.toFixed(3);
+    const add = MediaSource.prototype.addSourceBuffer;
+    MediaSource.prototype.addSourceBuffer = function (this: MediaSource, type: string) {
+      const buffer = add.call(this, type);
+      sources.push([type.split("/")[0], buffer]);
+      return buffer;
+    };
+    const append = SourceBuffer.prototype.appendBuffer;
+    SourceBuffer.prototype.appendBuffer = function (this: SourceBuffer, data: BufferSource) {
+      const kind = sources.find(([, b]) => b === this)?.[0];
+      log.push(
+        `${at()} append ${kind} ${data.byteLength} B at offset ${this.timestampOffset.toFixed(3)}`,
+      );
+      return append.call(this, data);
+    };
+    const end = MediaSource.prototype.endOfStream;
+    MediaSource.prototype.endOfStream = function (this: MediaSource, error?: EndOfStreamError) {
+      log.push(`${at()} endOfStream`);
+      return end.call(this, error);
+    };
+  });
+});
 
 interface Clip {
   id: string;
@@ -125,9 +155,53 @@ async function playThrough(page: Page, clip: Clip): Promise<{ last: number }> {
   expect(Math.abs(error)).toBeLessThan(1_000);
   const last = await frameAt(page, duration - 0.1);
   expect(sinceBurned(last, first) / 1000).toBeGreaterThan(duration - 1.5);
-  await video.evaluate((v: HTMLVideoElement) => v.play());
-  await expect(video).toHaveJSProperty("ended", true, { timeout: 15_000 });
+  // play() settles only once it plays, so its promise is not awaited: a stall shows below.
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.play().catch(() => {});
+  });
+  const stalled = await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.ended), { timeout: 15_000 })
+    .toBe(true)
+    .then(
+      () => undefined,
+      (error: Error) => error,
+    );
+  if (stalled) throw new Error(`${stalled.message}\n${await playerState(page, clip)}`);
   return { last };
+}
+
+/** The clip's media playlists and what the player buffered, for a failure message. */
+async function playerState(page: Page, clip: Clip): Promise<string> {
+  const playlists = [];
+  for (const name of ["source", "audio"]) {
+    const response = await page.request.get(
+      clip.playlist.replace("index.m3u8", `${name}/index.m3u8`),
+    );
+    playlists.push(`${name}:\n${await response.text()}`);
+  }
+  const state = await page.evaluate(() => {
+    const video = document.querySelector("video") as HTMLVideoElement;
+    const ranges = (b: TimeRanges) =>
+      [...Array(b.length).keys()]
+        .map((i) => `${b.start(i).toFixed(3)}-${b.end(i).toFixed(3)}`)
+        .join(", ");
+    const { mse } = window as unknown as {
+      mse: { log: string[]; sources: [string, SourceBuffer][] };
+    };
+    const buffers = mse.sources.map(([kind, b]) => {
+      try {
+        return `${kind} ${ranges(b.buffered)}`;
+      } catch {
+        return `${kind} removed`;
+      }
+    });
+    return [
+      `at ${video.currentTime} of ${video.duration}, readyState ${video.readyState}, paused ${video.paused}`,
+      `buffered ${ranges(video.buffered)}; ${buffers.join("; ")}`,
+      ...mse.log.slice(-40),
+    ].join("\n");
+  });
+  return `${state}\n${playlists.join("\n")}`;
 }
 
 /** The burned clock of the frame shown at `time` seconds. */
