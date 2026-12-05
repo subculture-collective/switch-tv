@@ -31,12 +31,21 @@ MediaMTX is the only other MoQ implementation I could run locally without a larg
 
 | Direction | What happened | Cause |
 |---|---|---|
-| MediaMTX pulls `moqt://` from moq-relay | Draft 22 negotiated, then the relay closed with `PROTOCOL_VIOLATION` after MediaMTX's first `SUBSCRIBE` | MediaMTX puts the broadcast in the SETUP `PATH` (`/a2.hang`) and subscribes to `catalog` with an **empty namespace** (`namespace=[]`). moq-relay treats the path as the connection root and refuses the empty namespace. |
-| moq CLI reads from MediaMTX's MoQ server | The CLI closed each session with `PROTOCOL_VIOLATION` right after the server SETUP | MediaMTX's server SETUP carries `PATH` and `AUTHORITY` parameters; moq-dev's standards page lists a server SETUP carrying either as a violation. |
+| MediaMTX pulls `moqt://` from moq-relay | Draft 22 negotiated, then the relay closed with `PROTOCOL_VIOLATION` after MediaMTX's first `SUBSCRIBE` | MediaMTX closes its control stream (FIN) right after sending SETUP, which §6.3 forbids. With that fixed, the relay closes with `INVALID_REQUEST_ID`, because MediaMTX's client numbers its requests 1, 2, 3; §6.4.2.1 requires even IDs from 0. The empty namespace and the broadcast in `PATH` are fine: with both bugs fixed, the relay answers `SUBSCRIBE namespace=[] catalog` with `SUBSCRIBE_OK`. |
+| moq CLI reads from MediaMTX's MoQ server | The CLI closed each session with `PROTOCOL_VIOLATION` right after the server SETUP | The same §6.3 control-stream FIN, on MediaMTX's server side. Its server SETUP carries no `PATH` or `AUTHORITY`. |
 
-MediaMTX implements MSF **draft-00** (`internal/protocols/moq/catalog/catalog.go`), while moq-dev tracks draft-01. Even with the session fixed, the catalogs differ by a draft.
+MediaMTX implements MSF **draft-00** (`internal/protocols/moq/catalog/catalog.go`), while moq-dev tracks draft-01. Even with the session fixed, the catalogs differ by a draft: MSF-01 makes `version` a string (`"draft-01"`), which MediaMTX's integer field can't parse.
 
-I didn't check the draft text line by line for either rule; the session behaviour above is what I observed.
+Corrected on 2026-12-05. The first version of this table blamed the empty namespace and the SETUP parameters; a follow-up that fixed each bug in turn and checked draft-ietf-moq-transport-22 found the causes above. Both failures are MediaMTX bugs. Behind them are more gaps that still stop media flowing end to end:
+
+- **MediaMTX:**
+  - it can't decode the `LARGEST_OBJECT` parameter (§9.20.17);
+  - it closes the session on requests it doesn't support, instead of answering NOT_SUPPORTED (§1.6);
+  - it assumes one object per subgroup (§11.3.1);
+  - it never answers `PUBLISH_NAMESPACE` (§4.1).
+- **Spec gap:** §4.1 lets a subscriber subscribe without an announcement, and §1.6 lets a limited publisher skip announcing. moq-dev waits for an announcement that MediaMTX never sends.
+
+Fixes and reports are prepared, but not filed.
 
 ### Upstream interop evidence
 
