@@ -5,7 +5,7 @@ TRANSCODE_STREAMS ?= live.hang
 # Streams to serve as LL-HLS too, marked the same way.
 HLS_STREAMS ?= $(TRANSCODE_STREAMS)
 
-.PHONY: dev ingest chat control transcode packager check check-rust check-go check-transcode check-web check-load e2e e2e-transcode load load-chat fmt
+.PHONY: dev ingest chat control transcode packager check check-rust check-go check-transcode check-web check-load e2e e2e-transcode load load-chat probe-alert fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -66,8 +66,8 @@ check-web: $(web_deps)
 	cd web && npm test
 
 check-load: $(web_deps)
-	cd web && npx --no-install biome ci ../tools/load
-	node --test tools/load/load.test.mjs
+	cd web && npx --no-install biome ci ../tools/load ../deploy/probe
+	node --test tools/load/load.test.mjs deploy/probe/probe.test.mjs
 	cd tools/load/viewer && cargo fmt --check
 	cd tools/load/viewer && cargo clippy --all-targets --locked -- -D warnings
 	cd tools/load/viewer && cargo test --locked
@@ -90,6 +90,14 @@ load: $(web_deps)
 	cd tools/load/viewer && cargo build --release --locked
 	node tools/load/load.mjs $(LOAD_ARGS)
 
+# Stops a local test stream and waits for the probe's alert to fire (about 15
+# minutes; needs Docker). See deploy/monitoring/README.md.
+probe-alert: $(web_deps)
+	scripts/install-moq.sh
+	scripts/install-mediamtx.sh
+	cd tools/load/viewer && cargo build --release --locked
+	node deploy/probe/alert-test.mjs
+
 load-chat:
 	scripts/install-chat.sh
 	cd control && CHAT_LOAD=1 go test -count=1 -run '^TestLoad$$' -v ./chat
@@ -103,4 +111,4 @@ fmt: $(web_deps)
 	cd services && cargo fmt --all
 	cd tools/load/viewer && cargo fmt
 	cd control && gofmt -w .
-	cd web && npm run format && npx --no-install biome check --write ../tools/load
+	cd web && npm run format && npx --no-install biome check --write ../tools/load ../deploy/probe

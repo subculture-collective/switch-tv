@@ -1,0 +1,20 @@
+[Unit]
+Description=switch-tv probe test stream: a 720p30 test pattern on the relay as probe.hang
+Wants=network-online.target
+After=network-online.target switch-tv-relay.service
+
+[Service]
+DynamicUser=yes
+Environment=MOQ_BIN=/usr/local/lib/switch-tv/bin/moq
+# MOQ_CONNECT_TOKEN, which may only publish probe.hang.
+EnvironmentFile=/etc/switch-tv/probe-stream.env
+ExecStart=/usr/local/lib/switch-tv/probe/scripts/publish-test-pattern.sh https://relay.subcult.tv probe.hang
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

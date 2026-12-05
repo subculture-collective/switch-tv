@@ -1,0 +1,43 @@
+# Alerts on the probes (deploy/probe), for Dozor's Prometheus; README.md says how
+# to add them. Dozor's Alertmanager pushes severity="critical" to ntfy and puts
+# everything else in its daily digest. Every condition must hold for 5 minutes.
+# switch-tv-alerts.test.yml tests these.
+groups:
+  - name: switch-tv-probe
+    rules:
+      - alert: SwitchTVProbeNotPlaying
+        # More than 3 s of a minute without media, past the first 2 s of each gap.
+        expr: rate(switchtv_probe_down_seconds_total[1m]) > 0.05
+        for: 5m
+        labels: { severity: critical, project: switch-tv }
+        annotations:
+          summary: "switch-tv test stream is not playing on the {{ $labels.tier }} tier from {{ $labels.host }}"
+          description: "No media for {{ $value | humanizePercentage }} of the last minute, and so on for 5 minutes. live is MoQ, fallback is LL-HLS."
+          runbook: "journalctl -u switch-tv-probe on that host; then switch-tv-relay, switch-tv-probe-stream and switch-tv-probe-packager on Kvant."
+      - alert: SwitchTVProbeLatencyHigh
+        # Capture to receipt, before any player's buffer, so well under the
+        # viewers' targets of 1 s on MoQ and 4 s on LL-HLS (README.md).
+        expr: |
+          histogram_quantile(0.95, rate(switchtv_probe_latency_seconds_bucket{tier="live"}[1m])) > 0.5
+          or
+          histogram_quantile(0.95, rate(switchtv_probe_latency_seconds_bucket{tier="fallback"}[1m])) > 2
+        for: 5m
+        labels: { severity: warning, project: switch-tv }
+        annotations:
+          summary: "switch-tv {{ $labels.tier }} tier latency is high from {{ $labels.host }}"
+          description: "p95 from capture to receipt is {{ $value | humanizeDuration }}. The limit is 0.5 s on live (MoQ) and 2 s on fallback (LL-HLS)."
+      - alert: SwitchTVProbeErrors
+        # Failures that come back every minute, whether or not the picture stops:
+        # sessions that keep dropping, or LL-HLS sound that fails alone.
+        expr: rate(switchtv_probe_errors_total[1m]) > 0
+        for: 5m
+        labels: { severity: warning, project: switch-tv }
+        annotations:
+          summary: "switch-tv probe keeps failing on the {{ $labels.tier }} tier from {{ $labels.host }}"
+          description: "Viewer sessions or requests have failed in every minute for 5 minutes. journalctl -u switch-tv-probe says how."
+      - alert: SwitchTVProbeDown
+        expr: up{job="switch-tv-probe"} == 0
+        for: 5m
+        labels: { severity: warning, project: switch-tv }
+        annotations:
+          summary: "switch-tv probe on {{ $labels.host }} cannot be scraped, so nothing watches from there"

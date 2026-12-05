@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Runs Prometheus and Grafana on loopback with the switch-tv dashboards, to try
-# them on a local stack. Both run as pinned containers on the host network
-# and keep nothing: Ctrl-C removes them. See README.md here.
+# Runs Prometheus and Grafana on loopback with the switch-tv dashboards and
+# alerts, to try them on a local stack. Both run as pinned containers on the
+# host network and keep nothing: Ctrl-C removes them. See README.md here.
 #
 # Usage: local.sh COMPONENT=HOST:PORT...
 #   such as local.sh relay=127.0.0.1:4640 control=127.0.0.1:4641
+# probe=HOST:PORT is a probe (deploy/probe), scraped as job switch-tv-probe with
+# the host label "local". Alerts show at Prometheus's /alerts; nothing sends them.
 #
 # Environment (all optional):
 #   PROMETHEUS_PORT  Prometheus on 127.0.0.1                 default 4650
@@ -46,19 +48,32 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
-# The same job as prometheus-scrape.yml, with local targets.
+# The same jobs as prometheus-scrape.yml, with local targets.
+components=()
+probes=()
+for target in "$@"; do
+  [[ "$target" =~ ^([a-z-]+)=([^=]+:[0-9]+)$ ]] || {
+    echo "monitoring: want COMPONENT=HOST:PORT, got '$target'" >&2
+    exit 2
+  }
+  if [[ "${BASH_REMATCH[1]}" == probe ]]; then
+    probes+=("      - { targets: [\"${BASH_REMATCH[2]}\"], labels: { host: local } }")
+  else
+    components+=("      - { targets: [\"${BASH_REMATCH[2]}\"], labels: { component: ${BASH_REMATCH[1]} } }")
+  fi
+done
 {
-  echo "global: { scrape_interval: 5s }"
+  echo "global: { scrape_interval: 5s, evaluation_interval: 5s }"
+  echo "rule_files: [/etc/prometheus/switch-tv-alerts.yml]"
   echo "scrape_configs:"
-  echo "  - job_name: switch-tv"
-  echo "    static_configs:"
-  for target in "$@"; do
-    [[ "$target" =~ ^([a-z-]+)=([^=]+:[0-9]+)$ ]] || {
-      echo "monitoring: want COMPONENT=HOST:PORT, got '$target'" >&2
-      exit 2
-    }
-    echo "      - { targets: [\"${BASH_REMATCH[2]}\"], labels: { component: ${BASH_REMATCH[1]} } }"
-  done
+  if ((${#components[@]})); then
+    printf '  - job_name: switch-tv\n    static_configs:\n'
+    printf '%s\n' "${components[@]}"
+  fi
+  if ((${#probes[@]})); then
+    printf '  - job_name: switch-tv-probe\n    static_configs:\n'
+    printf '%s\n' "${probes[@]}"
+  fi
   if [[ -n "$textfile" ]]; then
     echo "  - job_name: node"
     echo "    static_configs: [{ targets: [\"127.0.0.1:$node_port\"] }]"
@@ -103,7 +118,8 @@ if [[ -n "$textfile" ]]; then
     --web.listen-address="127.0.0.1:$node_port" \
     --collector.disable-defaults --collector.textfile --collector.textfile.directory=/textfile
 fi
-run prometheus -v "$work/prometheus.yml:/etc/prometheus/prometheus.yml:ro" "$prometheus_image" \
+run prometheus -v "$work/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+  -v "$here/switch-tv-alerts.yml:/etc/prometheus/switch-tv-alerts.yml:ro" "$prometheus_image" \
   --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/tmp/prometheus \
   --web.listen-address="127.0.0.1:$prometheus_port"
 run grafana \

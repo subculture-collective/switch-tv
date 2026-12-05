@@ -286,9 +286,11 @@ async function watch(from, end, offsets) {
     const timing = ["--viewers", String(viewers), "--ramp-ms", String(options.rampMs)];
     timing.push("--until-ms", String(end));
     const name = `viewers-${tier}-${i}`;
+    // The load test's stack is on loopback.
+    const moqTarget = ["--url", relayUrl, "--bind", "127.0.0.1:0"];
     const child =
       tier === "moq"
-        ? start(name, moqViewer, ["--url", relayUrl, "--broadcast", stream, ...timing], {
+        ? start(name, moqViewer, [...moqTarget, "--broadcast", stream, ...timing], {
             vars: { LOAD_TOKEN: sign("subscribe", stream) },
             stdout: "pipe",
           })
