@@ -177,6 +177,22 @@ test("without an LL-HLS playlist, stays on MoQ whatever happens", (t) => {
   assert.equal(engines.length, 1);
 });
 
+test("with a session that names no LL-HLS playlist, stays on MoQ", async (t) => {
+  const tick = clock(t);
+  const { player, engines, last } = play({
+    relayUrl: undefined,
+    session: async () => ({ url: "https://relay.example/?jwt=t", ttlMs: 60_000 }),
+  });
+  await last().options.relay();
+  tick(5_000);
+  last().options.playback("playing");
+  last().options.playback("stalled");
+  tick(5_000);
+  last().emit("error", { code: "connection", message: "refused", fatal: true });
+  assert.equal(player.tier, "live");
+  assert.equal(engines.length, 1);
+});
+
 test("falls back to LL-HLS when MoQ shows no picture within 1.5 s", (t) => {
   const tick = clock(t);
   const { player, engines, tiers } = play(withFallback);

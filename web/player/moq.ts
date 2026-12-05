@@ -85,6 +85,11 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     renewTimer = setTimeout(() => void renew(), ms);
   };
   let renewing = false;
+  // A new connection loads the broadcast again. For a moment it has no catalog and, while
+  // playing, no frame, so the canvas goes black. The clock stays on the last frame meanwhile,
+  // so chat held for the picture is not let go all at once.
+  let handoverUntil = 0;
+  let lastClock: number | undefined;
   const renew = async () => {
     clearTimeout(renewTimer);
     // One renewal at a time; the one running schedules the next.
@@ -117,6 +122,7 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
       return;
     }
     grant = next;
+    if (previous) handoverUntil = performance.now() + HANDOVER_TIMEOUT_MS;
     active.set(connection);
     previous?.close();
     const delay = renewDelay(next.ttlMs);
@@ -224,8 +230,15 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
       muted.set(nextMuted);
       volume.set(nextVolume);
     },
-    wallClock: () =>
-      frameWallClock(player.broadcast.out.catalog.peek(), player.renderer.out.timestamp.peek()),
+    wallClock: () => {
+      const ms = frameWallClock(
+        player.broadcast.out.catalog.peek(),
+        player.renderer.out.timestamp.peek(),
+      );
+      if (ms !== undefined) lastClock = ms;
+      else if (performance.now() < handoverUntil) return lastClock;
+      return ms;
+    },
     close: () => {
       closed = true;
       clearTimeout(renewTimer);

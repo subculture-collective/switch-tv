@@ -157,7 +157,8 @@ export class Player {
   readonly #relay: () => Promise<RelayGrant>;
   readonly #hls: () => Promise<string>;
   readonly #broadcast: string;
-  readonly #hasFallback: boolean;
+  /** The LL-HLS playlist, once known. Without one the player stays on MoQ. */
+  #hlsUrl: string | undefined;
   readonly #listeners: Listeners = {
     tier: new Set(),
     rung: new Set(),
@@ -189,30 +190,33 @@ export class Player {
     this.#broadcast = broadcast;
     const source: () => Promise<RelayGrant> =
       session ?? (async () => ({ url: relayUrl as string }));
-    let hlsUrl = options.hlsUrl;
+    this.#hlsUrl = options.hlsUrl;
     this.#relay = async () => {
       const grant = await source();
-      hlsUrl = options.hlsUrl ?? grant.hlsUrl ?? hlsUrl;
+      this.#hlsUrl = options.hlsUrl ?? grant.hlsUrl ?? this.#hlsUrl;
       return grant;
     };
     this.#hls = async () => {
-      if (!hlsUrl) await this.#relay();
-      if (!hlsUrl) throw new Error("no LL-HLS playlist for this broadcast");
-      return hlsUrl;
+      if (!this.#hlsUrl) await this.#relay();
+      if (!this.#hlsUrl) throw new Error("no LL-HLS playlist for this broadcast");
+      return this.#hlsUrl;
     };
-    this.#hasFallback = Boolean(options.hlsUrl || session);
+    // A session may name a playlist; it is known once the first token arrives.
+    const mayFallBack = Boolean(options.hlsUrl || session);
 
     // Engines are layered here, so one can start behind another.
     this.#stage = document.createElement("div");
     this.#stage.style.position = "relative";
     container.append(this.#stage);
 
-    if (this.#hasFallback && !engines.liveSupported()) {
+    if (mayFallBack && !engines.liveSupported()) {
       this.#active = this.#open("fallback", "unsupported", false);
     } else {
       this.#active = this.#open("live", "start", false);
-      if (this.#hasFallback) {
-        this.#startTimer = setTimeout(() => this.#fallBack("timeout"), START_TIMEOUT_MS);
+      if (mayFallBack) {
+        this.#startTimer = setTimeout(() => {
+          if (this.#hlsUrl) this.#fallBack("timeout");
+        }, START_TIMEOUT_MS);
       }
     }
     this.#emit("tier", { tier: this.#active.engine.tier, reason: this.#active.reason });
@@ -336,7 +340,7 @@ export class Player {
       return;
     }
     if (this.#closed || slot !== this.#active) return;
-    if (fatal && slot.engine.tier === "live" && this.#hasFallback) {
+    if (fatal && slot.engine.tier === "live" && this.#hlsUrl) {
       this.#fallBack((value as PlayerError).code === "unsupported" ? "unsupported" : "error");
       return;
     }
@@ -349,7 +353,7 @@ export class Player {
       if (state === "playing") this.#promote();
       return;
     }
-    if (slot !== this.#active || slot.engine.tier !== "live" || !this.#hasFallback) return;
+    if (slot !== this.#active || slot.engine.tier !== "live" || !this.#hlsUrl) return;
     clearTimeout(this.#startTimer);
     clearTimeout(this.#stallTimer);
     this.#stalled = state === "stalled";

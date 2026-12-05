@@ -47,7 +47,9 @@ The player starts on MoQ (the live tier) and falls back to LL-HLS (the fallback
 tier), as section 4.7 of the [architecture plan](../../docs/architecture-plan.md)
 lays out. It needs the broadcast's LL-HLS playlist for that: the `hlsUrl` option,
 or the `hls_url` the session endpoint returns when controld has `HLS_URL` set
-([packager](../../services/packager/README.md)). Without either it stays on MoQ.
+([packager](../../services/packager/README.md)). Without either it stays on MoQ,
+and so it does with a session that returns no `hls_url`: the player falls back
+only to a playlist it already knows.
 
 Each `tier` event gives the reason:
 
@@ -147,6 +149,11 @@ of PTS zero plus the frame's presentation time, read from `sync.clock`, where th
 pinned moq-dev build writes it, or from the root `clock` of older publishers
 ([clock.ts](clock.ts)). It is undefined before the first picture and for a
 broadcast whose catalog has no clock.
+
+A token renewal's new connection loads the catalog again, and while playing the
+renderer has no frame for a moment and paints the canvas black. For up to 5 s
+after a renewal, `wallClock` keeps the last frame's time through such a gap
+instead of going undefined, which would release all held chat at once.
 
 The time is when ingest placed the frame, which is within a few tens of
 milliseconds of capture for a live encoder; `make e2e` checks it against the
