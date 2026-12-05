@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestPasswordHash(t *testing.T) {
@@ -27,30 +26,6 @@ func TestPasswordHash(t *testing.T) {
 	}
 	if _, err := h.verify("x", "$2a$10$bcrypt"); err == nil {
 		t.Error("verify accepted a non-argon2id hash")
-	}
-}
-
-func TestLimiter(t *testing.T) {
-	l := newLimiter(time.Minute, 2)
-	now := time.Unix(1_000_000, 0)
-	for i, want := range []bool{true, true, false} {
-		if ok, _ := l.allow("a", now); ok != want {
-			t.Fatalf("attempt %d allowed = %v, want %v", i+1, ok, want)
-		}
-	}
-	if ok, wait := l.allow("a", now); ok || wait <= 0 || wait > time.Minute {
-		t.Fatalf("refused attempt: allowed = %v, wait %v", ok, wait)
-	}
-	if ok, _ := l.allow("b", now); !ok {
-		t.Fatal("another key was limited")
-	}
-	if ok, _ := l.allow("a", now.Add(time.Minute)); !ok {
-		t.Fatal("no token after the interval")
-	}
-	// Idle buckets are dropped.
-	l.allow("c", now.Add(time.Hour))
-	if len(l.buckets) != 1 {
-		t.Fatalf("%d buckets after an hour, want 1", len(l.buckets))
 	}
 }
 

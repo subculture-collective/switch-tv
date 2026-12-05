@@ -1,0 +1,44 @@
+// Accounts for the browser tests, made through controld and the emails it writes to files.
+import { execFile } from "node:child_process";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { expect, type Page } from "@playwright/test";
+import { control, webUrl } from "./stack.ts";
+
+export interface Mail {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/** Returns the newest email controld wrote for the address. */
+export async function lastMailTo(address: string): Promise<Mail | undefined> {
+  const files = (await readdir(control.mailDir).catch(() => [])).sort().reverse();
+  for (const file of files) {
+    const mail: Mail = JSON.parse(await readFile(path.join(control.mailDir, file), "utf8"));
+    if (mail.to === address) return mail;
+  }
+  return undefined;
+}
+
+/** Makes a confirmed account with this role and signs the page's browser in to it. */
+export async function signUp(page: Page, name: string, role = "viewer"): Promise<void> {
+  const email = `${name}@example.com`;
+  const sent = await page.request.post(`${webUrl}/api/auth/sign-up`, {
+    data: { email, name, password: "correct horse battery" },
+  });
+  expect(sent.status()).toBe(202);
+  let mail: Mail | undefined;
+  await expect.poll(async () => (mail = await lastMailTo(email))).toBeTruthy();
+  const link = mail?.text.match(/http:\/\/localhost:\d+\/account\.html#verify=[\w-]+/)?.[0];
+  expect(link, mail?.text).toBeTruthy();
+  // Following the link confirms the address and signs in.
+  await page.goto(link as string);
+  await expect(page.getByRole("status")).toHaveText(`signed in as ${name} (viewer)`);
+  if (role !== "viewer") {
+    await promisify(execFile)(control.bin, ["set-role", email, role], {
+      env: { ...process.env, DATABASE_URL: control.databaseUrl },
+    });
+  }
+}

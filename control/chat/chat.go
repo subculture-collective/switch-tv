@@ -1,16 +1,16 @@
-// Package chat is the chat service. It accepts messages from the Centrifugo
-// gateways, stamps the server receive time and publishes them to NATS. One
-// publish reaches both the gateways, which subscribe to the same subject, and
-// the JetStream stream that keeps each channel's recent history.
+// Package chat is the chat service. It accepts calls from the Centrifugo
+// gateways, applies moderation and limits to each message, stamps the server
+// receive time, logs the message in JetStream for history and publishes it on
+// the NATS subject the gateways subscribe to.
 package chat
 
 import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -18,29 +18,40 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
 )
 
 const (
 	// HistorySize is how many of a channel's latest messages a joining client gets.
 	HistorySize = 50
-	// historyAge is how long a message stays in that history.
+	// historyAge is how long a message, or the record of a deletion, is kept.
 	historyAge = 24 * time.Hour
 	// historyBytes bounds the disk used by all channels together; the oldest go first.
 	historyBytes = 256 << 20
+	// deletionsSize is how many of a channel's latest deletions history lists.
+	deletionsSize  = 500
+	deletionsBytes = 16 << 20
+
+	// DefaultUserInterval and DefaultUserBurst are the per-user rate limit when
+	// Config leaves it zero.
+	DefaultUserInterval = time.Second
+	DefaultUserBurst    = 5
 
 	maxTextRunes  = 500
-	maxNameRunes  = 32
 	maxStreamName = 100
 
-	streamName = "CHAT"
-	// Channel chat:<stream> is NATS subject chat.<stream>; deploy/chat/centrifugo.json
-	// maps it the same way.
-	channelPrefix = "chat:"
-	subjectPrefix = "chat."
+	logStream       = "CHAT"
+	deletionsStream = "CHAT_DELETIONS"
+	stateBucket     = "CHAT_MODERATION"
+	// Channel chat:<stream> is NATS subject chat.<stream>, which the gateways
+	// subscribe to; deploy/chat/centrifugo.json maps it the same way. The two
+	// other prefixes are only the chat service's.
+	channelPrefix  = "chat:"
+	liveSubject    = "chat."
+	logSubject     = "chatlog."
+	deletedSubject = "chatdel."
 )
-
-// errInvalid marks errors caused by the client's input.
-var errInvalid = errors.New("invalid")
 
 // Stream names are dot-separated words, so each one is a literal NATS subject.
 // deploy/chat/centrifugo.json limits subscriptions to the same names.
@@ -50,50 +61,130 @@ var streamPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$`)
 type Message struct {
 	ID      string `json:"id"`
 	Channel string `json:"channel"`
-	User    string `json:"user"`
-	Text    string `json:"text"`
+	// UserID is the sender's account, which moderators time out and ban.
+	UserID string `json:"user_id"`
+	User   string `json:"user"`
+	Text   string `json:"text"`
 	// ReceivedAtMS is when the chat service received the message, in Unix milliseconds.
 	ReceivedAtMS int64 `json:"received_at_ms"`
 }
 
-// Service sends messages and reads history.
-type Service struct {
-	js      jetstream.JetStream
-	history jetstream.Stream
+// History is what a joining client gets.
+type History struct {
+	// Messages are the channel's latest ones, oldest first.
+	Messages []Message `json:"messages"`
+	// Deleted names recently deleted messages. A client that missed a deletion,
+	// or sees it before this reply, removes them.
+	Deleted []string `json:"deleted"`
 }
 
-// New creates or updates the history stream and returns a service that uses it.
-func New(ctx context.Context, nc *nats.Conn) (*Service, error) {
-	js, err := jetstream.New(nc)
+// Config sets the limits. The zero value has no blocklist and the default rate
+// limit.
+type Config struct {
+	// Blocklist holds words and phrases that no message may contain.
+	Blocklist []string
+	// A user may send UserBurst messages at once, then one every UserInterval.
+	UserInterval time.Duration
+	UserBurst    int
+}
+
+// Service sends and moderates messages and reads history.
+type Service struct {
+	nc                 *nats.Conn
+	js                 jetstream.JetStream
+	history, deletions jetstream.Stream
+	// state holds bans, time-outs and slow mode settings.
+	state     jetstream.KeyValue
+	blocklist blocklist
+	perUser   *ratelimit.Limiter
+	slow      pacer
+}
+
+// New creates or updates the JetStream streams and bucket and returns a
+// service that uses them.
+func New(ctx context.Context, nc *nats.Conn, cfg Config) (*Service, error) {
+	s, err := newService(cfg)
 	if err != nil {
 		return nil, err
 	}
-	history, err := js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
-		Name:              streamName,
-		Subjects:          []string{subjectPrefix + ">"},
+	s.nc = nc
+	if s.js, err = jetstream.New(nc); err != nil {
+		return nil, err
+	}
+	s.history, err = s.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+		Name:              logStream,
+		Subjects:          []string{logSubject + ">"},
 		MaxMsgsPerSubject: HistorySize,
 		MaxAge:            historyAge,
 		MaxBytes:          historyBytes,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("create stream %s: %w", streamName, err)
+		return nil, fmt.Errorf("create stream %s: %w", logStream, err)
 	}
-	return &Service{js: js, history: history}, nil
+	s.deletions, err = s.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+		Name:              deletionsStream,
+		Subjects:          []string{deletedSubject + ">"},
+		MaxMsgsPerSubject: deletionsSize,
+		MaxAge:            historyAge,
+		MaxBytes:          deletionsBytes,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create stream %s: %w", deletionsStream, err)
+	}
+	s.state, err = s.js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: stateBucket})
+	if err != nil {
+		return nil, fmt.Errorf("create bucket %s: %w", stateBucket, err)
+	}
+	return s, nil
 }
 
-// send publishes a message that the service received at receivedAt.
-func (s *Service) send(ctx context.Context, channel, user, text string, receivedAt time.Time) (Message, error) {
-	subject, err := subjectFor(channel)
+// newService returns a service that is not connected to NATS yet.
+func newService(cfg Config) (*Service, error) {
+	blocked, err := newBlocklist(cfg.Blocklist)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.UserInterval <= 0 {
+		cfg.UserInterval = DefaultUserInterval
+	}
+	if cfg.UserBurst <= 0 {
+		cfg.UserBurst = DefaultUserBurst
+	}
+	return &Service{blocklist: blocked, perUser: ratelimit.New(cfg.UserInterval, cfg.UserBurst)}, nil
+}
+
+// send moderates a message that the service received at receivedAt, then logs
+// and publishes it.
+func (s *Service) send(ctx context.Context, channel string, from caller, text string, receivedAt time.Time) (Message, error) {
+	stream, err := streamFor(channel)
 	if err != nil {
 		return Message{}, err
 	}
-	if text, err = clean("text", text, maxTextRunes); err != nil {
+	if text, err = cleanText(text); err != nil {
 		return Message{}, err
+	}
+	if from.id == "" {
+		return Message{}, &refusal{codeSignIn, "sign in to send messages"}
+	}
+	if ok, wait := s.perUser.Allow(from.id, receivedAt); !ok {
+		return Message{}, &refusal{codeTooFast, "you are sending too fast; try again in " + roundUp(wait)}
+	}
+	if err := s.checkRestrictions(ctx, stream, from.id, receivedAt); err != nil {
+		return Message{}, err
+	}
+	if s.blocklist.matches(text) {
+		return Message{}, &refusal{codeBlocked, "your message contains a blocked term"}
+	}
+	if !from.moderator() {
+		if err := s.checkSlowMode(ctx, stream, from.id, receivedAt); err != nil {
+			return Message{}, err
+		}
 	}
 	msg := Message{
 		ID:           rand.Text(),
 		Channel:      channel,
-		User:         user,
+		UserID:       from.id,
+		User:         from.name,
 		Text:         text,
 		ReceivedAtMS: receivedAt.UnixMilli(),
 	}
@@ -101,66 +192,102 @@ func (s *Service) send(ctx context.Context, channel, user, text string, received
 	if err != nil {
 		return Message{}, err
 	}
-	if _, err := s.js.Publish(ctx, subject, data); err != nil {
-		return Message{}, fmt.Errorf("publish to %s: %w", subject, err)
+	// Logged first: whatever a client has seen, history and moderators can find.
+	if _, err := s.js.Publish(ctx, logSubject+stream, data); err != nil {
+		return Message{}, fmt.Errorf("log message in %s: %w", channel, err)
+	}
+	if err := s.nc.Publish(liveSubject+stream, data); err != nil {
+		return Message{}, fmt.Errorf("publish to %s: %w", channel, err)
 	}
 	return msg, nil
 }
 
-// recent returns the channel's latest messages, oldest first.
-func (s *Service) recent(ctx context.Context, channel string) ([]Message, error) {
-	subject, err := subjectFor(channel)
+// recent returns the channel's history.
+func (s *Service) recent(ctx context.Context, channel string) (History, error) {
+	stream, err := streamFor(channel)
 	if err != nil {
-		return nil, err
+		return History{}, err
 	}
-	consumer, err := s.history.CreateConsumer(ctx, jetstream.ConsumerConfig{
+	logged, err := read(ctx, s.history, logSubject+stream)
+	if err != nil {
+		return History{}, err
+	}
+	// Read after the messages, so that a deletion made in between is applied.
+	removed, err := read(ctx, s.deletions, deletedSubject+stream)
+	if err != nil {
+		return History{}, err
+	}
+	history := History{Messages: []Message{}, Deleted: []string{}}
+	for _, raw := range removed {
+		var event Event
+		if err := json.Unmarshal(raw.Data(), &event); err != nil {
+			return History{}, fmt.Errorf("decode deletions of %s: %w", channel, err)
+		}
+		history.Deleted = append(history.Deleted, event.ID)
+	}
+	for _, raw := range logged {
+		var msg Message
+		if err := json.Unmarshal(raw.Data(), &msg); err != nil {
+			return History{}, fmt.Errorf("decode history of %s: %w", channel, err)
+		}
+		if !slices.Contains(history.Deleted, msg.ID) {
+			history.Messages = append(history.Messages, msg)
+		}
+	}
+	return history, nil
+}
+
+// read returns what a stream holds on one subject, oldest first.
+func read(ctx context.Context, stream jetstream.Stream, subject string) ([]jetstream.Msg, error) {
+	consumer, err := stream.CreateConsumer(ctx, jetstream.ConsumerConfig{
 		FilterSubject:     subject,
 		AckPolicy:         jetstream.AckNonePolicy,
 		MemoryStorage:     true,
 		InactiveThreshold: 10 * time.Second,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read history of %s: %w", subject, err)
+		return nil, fmt.Errorf("read %s: %w", subject, err)
 	}
 	info := consumer.CachedInfo()
 	// If this fails, the server drops the consumer after InactiveThreshold.
-	defer func() { _ = s.history.DeleteConsumer(ctx, info.Name) }()
+	defer func() { _ = stream.DeleteConsumer(ctx, info.Name) }()
 
-	messages := []Message{}
 	if info.NumPending == 0 {
-		return messages, nil
+		return nil, nil
 	}
 	batch, err := consumer.Fetch(int(info.NumPending), jetstream.FetchMaxWait(time.Second))
 	if err != nil {
-		return nil, fmt.Errorf("read history of %s: %w", subject, err)
+		return nil, fmt.Errorf("read %s: %w", subject, err)
 	}
-	for raw := range batch.Messages() {
-		var msg Message
-		if err := json.Unmarshal(raw.Data(), &msg); err != nil {
-			return nil, fmt.Errorf("decode history of %s: %w", subject, err)
-		}
+	var messages []jetstream.Msg
+	for msg := range batch.Messages() {
 		messages = append(messages, msg)
 	}
 	if err := batch.Error(); err != nil {
-		return nil, fmt.Errorf("read history of %s: %w", subject, err)
+		return nil, fmt.Errorf("read %s: %w", subject, err)
 	}
 	return messages, nil
 }
 
-// subjectFor checks a channel name and returns its NATS subject.
-func subjectFor(channel string) (string, error) {
+// streamFor checks a channel name and returns the stream it belongs to.
+func streamFor(channel string) (string, error) {
 	stream, ok := strings.CutPrefix(channel, channelPrefix)
 	if !ok || len(stream) > maxStreamName || !streamPattern.MatchString(stream) {
-		return "", fmt.Errorf("%w channel", errInvalid)
+		return "", &refusal{codeBadRequest, "invalid channel"}
 	}
-	return subjectPrefix + stream, nil
+	return stream, nil
 }
 
-// clean trims a client-supplied string and checks its length and characters.
-func clean(field, value string, maxRunes int) (string, error) {
-	value = strings.TrimSpace(value)
-	if value == "" || utf8.RuneCountInString(value) > maxRunes || strings.ContainsFunc(value, unicode.IsControl) {
-		return "", fmt.Errorf("%w %s: need 1 to %d characters on one line", errInvalid, field, maxRunes)
+// cleanText trims a message and checks its length and characters.
+func cleanText(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" || utf8.RuneCountInString(text) > maxTextRunes || strings.ContainsFunc(text, unicode.IsControl) {
+		return "", &refusal{codeBadRequest, fmt.Sprintf("invalid text: need 1 to %d characters on one line", maxTextRunes)}
 	}
-	return value, nil
+	return text, nil
+}
+
+// roundUp writes a wait in whole seconds, never less than it is.
+func roundUp(wait time.Duration) string {
+	return ((wait + time.Second - 1).Truncate(time.Second)).String()
 }

@@ -48,6 +48,8 @@ export default defineConfig({
         CHAT_NATS_PORT: String(chat.ports.nats),
         CHAT_GATEWAY_PORT: String(chat.ports.gateway),
         CHAT_SERVICE_PORT: String(chat.ports.service),
+        // wallclock.spec.ts sends 20 messages from one account in under 3 s.
+        CHAT_USER_BURST: "20",
         WEB_PORT: String(ports.web),
       },
       url: chat.healthUrl,

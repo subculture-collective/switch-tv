@@ -7,6 +7,9 @@
 #   CHAT_GATEWAY_PORT  Centrifugo port (WebSocket clients)   default 4487
 #   CHAT_SERVICE_PORT  chat service port (gateway only)      default 4488
 #   WEB_PORT           web app allowed to connect            default 5180
+#   CHAT_TOKEN_SECRET  verifies account tokens; must match controld's
+#                                        default from scripts/chat-secret.sh
+# chatd's own settings, such as CHAT_BLOCKLIST, are passed on to it.
 #   CHAT_DATA_DIR      JetStream storage          default .tools/chat/<nats port>
 #   NATS_SERVER_BIN    nats-server binary         default .tools/bin/nats-server
 #   CENTRIFUGO_BIN     centrifugo binary          default .tools/bin/centrifugo
@@ -24,6 +27,7 @@ chatd="$root/.tools/bin/chatd-$service_port"
 nats_url="nats://127.0.0.1:$nats_port"
 service_url="http://127.0.0.1:$service_port"
 gateway_url="http://127.0.0.1:$gateway_port"
+secret="${CHAT_TOKEN_SECRET:-$("$root/scripts/chat-secret.sh")}"
 
 listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
@@ -73,8 +77,8 @@ pids+=("$!")
 wait_for "the chat service" "$!" curl -fs -o /dev/null "$service_url/healthz"
 
 CENTRIFUGO_HTTP_SERVER_PORT="$gateway_port" \
-  CENTRIFUGO_CLIENT_ALLOWED_ORIGINS="http://127.0.0.1:$web_port" \
-  CENTRIFUGO_CLIENT_PROXY_CONNECT_ENDPOINT="$service_url/centrifugo/connect" \
+  CENTRIFUGO_CLIENT_ALLOWED_ORIGINS="http://127.0.0.1:$web_port http://localhost:$web_port" \
+  CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY="$secret" \
   CENTRIFUGO_RPC_PROXY_ENDPOINT="$service_url/centrifugo/rpc" \
   CENTRIFUGO_BROKER_NATS_URL="$nats_url" \
   "$centrifugo_bin" --config "$root/deploy/chat/centrifugo.json" &

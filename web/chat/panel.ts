@@ -1,6 +1,6 @@
 // The chat panel, shared by the watch and chat pages. The messages and calls are
 // described in deploy/chat/README.md, and holding them for the video in README.md.
-import { Centrifuge } from "centrifuge";
+import { openSession } from "../src/chat-session.ts";
 import type { ChatConfig } from "../src/config.ts";
 import { Hold } from "./hold.ts";
 
@@ -22,32 +22,45 @@ export interface ChatElements {
 const TICK_MS = 50;
 
 /**
- * Joins the channel and runs the panel. `frameTime` gives the capture time of the
- * video frame on screen, in Unix milliseconds; each message waits for it to pass the
- * message's server time. While it gives undefined, messages show as they arrive.
+ * Joins the channel and runs the panel. A signed-in account sends; a guest only reads.
+ * `frameTime` gives the capture time of the video frame on screen, in Unix
+ * milliseconds; each message waits for it to pass the message's server time. While it
+ * gives undefined, messages show as they arrive.
  */
-export function joinChat(
-  { gatewayUrl, channel, name }: ChatConfig,
+export async function joinChat(
+  { gatewayUrl, channel }: ChatConfig,
   { status, log, form, input }: ChatElements,
   frameTime: () => number | undefined = () => undefined,
-): void {
-  const client = new Centrifuge(gatewayUrl, { data: { name } });
+): Promise<void> {
+  const { client, name } = await openSession(gatewayUrl);
   const sub = client.newSubscription(channel);
+  for (const control of form.querySelectorAll<HTMLInputElement>("input, button")) {
+    control.disabled = !name;
+  }
 
   const seen = new Set<string>();
+  // Remembered, as a deletion can arrive before the history that still holds the message,
+  // or while the message is held for the picture.
+  const deleted = new Set<string>();
   const held = new Hold<Message>();
 
   /** Takes a message once, whether it came live or from history. */
   function receive(message: Message): void {
-    if (seen.has(message.id)) return;
+    if (seen.has(message.id) || deleted.has(message.id)) return;
     seen.add(message.id);
     held.add(message, performance.now());
+  }
+
+  function remove(id: string): void {
+    deleted.add(id);
+    log.querySelector(`li[data-id="${CSS.escape(id)}"]`)?.remove();
   }
 
   /** Adds a message in server receive order, and follows the newest if it was in view. */
   function show(message: Message): void {
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 4;
     const item = document.createElement("li");
+    item.dataset.id = message.id;
     item.dataset.receivedAt = String(message.received_at_ms);
     const time = new Date(message.received_at_ms).toLocaleTimeString();
     item.textContent = `${time} ${message.user}: ${message.text}`;
@@ -59,7 +72,9 @@ export function joinChat(
   }
 
   function showDue(): void {
-    for (const message of held.release(frameTime(), performance.now())) show(message);
+    for (const message of held.release(frameTime(), performance.now())) {
+      if (!deleted.has(message.id)) show(message);
+    }
   }
 
   setInterval(showDue, TICK_MS);
@@ -76,8 +91,10 @@ export function joinChat(
   sub.on("subscribing", () => {
     status.textContent = "connecting";
   });
-  sub.on("publication", (event) => {
-    receive(event.data);
+  // A publication with a type is a moderator's action; without one, a message.
+  sub.on("publication", ({ data }) => {
+    if (!data.type) receive(data);
+    else if (data.type === "delete") remove(data.id);
     showDue();
   });
   // History is read after subscribing, so no message can fall between the two. This runs again
@@ -85,9 +102,12 @@ export function joinChat(
   sub.on("subscribed", async () => {
     try {
       const { data } = await client.rpc("chat:history", { channel });
+      for (const id of data.deleted as string[]) remove(id);
       for (const message of data.messages as Message[]) receive(message);
       showDue();
-      status.textContent = `joined ${channel} as ${name}`;
+      status.textContent = name
+        ? `joined ${channel} as ${name}`
+        : `reading ${channel}; sign in to send`;
     } catch (error) {
       status.textContent = `history failed: ${(error as { message: string }).message}`;
     }

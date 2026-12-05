@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,10 +24,16 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"github.com/subculture-collective/switch-tv/control/chat"
+	"github.com/subculture-collective/switch-tv/control/internal/chattoken"
 )
 
 // The delivery budget from the acceptance criteria.
 const maxDelivery = 500 * time.Millisecond
+
+var secret = []byte("a secret only the tests and gateways know")
+
+// unlimited keeps the per-user rate limit out of tests of other things.
+var unlimited = chat.Config{UserBurst: 1000}
 
 // TestChatThroughGateways runs the pinned nats-server and two Centrifugo
 // gateways with deploy/chat/centrifugo.json, and talks to them over WebSockets.
@@ -32,13 +41,13 @@ const maxDelivery = 500 * time.Millisecond
 func TestChatThroughGateways(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	gateways := startStack(ctx, t)
+	gateways := startStack(ctx, t, unlimited).gateways
 
 	// Two clients on different gateways: messages cross NATS.
-	alice := join(ctx, t, gateways[0], "alice", "chat:test.hang")
-	bob := join(ctx, t, gateways[1], "bob", "chat:test.hang")
-	if got := alice.history(ctx, t); len(got) != 0 {
-		t.Fatalf("history of a new channel = %v, want none", got)
+	alice := join(ctx, t, gateways[0], viewer("alice"), "chat:test.hang")
+	bob := join(ctx, t, gateways[1], viewer("bob"), "chat:test.hang")
+	if got := alice.history(ctx, t); len(got.Messages) != 0 || len(got.Deleted) != 0 {
+		t.Fatalf("history of a new channel = %+v, want nothing", got)
 	}
 
 	var sent []chat.Message
@@ -58,7 +67,7 @@ func TestChatThroughGateways(t *testing.T) {
 		if took > maxDelivery {
 			t.Errorf("%q took %v to reach %s, want at most %v", text, took, to.name, maxDelivery)
 		}
-		if got.msg != ack || ack.User != from.name || ack.Text != text || ack.Channel != "chat:test.hang" || ack.ID == "" {
+		if got.msg != ack || ack.User != from.name || ack.UserID != from.id || ack.Text != text || ack.Channel != "chat:test.hang" || ack.ID == "" {
 			t.Fatalf("delivered %+v, acknowledged %+v", got.msg, ack)
 		}
 		if ack.ReceivedAtMS < start.UnixMilli() || ack.ReceivedAtMS > got.at.UnixMilli() {
@@ -72,20 +81,26 @@ func TestChatThroughGateways(t *testing.T) {
 	}
 	t.Logf("20 messages sent over WebSocket reached the other client in at most %v", slowest)
 
-	carol := join(ctx, t, gateways[1], "carol", "chat:test.hang")
-	if got := carol.history(ctx, t); !slices.Equal(got, sent) {
+	// A guest reads the history and the channel, and cannot send.
+	guest := join(ctx, t, gateways[1], guest(), "chat:test.hang")
+	if got := guest.history(ctx, t).Messages; !slices.Equal(got, sent) {
 		t.Fatalf("history on join = %+v, want %+v", got, sent)
+	}
+	guest.refused(ctx, t, "chat:send", map[string]any{"text": "hi"}, 401, "sign in to send messages")
+	sent = append(sent, alice.send(ctx, t, "hello guest"))
+	if got := guest.next(ctx, t).msg; got != sent[len(sent)-1] {
+		t.Fatalf("guest got %+v, want %+v", got, sent[len(sent)-1])
 	}
 
 	// History keeps only the latest messages, and channels are separate.
 	for i := range chat.HistorySize {
 		sent = append(sent, alice.send(ctx, t, fmt.Sprintf("more %d", i)))
 	}
-	if got, want := carol.history(ctx, t), sent[len(sent)-chat.HistorySize:]; !slices.Equal(got, want) {
+	if got, want := guest.history(ctx, t).Messages, sent[len(sent)-chat.HistorySize:]; !slices.Equal(got, want) {
 		t.Fatalf("history after %d messages = %+v, want the last %d", len(sent), got, chat.HistorySize)
 	}
-	dave := join(ctx, t, gateways[0], "dave", "chat:test")
-	if got := dave.history(ctx, t); len(got) != 0 {
+	dave := join(ctx, t, gateways[0], viewer("dave"), "chat:test")
+	if got := dave.history(ctx, t).Messages; len(got) != 0 {
 		t.Fatalf("history of another channel = %+v, want none", got)
 	}
 
@@ -93,10 +108,32 @@ func TestChatThroughGateways(t *testing.T) {
 	if _, err := alice.sub.Publish(ctx, []byte(`{"text":"unstamped"}`)); err == nil {
 		t.Error("a client published to the channel directly")
 	}
-	for _, channel := range []string{"chat:>", "chat:*", "chat:test:hang"} {
+	for _, channel := range []string{"chat:>", "chat:*", "chat:test:hang", "chatlog:test"} {
 		if err := subscribe(ctx, t, alice.client, channel, nil); err == nil {
 			t.Errorf("subscribed to %q", channel)
 		}
+	}
+
+	// A token signed with another secret connects nobody.
+	forged, err := chattoken.Sign([]byte("not the secret the gateways were given!"), "user-mallory",
+		chattoken.Identity{Name: "mallory", Role: "admin"}, time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mallory := centrifuge.NewJsonClient(gateways[0], centrifuge.Config{Token: forged})
+	t.Cleanup(mallory.Close)
+	disconnected := make(chan string, 1)
+	mallory.OnDisconnected(func(e centrifuge.DisconnectedEvent) { disconnected <- e.Reason })
+	if err := mallory.Connect(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case reason := <-disconnected:
+		if reason != "invalid token" {
+			t.Errorf("a forged token was disconnected for %q", reason)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a forged token stayed connected")
 	}
 }
 
@@ -105,43 +142,70 @@ type delivery struct {
 	at  time.Time
 }
 
+type account struct {
+	name, role string
+}
+
+func viewer(name string) account    { return account{name, "viewer"} }
+func moderator(name string) account { return account{name, "moderator"} }
+func guest() account                { return account{name: "guest"} }
+
 type member struct {
-	name, channel string
-	client        *centrifuge.Client
-	sub           *centrifuge.Subscription
-	inbox         chan delivery
+	id, name, channel string
+	client            *centrifuge.Client
+	sub               *centrifuge.Subscription
+	inbox             chan delivery
+	events            chan chat.Event
 }
 
 // join connects a WebSocket client to a gateway and subscribes it to a channel.
-func join(ctx context.Context, t *testing.T, gateway, name, channel string) *member {
+// An account connects with a token such as controld issues; a guest without one.
+func join(ctx context.Context, t *testing.T, gateway string, who account, channel string) *member {
 	t.Helper()
-	data, err := json.Marshal(map[string]string{"name": name})
-	if err != nil {
-		t.Fatal(err)
+	m := &member{name: who.name, channel: channel, inbox: make(chan delivery, 4*chat.HistorySize), events: make(chan chat.Event, 16)}
+	var config centrifuge.Config
+	if who.role != "" {
+		m.id = "user-" + who.name
+		var err error
+		config.Token, err = chattoken.Sign(secret, m.id, chattoken.Identity{Name: who.name, Role: who.role}, time.Now().Add(chattoken.TTL))
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	client := centrifuge.NewJsonClient(gateway, centrifuge.Config{Data: data})
-	t.Cleanup(client.Close)
-	if err := client.Connect(); err != nil {
-		t.Fatalf("connect %s: %v", name, err)
+	m.client = centrifuge.NewJsonClient(gateway, config)
+	t.Cleanup(m.client.Close)
+	if err := m.client.Connect(); err != nil {
+		t.Fatalf("connect %s: %v", who.name, err)
 	}
-	m := &member{name: name, channel: channel, client: client, inbox: make(chan delivery, 2*chat.HistorySize)}
-	err = subscribe(ctx, t, client, channel, func(sub *centrifuge.Subscription) {
+	err := subscribe(ctx, t, m.client, channel, func(sub *centrifuge.Subscription) {
 		m.sub = sub
-		sub.OnPublication(func(e centrifuge.PublicationEvent) {
-			d := delivery{at: time.Now()}
-			if err := json.Unmarshal(e.Data, &d.msg); err != nil {
-				t.Errorf("publication %q: %v", e.Data, err)
-			}
-			select {
-			case m.inbox <- d:
-			default: // Nothing reads this member's inbox any more.
-			}
-		})
+		sub.OnPublication(func(e centrifuge.PublicationEvent) { m.receive(t, e.Data, time.Now()) })
 	})
 	if err != nil {
-		t.Fatalf("%s join %s: %v", name, channel, err)
+		t.Fatalf("%s join %s: %v", who.name, channel, err)
 	}
 	return m
+}
+
+// receive sorts a publication into the member's messages or moderator actions.
+// Nothing blocks: a full channel means no one reads this member's any more.
+func (m *member) receive(t *testing.T, data []byte, at time.Time) {
+	var event chat.Event
+	d := delivery{at: at}
+	if err := errors.Join(json.Unmarshal(data, &event), json.Unmarshal(data, &d.msg)); err != nil {
+		t.Errorf("publication %q: %v", data, err)
+	}
+	if event.Type != "" {
+		select {
+		case m.events <- event:
+		default:
+		}
+		return
+	}
+	select {
+	case m.inbox <- d:
+	default:
+	}
 }
 
 // subscribe waits until the gateway accepts or refuses the subscription.
@@ -175,35 +239,54 @@ func subscribe(ctx context.Context, t *testing.T, client *centrifuge.Client, cha
 	}
 }
 
-func (m *member) rpc(ctx context.Context, t *testing.T, method string, request, response any) {
+// call makes an RPC for the member's channel, which fields may override.
+func (m *member) call(ctx context.Context, t *testing.T, method string, fields map[string]any, response any) error {
 	t.Helper()
+	request := map[string]any{"channel": m.channel}
+	maps.Copy(request, fields)
 	data, err := json.Marshal(request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	result, err := m.client.RPC(ctx, method, data)
 	if err != nil {
-		t.Fatalf("%s %s: %v", m.name, method, err)
+		return err
 	}
-	if err := json.Unmarshal(result.Data, response); err != nil {
-		t.Fatalf("%s %s reply %q: %v", m.name, method, result.Data, err)
+	if response == nil {
+		return nil
+	}
+	return json.Unmarshal(result.Data, response)
+}
+
+func (m *member) rpc(ctx context.Context, t *testing.T, method string, fields map[string]any, response any) {
+	t.Helper()
+	if err := m.call(ctx, t, method, fields, response); err != nil {
+		t.Fatalf("%s %s %v: %v", m.name, method, fields, err)
+	}
+}
+
+// refused expects the service to refuse a call with this code and reason.
+func (m *member) refused(ctx context.Context, t *testing.T, method string, fields map[string]any, code uint32, reason string) {
+	t.Helper()
+	err := m.call(ctx, t, method, fields, nil)
+	var refusal *centrifuge.Error
+	if !errors.As(err, &refusal) || refusal.Code != code || !strings.Contains(refusal.Message, reason) {
+		t.Fatalf("%s %s %v: %v, want refusal %d %q", m.name, method, fields, err, code, reason)
 	}
 }
 
 func (m *member) send(ctx context.Context, t *testing.T, text string) chat.Message {
 	t.Helper()
 	var msg chat.Message
-	m.rpc(ctx, t, "chat:send", map[string]string{"channel": m.channel, "text": text}, &msg)
+	m.rpc(ctx, t, "chat:send", map[string]any{"text": text}, &msg)
 	return msg
 }
 
-func (m *member) history(ctx context.Context, t *testing.T) []chat.Message {
+func (m *member) history(ctx context.Context, t *testing.T) chat.History {
 	t.Helper()
-	var response struct {
-		Messages []chat.Message `json:"messages"`
-	}
-	m.rpc(ctx, t, "chat:history", map[string]string{"channel": m.channel}, &response)
-	return response.Messages
+	var history chat.History
+	m.rpc(ctx, t, "chat:history", nil, &history)
+	return history
 }
 
 func (m *member) next(ctx context.Context, t *testing.T) delivery {
@@ -217,9 +300,29 @@ func (m *member) next(ctx context.Context, t *testing.T) delivery {
 	}
 }
 
-// startStack runs nats-server, the chat service and two gateways, and returns
-// the gateways' WebSocket URLs.
-func startStack(ctx context.Context, t *testing.T) []string {
+func (m *member) nextEvent(ctx context.Context, t *testing.T) chat.Event {
+	t.Helper()
+	select {
+	case event := <-m.events:
+		return event
+	case <-time.After(2 * time.Second):
+		t.Fatalf("%s got no moderator action", m.name)
+	case <-ctx.Done():
+		t.Fatalf("%s got no moderator action: %v", m.name, ctx.Err())
+	}
+	return chat.Event{}
+}
+
+type stack struct {
+	// gateways are the gateways' WebSocket URLs.
+	gateways []string
+	nc       *nats.Conn
+	// restart replaces the chat service with a new one, as after a restart.
+	restart func()
+}
+
+// startStack runs nats-server, the chat service and two gateways.
+func startStack(ctx context.Context, t *testing.T, config chat.Config) stack {
 	t.Helper()
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -246,23 +349,29 @@ func startStack(ctx context.Context, t *testing.T) []string {
 		t.Fatal(err)
 	}
 	t.Cleanup(nc.Close)
-	service, err := chat.New(ctx, nc)
-	if err != nil {
-		t.Fatal(err)
+	var handler atomic.Value
+	restart := func() {
+		service, err := chat.New(ctx, nc, config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		handler.Store(service.Handler())
 	}
+	restart()
 	listener, err := net.Listen("tcp", serviceAddr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &http.Server{Handler: service.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) { handler.Load().(http.Handler).ServeHTTP(w, r) })}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 
-	var gateways []string
+	s := stack{nc: nc, restart: restart}
 	for _, addr := range ports[2:] {
 		start(t, centrifugoBin, []string{
 			"CENTRIFUGO_HTTP_SERVER_PORT=" + port(addr),
-			"CENTRIFUGO_CLIENT_PROXY_CONNECT_ENDPOINT=http://" + serviceAddr + "/centrifugo/connect",
+			"CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY=" + string(secret),
 			"CENTRIFUGO_RPC_PROXY_ENDPOINT=http://" + serviceAddr + "/centrifugo/rpc",
 			"CENTRIFUGO_BROKER_NATS_URL=" + natsURL,
 		}, "--config", filepath.Join(root, "deploy/chat/centrifugo.json"))
@@ -278,9 +387,9 @@ func startStack(ctx context.Context, t *testing.T) []string {
 			}
 			return nil
 		})
-		gateways = append(gateways, "ws://"+addr+"/connection/websocket")
+		s.gateways = append(s.gateways, "ws://"+addr+"/connection/websocket")
 	}
-	return gateways
+	return s
 }
 
 func binary(t *testing.T, env, fallback string) string {

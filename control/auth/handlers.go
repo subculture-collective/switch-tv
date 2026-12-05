@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/subculture-collective/switch-tv/control/health"
+	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
 )
 
 const (
@@ -51,6 +52,7 @@ func (s *Service) Handler() http.Handler {
 
 	signedIn := s.require()
 	mux.Handle("GET /api/me", signedIn(s.me))
+	mux.Handle("GET /api/chat/token", signedIn(s.chatToken))
 	mux.Handle("GET /api/passkeys", signedIn(s.listPasskeys))
 	mux.Handle("POST /api/passkeys/register/begin", signedIn(s.passkeyRegisterBegin))
 	mux.Handle("POST /api/passkeys/register/finish", signedIn(s.passkeyRegisterFinish))
@@ -179,7 +181,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 	}
 	if !u.EmailVerified {
 		// Only someone who knows the password learns that the address is unverified.
-		if ok, _ := s.mailTo.allow(strings.ToLower(u.Email), time.Now()); ok {
+		if ok, _ := s.mailTo.Allow(strings.ToLower(u.Email), time.Now()); ok {
 			if err := s.sendLink(ctx, u, "verify"); err != nil {
 				s.internal(w, "resend verification", err)
 				return
@@ -365,8 +367,8 @@ func (s *Service) allowIP(w http.ResponseWriter, r *http.Request) bool {
 	return s.allow(w, s.perIP, s.clientIP(r))
 }
 
-func (s *Service) allow(w http.ResponseWriter, l *limiter, key string) bool {
-	ok, wait := l.allow(key, time.Now())
+func (s *Service) allow(w http.ResponseWriter, l *ratelimit.Limiter, key string) bool {
+	ok, wait := l.Allow(key, time.Now())
 	if !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
 		writeError(w, http.StatusTooManyRequests, "too many attempts; try again later")

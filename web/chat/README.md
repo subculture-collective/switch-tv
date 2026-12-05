@@ -11,7 +11,8 @@ player knows when the frame on screen was captured
 ([`wallClock`](../player/README.md#wall-clock)). The panel holds each message until
 the frame's capture time reaches the message's server time, so a viewer 0.3 s behind
 and one 3 s behind both see it beside the same picture. This includes the sender's
-own messages. It checks every 50 ms ([panel.ts](panel.ts), [hold.ts](hold.ts)).
+own messages. It checks every 50 ms ([panel.ts](panel.ts), [hold.ts](hold.ts)). A message a
+moderator deletes while it is held never shows.
 
 | Situation                                                                                                                                   | What the panel does                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |

@@ -22,20 +22,16 @@ test("takes the broadcast from the page's query string first", () => {
 });
 
 test("chats in the broadcast's channel on the make chat gateway", () => {
-  assert.deepEqual(chatConfig({}, "", "guest-1"), {
+  assert.deepEqual(chatConfig({}, ""), {
     gatewayUrl: "ws://127.0.0.1:4487/connection/websocket",
     channel: "chat:test.hang",
-    name: "guest-1",
   });
-  assert.deepEqual(
-    chatConfig({ VITE_CHAT_URL: "ws://127.0.0.1:9/ws" }, "?broadcast=b.hang&name=ann", "guest-1"),
-    { gatewayUrl: "ws://127.0.0.1:9/ws", channel: "chat:b.hang", name: "ann" },
-  );
+  assert.deepEqual(chatConfig({ VITE_CHAT_URL: "ws://127.0.0.1:9/ws" }, "?broadcast=b.hang"), {
+    gatewayUrl: "ws://127.0.0.1:9/ws",
+    channel: "chat:b.hang",
+  });
 });
 
 test("a transcoded ladder chats in its stream's channel", () => {
-  assert.equal(
-    chatConfig({}, "?broadcast=live.hang/transcode.hang", "guest-1").channel,
-    "chat:live.hang",
-  );
+  assert.equal(chatConfig({}, "?broadcast=live.hang/transcode.hang").channel, "chat:live.hang");
 });
