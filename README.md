@@ -3,11 +3,12 @@
 A live streaming platform built on Media over QUIC (MoQ). The design and delivery
 plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far a local
 relay plays a test pattern, or a WHIP or SRT stream, into a watch page, and a
-chat page lets browsers talk in a stream's channel.
+chat page lets browsers talk in a stream's channel. A transcoder publishes a
+rendition ladder for each stream.
 
 | Directory | Contents |
 |---|---|
-| `services/` | Rust workspace for the media services, and the [ingest gateway](services/ingest/README.md) |
+| `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md) and the [transcoder](services/transcode/README.md) |
 | `control/` | Go module for the control plane and the chat service |
 | `web/` | TypeScript web app (watch and chat pages) and the [player component](web/player/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
@@ -44,6 +45,10 @@ To go live from OBS or ffmpeg, run `make ingest` in a second terminal and open
 <http://127.0.0.1:5180/?broadcast=live.hang>. URLs and encoder settings are in
 [services/ingest](services/ingest/README.md).
 
+For 720p, 480p and 360p rungs of that stream, run `make transcode` in a third
+terminal and open <http://127.0.0.1:5180/?broadcast=live.hang/transcode.hang>.
+See [services/transcode](services/transcode/README.md).
+
 To chat, run `make chat` in another terminal and open
 <http://127.0.0.1:5180/chat.html>. Ports and the client protocol are in
 [deploy/chat](deploy/chat/README.md).
@@ -53,6 +58,7 @@ To chat, run `make chat` in another terminal and open
 ```sh
 make check   # format check, lint and tests: Rust, Go, TypeScript
 make e2e     # starts the stack, ingest and chat; checks them in headless Chromium
+make e2e-transcode   # checks the rendition ladder; needs a hardware H.264 encoder
 make fmt     # apply formatters
 ```
 
@@ -60,7 +66,7 @@ make fmt     # apply formatters
 `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`) and downloads Playwright's
 Chromium on first use. On a fresh machine its system libraries may need
 `cd web && npx playwright install-deps chromium`.
-GitHub Actions runs both targets.
+GitHub Actions runs `make check` and `make e2e`.
 
 ## Pinned MoQ versions
 
@@ -68,6 +74,7 @@ GitHub Actions runs both targets.
 |---|---|---|
 | moq-relay (release binary) | 0.17.19 | `scripts/install-moq.sh` |
 | moq-cli, the `moq` command (release binary) | 0.14.20 | `scripts/install-moq.sh` |
+| `moq` for the transcoder only (source build) | moq-dev `650aae7` | `services/transcode/build-moq.sh` ([why](services/transcode/README.md#which-moq)) |
 | `@moq/watch` (player) | 0.6.6 | `web/package.json` |
 | `@moq/hang`, `@moq/net` (via `@moq/watch`) | 0.5.4, 0.4.8 | `web/package-lock.json` |
 

@@ -1,7 +1,9 @@
 # Ingest streams as <name>.hang:<srt-port>:<whip-port>, separated by spaces.
 STREAMS ?= live.hang:4481:4482
+# Streams to transcode. <name>.hang:source-only publishes no ladder for one.
+TRANSCODE_STREAMS ?= live.hang
 
-.PHONY: dev ingest chat check check-rust check-go check-web e2e fmt
+.PHONY: dev ingest chat transcode check check-rust check-go check-transcode check-web e2e e2e-transcode fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -23,7 +25,12 @@ chat:
 	scripts/install-chat.sh
 	deploy/chat/dev.sh
 
-check: check-rust check-go check-web
+# Rendition ladders on the same relay. See services/transcode/README.md.
+transcode:
+	services/transcode/build-moq.sh
+	services/transcode/transcode.sh $(TRANSCODE_STREAMS)
+
+check: check-rust check-go check-transcode check-web
 
 check-rust:
 	cd services && cargo fmt --all --check
@@ -36,6 +43,9 @@ check-go:
 	cd control && go vet ./...
 	cd control && go test ./...
 
+check-transcode:
+	node --test services/transcode/transcode.test.mjs
+
 check-web: $(web_deps)
 	cd web && npm run lint
 	cd web && npm test
@@ -45,6 +55,12 @@ e2e: $(web_deps)
 	scripts/install-chat.sh
 	cd web && npx playwright install chromium
 	cd web && npm run e2e
+
+# The real ladder, checked through the moq CLI. Needs a hardware H.264 encoder.
+e2e-transcode:
+	scripts/install-moq.sh
+	services/transcode/build-moq.sh
+	node --test services/transcode/ladder.e2e.mjs
 
 fmt: $(web_deps)
 	cd services && cargo fmt --all
