@@ -1,19 +1,19 @@
-diff --git i/rs/moq-mux/src/container/ts/import.rs w/rs/moq-mux/src/container/ts/import.rs
-index 26a7ea1..882f557 100644
---- i/rs/moq-mux/src/container/ts/import.rs
-+++ w/rs/moq-mux/src/container/ts/import.rs
+diff --git c/rs/moq-mux/src/container/ts/import.rs i/rs/moq-mux/src/container/ts/import.rs
+index 26a7ea145f..50dc6f6d6f 100644
+--- c/rs/moq-mux/src/container/ts/import.rs
++++ i/rs/moq-mux/src/container/ts/import.rs
 @@ -234,6 +234,10 @@ pub struct Import<E: catalog::Catalog = ()> {
  	scrambled: HashSet<u16>,
  	/// Whether input is still accepted: [`finish`](Self::finish) or [`abort`](Self::abort) ends it.
  	input: crate::container::Input,
-+	/// When the transport says the first input was sent; see [`set_lag`](Self::set_lag).
++	/// When the transport says the latest input was sent; see [`set_lag`](Self::set_lag).
 +	sent: Option<kio::clock::Wall>,
 +	/// When the transport says the stream's timestamp zero was sent; see [`set_zero`](Self::set_zero).
 +	zero: Option<kio::clock::Wall>,
  }
  
  impl<E: catalog::Catalog> Import<E> {
-@@ -308,9 +312,49 @@ impl<E: catalog::Catalog> Import<E> {
+@@ -308,9 +312,52 @@ impl<E: catalog::Catalog> Import<E> {
  			described: false,
  			scrambled: HashSet::new(),
  			input: crate::container::Input::Open,
@@ -23,13 +23,16 @@ index 26a7ea1..882f557 100644
  	}
  
 +	/// Tell the importer the bytes it decodes next were sent `lag` ago, as a transport that
-+	/// holds them (SRT's receive latency) knows. The first call fixes when the stream was sent,
-+	/// and the first timestamp places the timebase there instead of at its arrival here,
-+	/// keeping that hold out of the wall clock.
++	/// holds them (SRT's receive latency) knows. The first timestamp places the timebase at the
++	/// send time of the input that carried it instead of at its arrival here, keeping that hold
++	/// out of the wall clock; later calls change nothing once it is placed.
 +	pub fn set_lag(&mut self, lag: std::time::Duration) {
-+		if self.sent.is_none() {
-+			self.sent = kio::clock::wall().checked_sub(lag);
-+		}
++		self.set_sent(kio::clock::wall().checked_sub(lag));
++	}
++
++	/// Record when the bytes decoded next were sent, as [`set_lag`](Self::set_lag) does.
++	pub(super) fn set_sent(&mut self, sent: Option<kio::clock::Wall>) {
++		self.sent = sent;
 +	}
 +
 +	/// Tell the importer when the stream's timestamp zero (PTS and PCR alike) was sent: `lag`
@@ -63,7 +66,7 @@ index 26a7ea1..882f557 100644
  	/// Shift this program's timestamps through `timebase`, a timestamp base of the catalog `reserved`
  	/// belongs to, instead of a fresh one: importers of one source share its offset.
  	///
-@@ -1314,7 +1358,7 @@ impl<E: catalog::Catalog> Import<E> {
+@@ -1314,7 +1361,7 @@ impl<E: catalog::Catalog> Import<E> {
  					*self.unplaced.entry(pid.as_u16()).or_default() += 1;
  					return Ok(());
  				};
@@ -72,7 +75,7 @@ index 26a7ea1..882f557 100644
  				(Some(ticks), offset)
  			}
  			None => (None, Offset::default()),
-@@ -1479,7 +1523,7 @@ impl<E: catalog::Catalog> Import<E> {
+@@ -1479,7 +1526,7 @@ impl<E: catalog::Catalog> Import<E> {
  			// including across a wrap before a later PMT adds a media stream.
  			self.pts.unwrap(raw / 300);
  			let ticks = u64::try_from(self.pts.pcr(raw)).map_err(|_| moq_net::TimeOverflow)?;
@@ -81,18 +84,37 @@ index 26a7ea1..882f557 100644
  			self.initial_reservation = None;
  		}
  		let sample = self.placement.pcr(raw, offset + PCR_OFFSET);
-diff --git i/rs/moq-mux/src/container/ts/republish.rs w/rs/moq-mux/src/container/ts/republish.rs
-index 60dd138..b5fb35d 100644
---- i/rs/moq-mux/src/container/ts/republish.rs
-+++ w/rs/moq-mux/src/container/ts/republish.rs
-@@ -176,6 +176,18 @@ impl Republish {
+diff --git c/rs/moq-mux/src/container/ts/republish.rs i/rs/moq-mux/src/container/ts/republish.rs
+index 60dd1388fc..01d2120a58 100644
+--- c/rs/moq-mux/src/container/ts/republish.rs
++++ i/rs/moq-mux/src/container/ts/republish.rs
+@@ -25,6 +25,9 @@ pub struct Republish {
+ 	identity: Identity,
+ 	/// The input after the last step, which the current identity has not read yet.
+ 	held: Bytes,
++	/// When the latest input was sent, from [`set_lag`](Self::set_lag), for the next identity
++	/// to place the held input at.
++	sent: Option<kio::clock::Wall>,
+ }
+ 
+ /// The source changed, so [`Republish`] finished the identity before the change and opened the
+@@ -150,6 +153,7 @@ impl Republish {
+ 			target,
+ 			identity,
+ 			held: Bytes::new(),
++			sent: None,
+ 		})
+ 	}
+ 
+@@ -176,6 +180,19 @@ impl Republish {
  		self.identity.route.identity()
  	}
  
 +	/// Tell the current identity's importer the bytes it decodes next were sent `lag` ago; see
 +	/// [`Import::set_lag`].
 +	pub fn set_lag(&mut self, lag: std::time::Duration) {
-+		self.identity.import.set_lag(lag);
++		self.sent = kio::clock::wall().checked_sub(lag);
++		self.identity.import.set_sent(self.sent);
 +	}
 +
 +	/// Tell the current identity's importer the stream's timestamp zero was sent `lag` ago; see
@@ -104,10 +126,65 @@ index 60dd138..b5fb35d 100644
  	/// Demux a chunk of the multiplex into the current identity, announcing it once its catalog
  	/// goes out. A trailing partial packet is retained for the next call.
  	///
-diff --git i/rs/moq-srt/src/server.rs w/rs/moq-srt/src/server.rs
-index 43f9366..282161c 100644
---- i/rs/moq-srt/src/server.rs
-+++ w/rs/moq-srt/src/server.rs
+@@ -221,7 +238,9 @@ impl Republish {
+ 	/// from the step on for it.
+ 	fn republish(&mut self, restart: super::Restart) -> Result<Republished> {
+ 		let mux_rate = self.identity.catalog.snapshot().ext.mpegts.mux_rate;
+-		let next = self.target.open(moq_net::origin::RouteOptions::hidden(), mux_rate)?;
++		let mut next = self.target.open(moq_net::origin::RouteOptions::hidden(), mux_rate)?;
++		// The held input arrived with the latest send time, so the next clock starts there too.
++		next.import.set_sent(self.sent);
+ 		self.held = restart.remainder;
+ 		// The finished identity ends as it drops, withdrawing its announcement.
+ 		let finished = std::mem::replace(&mut self.identity, next).finish(false)?;
+@@ -390,6 +409,43 @@ mod tests {
+ 		}
+ 	}
+ 
++	/// A transport that says when the input was sent places each identity's clock at that send
++	/// time, the one opened at a step included, which reads the input held from the step on.
++	#[kio::test]
++	async fn a_switch_places_the_next_clock_at_the_send_time() {
++		let lag = std::time::Duration::from_secs(60);
++		let switched = shift(CLIP, |_| -SWITCH);
++		// The wall clock of each identity's PTS zero, with the input sent `lag` ago when given.
++		let clocks = |lag: Option<std::time::Duration>| {
++			let origin = crate::source::produce_origin();
++			let mut republish = Republish::new(
++				origin,
++				moq_net::Path::from_static("demo"),
++				moq_net::Identity::random(),
++				catalog::Config::default(),
++			)
++			.unwrap();
++			let clock = |republish: &Republish| {
++				let clock = republish.catalog().snapshot().sync.clock.expect("a clock");
++				clock.wall().as_micros().unwrap()
++			};
++			if let Some(lag) = lag {
++				republish.set_lag(lag);
++			}
++			assert!(republish.decode(CLIP).unwrap().is_none());
++			let first = clock(&republish);
++			assert!(republish.decode(&switched).unwrap().is_some(), "a switch");
++			assert!(republish.decode(&[]).unwrap().is_none());
++			[first, clock(&republish)]
++		};
++
++		let arrived = clocks(None);
++		let sent = clocks(Some(lag));
++		for (arrived, sent) in arrived.iter().zip(&sent) {
++			assert_eq!(arrived - sent, lag.as_micros(), "each identity starts at the send time");
++		}
++	}
++
+ 	/// A source that steps in the same chunk as its first media, before its first catalog went
+ 	/// out, republishes rather than failing: only the last identity has to declare a track.
+ 	#[test]
+diff --git c/rs/moq-srt/src/server.rs i/rs/moq-srt/src/server.rs
+index 43f93668c0..282161ceb8 100644
+--- c/rs/moq-srt/src/server.rs
++++ i/rs/moq-srt/src/server.rs
 @@ -599,8 +599,29 @@ pub(crate) async fn serve_publish(
  	// Run the read/feed loop so an error surfaces here instead of unwinding past
  	// the publisher, which would drop it (and its tracks) with a bare Error::Dropped.
@@ -140,10 +217,10 @@ index 43f9366..282161c 100644
  		}
  		Ok(())
  	}
-diff --git i/rs/moq-srt/src/ts.rs w/rs/moq-srt/src/ts.rs
-index 73a6892..8b33081 100644
---- i/rs/moq-srt/src/ts.rs
-+++ w/rs/moq-srt/src/ts.rs
+diff --git c/rs/moq-srt/src/ts.rs i/rs/moq-srt/src/ts.rs
+index 73a68924a6..8b3308126b 100644
+--- c/rs/moq-srt/src/ts.rs
++++ i/rs/moq-srt/src/ts.rs
 @@ -106,6 +106,22 @@ impl Publisher {
  		})
  	}
