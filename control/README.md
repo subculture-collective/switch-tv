@@ -182,6 +182,27 @@ send heartbeats, so one client address adds at most 200 viewers (set
 `TRUST_PROXY` behind a proxy, or all viewers share its address). They are kept in
 memory: each instance counts on its own, and a restart starts from zero.
 
+## Player QoE
+
+`POST /api/qoe` takes the batches of quality-of-experience events that players
+send ([web/player](../web/player/README.md#qoe)): startup time, rebuffers,
+latency, tier, rung and errors. It needs no session, in `control/qoe`:
+
+- A batch must be JSON with the `application/json` media type, at most 32 KiB
+  and 100 events, with no unknown fields. Each event is checked against its type:
+  known tiers, reasons and error codes, durations of 0 to 1 hour, messages up to
+  500 bytes. One bad event refuses the whole batch with 400.
+- One client address may send 50 batches at once, then 10 a second, enough for
+  about 100 viewers behind it (set `TRUST_PROXY` behind a proxy). Over that it
+  answers 429 with `Retry-After`.
+- A batch that passes is counted by event type and tier and answered with 204.
+  Nothing is stored yet: once a minute `controld` logs the counts since the last
+  log line. Storing them and making metrics of them is issue #28.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `POST /api/qoe` | `session` (32 hex digits), `broadcast`, `events` | 204; 400, 413, 415 or 429 |
+
 ## Relay sessions
 
 The relay accepts only tokens signed with its key ([deploy/relay](../deploy/relay/README.md)).

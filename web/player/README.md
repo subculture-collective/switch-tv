@@ -34,12 +34,14 @@ sized to its width, and starts playing.
 | `on(event, listener)`              | Returns a function that stops listening. A late listener gets the latest value at once                                                                                     |
 | `close()`                          | Stops playback and removes the canvas                                                                                                                                      |
 
-| Event     | Value                                                                                                                                                                                                                                                       |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tier`    | `{ tier, reason }`: `"live"` (MoQ) or `"fallback"` (LL-HLS), and why; once at start and at every change. See [Tiers](#tiers)                                                                                                                                |
-| `rung`    | `{ id, width, height, bitrate }` of the video on screen; before the first picture, of the one selected. Fields the stream does not declare are `undefined`                                                                                                  |
-| `latency` | `{ ms, targetMs }`, twice a second while playing and on screen                                                                                                                                                                                              |
-| `error`   | `{ code, message, fatal }`. `unsupported`: no video rendition this browser can decode. `connection`: no session with the relay; not fatal while the engine is still retrying. A MoQ failure the player falls back from is reported as a tier change instead |
+| Event      | Value                                                                                                                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tier`     | `{ tier, reason }`: `"live"` (MoQ) or `"fallback"` (LL-HLS), and why; once at start and at every change. See [Tiers](#tiers)                                                                                                                                |
+| `rung`     | `{ id, width, height, bitrate }` of the video on screen; before the first picture, of the one selected. Fields the stream does not declare are `undefined`                                                                                                  |
+| `latency`  | `{ ms, targetMs }`, twice a second while playing and on screen. See [Latency](#latency)                                                                                                                                                                     |
+| `startup`  | `{ ms }`, once: from the start until the first picture moves, on whichever tier                                                                                                                                                                             |
+| `rebuffer` | `{ ms }`: a picture that stalled while it should have played moves again, after this long. A switch of tier ends a stall                                                                                                                                    |
+| `error`    | `{ code, message, fatal }`. `unsupported`: no video rendition this browser can decode. `connection`: no session with the relay; not fatal while the engine is still retrying. A MoQ failure the player falls back from is reported as a tier change instead |
 
 ## Tiers
 
@@ -99,8 +101,9 @@ clock readings; this is untested.
 - `rung` is the hls.js level playing, with the size and bitrate the playlist
   declares.
 - `latency.ms` is how far playback trails the newest media the playlist lists
-  (`hls.latency`), and `targetMs` is hls.js's target. On loopback these are
-  1.3–2.4 s; see the [packager](../../services/packager/README.md#latency).
+  (`hls.latency`), held at 2.5 s ([Latency](#latency)). Before the hold, on
+  loopback, it was 1.3–2.4 s; see the
+  [packager](../../services/packager/README.md#latency).
 - `wallClock` is the playlist's `EXT-X-PROGRAM-DATE-TIME` for the picture on
   screen, which the packager sets to the capture time, so chat sync works on this
   tier too.
@@ -131,15 +134,99 @@ A failed renewal is reported as a non-fatal `connection` error and retried after
 
 ## Latency
 
-`ms` is how far the picture on screen trails the live edge: its age against the
-earliest arrival the engine has seen for a frame with that timestamp. It includes
-the player's buffer (`targetMs`). It leaves out capture, encoding, the upload and
+Each engine holds a target latency by playing up to 5% faster or slower, never by
+jumping ([latency.ts](latency.ts)). `targetMs` is that target: 300 ms on MoQ and
+2.5 s on LL-HLS, as section 4.7 of the
+[architecture plan](../../docs/architecture-plan.md) asks. The rate is in
+proportion to the distance from the target, rounded to 1% steps, at the full 5%
+from 200 ms off on MoQ and 500 ms off on LL-HLS. Readings within 25 ms (MoQ) or
+100 ms (LL-HLS) of the target leave the rate alone.
+
+- **LL-HLS** sets `video.playbackRate` between 0.95 and 1.05 twice a second. It
+  speeds up only with at least 1 s buffered ahead, so catching up does not run
+  the buffer dry. hls.js starts and resumes playback at the target
+  (`liveSyncDuration`), and its own rate control, which only speeds up, is off. It
+  does not raise the target after a stall (`liveSyncOnStallIncrease: 0`).
+- **MoQ**: `@moq/watch` 0.6.6 has no playback rate. It presents each frame a set
+  delay after the earliest arrival it has seen for that timestamp. The engine
+  replaces the default delay (`"auto"`, sized from the round trip, about 100 ms on
+  loopback) with a fixed 300 ms, and twice a second shortens or lengthens it by at
+  most 5% of the time that passed, at most 25 ms. That plays the picture up to 5%
+  fast or slow. It does so only while the picture moves, since a stall is not
+  drift. Each change sends the relay a subscription update. How audio sounds
+  while the delay changes has not been checked by ear.
+
+After a stall, MoQ comes back on its own: frames that arrive late are shown as
+soon as they decode, so the picture skips back to the target. LL-HLS plays the
+stalled time back, and catches up at 5% faster: 20 s per second behind.
+
+`make e2e` checks both in [web/e2e/fallback.spec.ts](../e2e/fallback.spec.ts)
+(Kvant, 2026-12-05, one run each):
+
+| Tier   | Injected stall                                                         | Result                                                                                            |
+| ------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| MoQ    | The relay cut off for 2 s                                              | Latency peaked at 2.0 s, and was within 50 ms of 300 ms 1.9 s after the relay returned            |
+| LL-HLS | Every LL-HLS request held until the video had waited 2 s; 2.5 s in all | 4.9 s behind afterwards, within 200 ms of 2.5 s 53 s later. The rate stayed between 1.00 and 1.05 |
+
+### What the reading measures
+
+On MoQ, `ms` is how far the picture on screen trails the live edge: its age
+against the earliest arrival the engine has seen for a frame with that
+timestamp. It includes the player's delay. It leaves out capture, encoding, the upload and
 the network's one-way delay, so it is not glass-to-glass time; `wallClock` gives
 that.
 
-On loopback on 2026-12-04, against the burned-in clock of
-`spikes/s1-impairment/publish-barcode.sh`, median readings of 90–121 ms went with
-median glass-to-glass times of 109–141 ms (six 15 s runs, muted and audible).
+On loopback on 2026-12-04, with the `"auto"` delay used before the 300 ms hold,
+against the burned-in clock of `spikes/s1-impairment/publish-barcode.sh`, median
+readings of 90–121 ms went with median glass-to-glass times of 109–141 ms (six
+15 s runs, muted and audible). The hold adds about 200 ms to both on loopback;
+this was not measured again.
+
+## QoE
+
+`reportQoE(player, { url, broadcast })` sends the player's events to the
+control plane's collector (`POST /api/qoe`, [control](../../control/README.md#player-qoe))
+until the function it returns is called. The watch page calls it right after
+`createPlayer`, so it sees the start. Each request is a batch:
+
+```json
+{
+  "session": "32 hex digits, new for each player",
+  "broadcast": "alice.hang",
+  "events": [
+    { "t": 1733270400000, "type": "tier", "tier": "live", "reason": "start" },
+    {
+      "t": 1733270400100,
+      "type": "rung",
+      "tier": "live",
+      "rung": "720p",
+      "width": 1280,
+      "height": 720,
+      "bitrate": 3000000
+    },
+    { "t": 1733270400800, "type": "startup", "tier": "live", "ms": 800 },
+    { "t": 1733270405000, "type": "latency", "tier": "live", "ms": 304, "target_ms": 300 },
+    { "t": 1733270409000, "type": "rebuffer", "tier": "live", "ms": 1500 },
+    {
+      "t": 1733270409000,
+      "type": "error",
+      "tier": "live",
+      "code": "connection",
+      "message": "no session with the relay",
+      "fatal": false
+    }
+  ]
+}
+```
+
+- `t` is Unix milliseconds by the viewer's clock, and `tier` the tier at the time.
+- `latency` is the latest reading every 5 s while playing, not every reading.
+- A rebuffer counts from when the player notices the stall: on MoQ, after the
+  picture has held for 500 ms, so a 2 s stall reports about 1.5 s.
+- Batches go every 10 s, or at once when 50 events have gathered. When the page
+  is hidden or closed, what is left goes as a beacon. A batch that fails is
+  dropped, and at most 200 events wait.
+- Error messages are cut to 200 characters.
 
 ## Wall clock
 

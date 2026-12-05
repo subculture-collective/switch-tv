@@ -145,6 +145,10 @@ engine, the LL-HLS engine (hls.js) and the tier selection above. `@moq/watch`
 picks the rung; the player adds a way to finish a switch down over a link too slow
 for the current rung. "Repeated stalls" is three within 30 s, or one of 2 s, and
 MoQ is tried again after 10 s, doubling to every 5 minutes.
+Latency control holds 300 ms on MoQ (by moving `@moq/watch`'s delay, which has no
+playback rate) and 2.5 s on LL-HLS (through the video's playback rate), up to 5%
+either way. Players send QoE events in batches to `POST /api/qoe` in `controld`,
+which checks and counts them; storing them is issue #28.
 
 ### 4.8 Chat and live events
 
