@@ -169,6 +169,7 @@ which checks and counts them; storing them is issue #28.
 - Session broker: issues MoQ relay tokens, CDN URLs and Stage room tokens; picks vendor and region.
 - Viewer counts: players send a heartbeat every 30 s; counts are aggregated per stream in Redis or ClickHouse. Built for the homelab MVP: counts are kept in memory in `controld`, one instance only.
 - VOD and clips: the packager also writes CMAF chunks to object storage; a recording is a playlist over them. Clips are byte ranges of the same files.
+  - **Storage (spike S8, 2026-12-05, awaiting the owner's decision):** Cloudflare R2 is proposed, with every rendition kept for 30 days. A 3-hour 1080p stream takes 16.8 GB. `moq export archive` records neither the transcoder's rungs nor CMAF, so recording needs its own service. See [spikes/s8-recording-storage](../spikes/s8-recording-storage/README.md).
 
 ### 4.10 Observability
 
@@ -289,11 +290,13 @@ Open:
 
 1. **Budget** per 1,000 viewer-hours is unknown. Phase 1 measures real bitrates and fallback rates; use those to price phase 3 before committing to relay hardware or CDN contracts.
 2. **Restricted streams outside the LAN:** Cloudflare's tokens cannot limit a viewer to one stream. Either only public streams go through it, or we ask Cloudflare for finer scopes.
+3. **Recording storage and retention:** S8 proposes a Cloudflare R2 bucket, every rendition, 30 days, under $10 a month at one 3-hour stream a day. See [spikes/s8-recording-storage](../spikes/s8-recording-storage/README.md#what-the-owner-must-decide-or-provide).
 
 ## 10. Sources
 
 - MoQ production status and outlook: [Fora Soft, MoQ production status 2026](https://www.forasoft.com/blog/article/media-over-quic-moq-streaming-2026); [Fora Soft, MoQ architecture and status](https://www.forasoft.com/learn/video-streaming/articles-streaming/media-over-quic-moq) (vendor sources; figures unverified)
 - Cloudflare MoQ: [MoQ launch post](https://blog.cloudflare.com/moq/), [provisioned relays API](https://blog.cloudflare.com/moq-relays/), [docs](https://developers.cloudflare.com/moq/index.md), [feature matrix](https://developers.cloudflare.com/moq/feature-matrix/), [API use and tokens](https://developers.cloudflare.com/moq/use-the-api/), [Realtime pricing](https://developers.cloudflare.com/realtime/pricing/)
 - moq-dev stack: [repository](https://github.com/moq-dev/moq), [docs](https://doc.moq.dev/), [OBS plugin](https://doc.moq.dev/bin/obs), [MoQBS post](https://moq.dev/blog/moqbs), [draft-lcurley-moq-lite-04](https://www.ietf.org/archive/id/draft-lcurley-moq-lite-04.html)
+- Object storage (S8, 2026-12-05): [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Backblaze B2 pricing](https://www.backblaze.com/cloud-storage/pricing), [Hetzner Object Storage](https://www.hetzner.com/storage/object-storage/); the rest are listed in [spikes/s8-recording-storage](../spikes/s8-recording-storage/README.md#options)
 - IETF formats: [draft-ietf-moq-msf](https://www.ietf.org/archive/id/draft-ietf-moq-msf-01.html), [draft-ietf-moq-cmsf](https://datatracker.ietf.org/doc/html/draft-ietf-moq-cmsf/), [draft-einarsson-moq-locmaf](https://datatracker.ietf.org/doc/html/draft-einarsson-moq-locmaf)
 - Browser support: [Safari 26.4 (9to5Mac)](https://9to5mac.com/2026/03/24/apple-details-safari-26-4-with-44-new-features-191-bug-fixes-more/), [Can I use: WebTransport](https://caniuse.com/mdn-api_webtransport), [WebTransport Baseline (WebRTC.ventures)](https://webrtc.ventures/2026/04/webtransport-is-now-baseline-what-it-means-for-real-time-media/)
