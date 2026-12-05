@@ -16,6 +16,7 @@ page lists the live channels with their viewer counts.
 | `web/` | TypeScript web app (watch, directory, account and chat pages), the [player component](web/player/README.md) and the [chat panel](web/chat/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
 | `deploy/control/` | Local runner for Postgres and `controld` |
+| `tools/load/` | [Load test](tools/load/README.md): synthetic viewers on both tiers, with a report |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
 | `spikes/` | Time-boxed experiments |
 
@@ -81,9 +82,10 @@ but its viewer heartbeats fail and the web server logs a proxy error for each.
 ## Check
 
 ```sh
-make check   # format check, lint and tests: Rust, Go, TypeScript
+make check   # format check, lint and tests: Rust, Go, TypeScript, the load test
 make e2e     # starts the stack, ingest and chat; checks them in headless Chromium
 make e2e-transcode   # checks the rendition ladder; needs a hardware H.264 encoder
+make load            # 10 streams and 1,000 synthetic viewers on MoQ and LL-HLS, with a report
 make load-chat       # 50 chat messages a second to 1,000 connections, for a minute
 make fmt     # apply formatters
 ```
@@ -106,6 +108,7 @@ GitHub Actions runs `make check` and `make e2e`.
 |---|---|---|
 | moq-relay, built from source | moq-dev `650aae7` (unreleased, 2026-12-04) plus one patch | `scripts/install-moq.sh` |
 | moq-cli, the `moq` command, built from source with `transcode` | moq-dev `650aae7` plus one patch | `scripts/install-moq.sh` |
+| `moq-net`, `moq-tokio`, `hang`, in the load test's viewer | moq-dev `650aae7` | `tools/load/viewer/Cargo.toml` |
 | `@moq/watch` (player) | 0.6.6, the latest release | `web/package.json` |
 | `@moq/hang`, `@moq/net` (via `@moq/watch`) | 0.5.4, 0.4.8 | `web/package-lock.json` |
 

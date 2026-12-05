@@ -1,0 +1,23 @@
+[package]
+name = "switch-tv-load-viewer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own: it builds against the moq-dev crates, which the services
+# workspace does not need.
+[workspace]
+
+# The revision scripts/install-moq.sh builds the relay from; upgrade them together
+# (load.test.mjs checks that they match).
+[dependencies]
+anyhow = "1"
+hang = { git = "https://github.com/moq-dev/moq.git", rev = "650aae78153aace7a8d13f2a297ea02b9cdb9ffa", features = ["async"] }
+moq-net = { git = "https://github.com/moq-dev/moq.git", rev = "650aae78153aace7a8d13f2a297ea02b9cdb9ffa", features = ["async"] }
+moq-tokio = { git = "https://github.com/moq-dev/moq.git", rev = "650aae78153aace7a8d13f2a297ea02b9cdb9ffa", default-features = false }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+url = "2"
+
+# As in moq-dev's own workspace, whose [patch] a git dependency does not inherit.
+[patch.crates-io]
+kio = { git = "https://github.com/moq-dev/moq.git", rev = "650aae78153aace7a8d13f2a297ea02b9cdb9ffa" }

@@ -1,5 +1,6 @@
 /.tools/
 /services/target/
+/tools/load/viewer/target/
 node_modules/
 dist/
 /web/test-results/
