@@ -7,7 +7,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { expect, type Page, test } from "@playwright/test";
 import type { Player } from "../player/index.ts";
-import { signUp } from "./accounts.ts";
+import { signUp, unique } from "./accounts.ts";
 import { barcodeArgs } from "./publish-barcode.ts";
 import { control, streams, subscribeUrl } from "./stack.ts";
 
@@ -74,10 +74,10 @@ for (const latencyMs of [120, 3000]) {
     await probe.context().close();
 
     // The channel keeps history across runs, so this run's messages carry a tag.
-    const tag = `sync-${Date.now()}`;
+    const tag = `sync-${unique()}`;
     await page.evaluate(watchChat, { tag, module: "/e2e/burned.ts" });
     const sender = await (await browser.newContext()).newPage();
-    const senderName = `sender_${Date.now()}`;
+    const senderName = `sender_${unique()}`;
     await signUp(sender, senderName);
     await sender.goto(`${control.webUrl}/chat.html?broadcast=${name}`);
     await expect(sender.getByRole("status")).toHaveText(`joined chat:${name} as ${senderName}`);

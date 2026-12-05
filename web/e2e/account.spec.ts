@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { lastMailTo, type Mail } from "./accounts.ts";
+import { lastMailTo, type Mail, unique } from "./accounts.ts";
 import { control } from "./stack.ts";
 
 test("sign up by email, add a passkey, and sign in with it", async ({ page }) => {
@@ -17,7 +17,7 @@ test("sign up by email, add a passkey, and sign in with it", async ({ page }) =>
     },
   });
 
-  const name = `e2e_${Date.now()}`;
+  const name = `e2e_${unique()}`;
   const email = `${name}@example.com`;
   const password = "correct horse battery";
   const status = page.getByRole("status");

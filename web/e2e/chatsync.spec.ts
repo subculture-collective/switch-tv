@@ -2,7 +2,7 @@
 // wallclock.spec.ts compares the display time with a clock burned into the video.
 import { expect, type Page, test } from "@playwright/test";
 import { MAX_HOLD_MS } from "../chat/hold.ts";
-import { signUp } from "./accounts.ts";
+import { signUp, unique } from "./accounts.ts";
 import { expectPlaying } from "./player.ts";
 import { control } from "./stack.ts";
 
@@ -21,7 +21,7 @@ async function send(page: Page, text: string): Promise<void> {
 const message = (page: Page, text: string) => page.locator("#chat-log li", { hasText: text });
 
 test("with no video, the watch page shows messages at once", async ({ page }) => {
-  const run = Date.now();
+  const run = unique();
   const tag = `no-video-${run}`;
   await watch(page, `${tag}.hang`, `novideo_${run}`);
   await send(page, tag);
@@ -29,7 +29,7 @@ test("with no video, the watch page shows messages at once", async ({ page }) =>
 });
 
 test("a paused picture holds new messages until play, or until the cap", async ({ page }) => {
-  const run = Date.now();
+  const run = unique();
   const tag = `paused-${run}`;
   await watch(page, "test.hang", `paused_${run}`);
   await expectPlaying(page, 1280, 720);

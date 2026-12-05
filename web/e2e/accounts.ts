@@ -23,6 +23,17 @@ export async function lastMailTo(address: string): Promise<Mail | undefined> {
 }
 
 /** Makes a confirmed account with this role and signs the page's browser in to it. */
+/**
+ * A short token for account and stream names that differs between test copies started
+ * in the same millisecond, such as under `--repeat-each` with several workers.
+ */
+export function unique(): string {
+  const random = Math.floor(Math.random() * 36 ** 4)
+    .toString(36)
+    .padStart(4, "0");
+  return `${Date.now().toString(36)}${random}`;
+}
+
 export async function signUp(page: Page, name: string, role = "viewer"): Promise<void> {
   const email = `${name}@example.com`;
   const sent = await page.request.post(`${webUrl}/api/auth/sign-up`, {

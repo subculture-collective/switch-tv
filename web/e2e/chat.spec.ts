@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { Centrifuge } from "centrifuge";
-import { signUp } from "./accounts.ts";
+import { signUp, unique } from "./accounts.ts";
 import { chat, control } from "./stack.ts";
 
 async function open(browser: Browser): Promise<Page> {
@@ -69,7 +69,7 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   browser,
 }) => {
   // A channel and accounts of its own, so earlier runs' history does not show up.
-  const run = Date.now();
+  const run = unique();
   const broadcast = `chat-${run}.hang`;
   const alice = await join(browser, broadcast, `alice_${run}`);
   const bob = await join(browser, broadcast, `bob_${run}`);
