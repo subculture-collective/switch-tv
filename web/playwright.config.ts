@@ -9,6 +9,7 @@ import {
   relayAuth,
   relayToken,
   relayUrl,
+  stage,
   streams,
   webUrl,
 } from "./e2e/stack.ts";
@@ -24,7 +25,10 @@ export default defineConfig({
   timeout: 60_000,
   use: { ...devices["Desktop Chrome"], baseURL: webUrl },
   projects: [
-    { name: "main", testIgnore: ["hls.spec.ts", "fallback.spec.ts", "wallclock.spec.ts"] },
+    {
+      name: "main",
+      testIgnore: ["hls.spec.ts", "fallback.spec.ts", "wallclock.spec.ts", "stage.spec.ts"],
+    },
     // Every copy publishes to the one clock stream, so `--repeat-each` must not run two at once.
     { name: "wallclock", testMatch: "wallclock.spec.ts", workers: 1 },
     // They encode streams of their own, and beside them the tests that read a clock
@@ -33,6 +37,18 @@ export default defineConfig({
       name: "llhls",
       testMatch: ["hls.spec.ts", "fallback.spec.ts"],
       dependencies: ["main", "wallclock"],
+    },
+    // Three browsers encoding 720p video each, and a latency limit, so it runs last.
+    // Chromium's fake devices stand in for a camera and a microphone.
+    {
+      name: "stage",
+      testMatch: "stage.spec.ts",
+      dependencies: ["llhls"],
+      use: {
+        launchOptions: {
+          args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+        },
+      },
     },
   ],
   webServer: [
@@ -109,10 +125,19 @@ export default defineConfig({
         RELAY_SIGNING_KEY: relayAuth.signingKey,
         RELAY_URL: relayUrl,
         RELAY_TOKEN_TTL: `${relayAuth.viewerTtlSeconds}s`,
+        // The API key and secret are deploy/stage/dev.sh's defaults.
+        LIVEKIT_URL: stage.url,
       },
       url: control.healthUrl,
       // The first run compiles controld and downloads Postgres.
       timeout: 180_000,
+      gracefulShutdown,
+      stdout: "pipe",
+    },
+    {
+      command: "../deploy/stage/dev.sh",
+      env: { STAGE_PORT: String(stage.port) },
+      url: stage.healthUrl,
       gracefulShutdown,
       stdout: "pipe",
     },

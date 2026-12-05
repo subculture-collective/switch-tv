@@ -7,7 +7,8 @@ stream's chat beside it held to the frame on screen. Signed-in users chat, with
 moderation. A transcoder publishes a rendition ladder for each stream, and a
 packager serves it as LL-HLS too. Users can sign up, sign in with a password or a
 passkey, and hold a role. Streamers go live with a stream key, and a directory
-page lists the live channels with their viewer counts.
+page lists the live channels with their viewer counts. A streamer can invite guests
+into a LiveKit room to talk with them on camera.
 
 | Directory | Contents |
 |---|---|
@@ -16,6 +17,7 @@ page lists the live channels with their viewer counts.
 | `web/` | TypeScript web app (watch, directory, account and chat pages), the [player component](web/player/README.md) and the [chat panel](web/chat/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
 | `deploy/control/` | Local runner for Postgres and `controld` |
+| `deploy/stage/` | [Stage rooms](deploy/stage/README.md): LiveKit config, unit and install script for Kvant, local runner |
 | `tools/load/` | [Load test](tools/load/README.md): synthetic viewers on both tiers, with a report |
 | `deploy/probe/` | The [probe](deploy/monitoring/README.md#probes-and-alerts) that plays a test stream all day, for the alerts |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
@@ -79,6 +81,10 @@ For accounts, run `make control` in another terminal and open
 counts are on <http://localhost:5180/directory.html>. See
 [control](control/README.md). Without `make control` the watch page still plays,
 but its viewer heartbeats fail and the web server logs a proxy error for each.
+
+To try a Stage room, run `make stage` and `make control` in two more terminals, make
+an account a streamer (above) and open <http://localhost:5180/stage.html>. Invite
+links open the same page. See [deploy/stage](deploy/stage/README.md).
 
 ## Check
 

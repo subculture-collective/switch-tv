@@ -100,7 +100,7 @@ type env struct {
 	service *auth.Service
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T, configure ...func(*auth.Config)) *env {
 	t.Helper()
 	ctx := t.Context()
 	name := fmt.Sprintf("test_%d", databases.Add(1))
@@ -120,7 +120,11 @@ func newEnv(t *testing.T) *env {
 	t.Cleanup(db.Close)
 
 	mail := &mailbox{}
-	service, err := auth.New(db, auth.Config{PublicURL: "https://localhost", Mailer: mail})
+	cfg := auth.Config{PublicURL: "https://localhost", Mailer: mail}
+	for _, f := range configure {
+		f(&cfg)
+	}
+	service, err := auth.New(db, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

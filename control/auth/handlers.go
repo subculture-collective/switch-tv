@@ -61,6 +61,10 @@ func (s *Service) Handler() http.Handler {
 	streamer := s.require(Streamer, Admin)
 	mux.Handle("GET /api/stream-key", streamer(s.getStreamKey))
 	mux.Handle("POST /api/stream-key", streamer(s.newStreamKey))
+	mux.Handle("POST /api/stage/room", streamer(s.openStage))
+	mux.Handle("POST /api/stage/invites", streamer(s.newStageInvite))
+	mux.Handle("DELETE /api/stage/invites", streamer(s.revokeStageInvites))
+	mux.HandleFunc("POST /api/stage/join", s.joinStage)
 
 	mux.Handle("GET /api/moderation/users/{name}", s.require(Moderator, Admin)(s.lookupUser))
 	mux.Handle("GET /api/admin/users", s.require(Admin)(s.listUsers))

@@ -71,6 +71,9 @@ type Config struct {
 	// ChatTokenSecret signs the tokens that connect a signed-in user to chat.
 	// The chat gateways hold the same secret. Without it there are no tokens.
 	ChatTokenSecret []byte
+	// Stage is the LiveKit server for Stage rooms. Without it the stage
+	// endpoints answer 503.
+	Stage StageConfig
 }
 
 // Service serves the account endpoints.
@@ -101,6 +104,9 @@ func New(db *pgxpool.Pool, cfg Config) (*Service, error) {
 	}
 	if n := len(cfg.ChatTokenSecret); n > 0 && n < chattoken.MinSecretBytes {
 		return nil, fmt.Errorf("chat token secret: %d bytes, need at least %d", n, chattoken.MinSecretBytes)
+	}
+	if err := cfg.Stage.check(); err != nil {
+		return nil, err
 	}
 	cfg.SessionTTL = cmp.Or(cfg.SessionTTL, DefaultSessionTTL)
 	origin := public.Scheme + "://" + public.Host
@@ -239,9 +245,10 @@ func (s *Service) consumeLink(ctx context.Context, token, purpose string) (strin
 	return userID, err
 }
 
-// PruneExpired deletes expired sessions, links and passkey challenges.
+// PruneExpired deletes expired sessions, links, passkey challenges and stage
+// invites.
 func (s *Service) PruneExpired(ctx context.Context) error {
-	for _, table := range []string{"sessions", "email_tokens", "webauthn_challenges"} {
+	for _, table := range []string{"sessions", "email_tokens", "webauthn_challenges", "stage_invites"} {
 		if _, err := s.db.Exec(ctx, "DELETE FROM "+table+" WHERE expires_at <= now()"); err != nil {
 			return fmt.Errorf("prune %s: %w", table, err)
 		}

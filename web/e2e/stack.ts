@@ -19,6 +19,8 @@ const controlPort = port("E2E_CONTROL_PORT", 4502);
 const hlsPort = port("E2E_HLS_PORT", controlPort + 8);
 // The RTMP port of the stream streamkey.spec.ts uses, above the packagers' ports.
 const rtmpPort = port("E2E_RTMP_PORT", controlPort + 15);
+// Two ports from here up: LiveKit's signalling (TCP) and its WebRTC media (UDP), for stage.spec.ts.
+const stagePort = port("E2E_STAGE_PORT", controlPort + 16);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
@@ -45,6 +47,13 @@ export const control = {
   mailDir: path.resolve(import.meta.dirname, `../../.tools/control/e2e-mail-${controlPort}`),
   webUrl: signedInUrl,
   accountUrl: `${signedInUrl}/account.html`,
+};
+
+// The local LiveKit server that hosts Stage rooms (deploy/stage/dev.sh).
+export const stage = {
+  port: stagePort,
+  url: `ws://127.0.0.1:${stagePort}`,
+  healthUrl: `http://127.0.0.1:${stagePort}/`,
 };
 
 /** A stream packaged as LL-HLS by its own packager, which listens from `firstPort` up. */
