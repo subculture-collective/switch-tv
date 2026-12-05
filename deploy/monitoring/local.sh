@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs Prometheus and Grafana on loopback with the switch-tv dashboard, to try
-# the metrics on a local stack. Both run as pinned containers on the host network
+# Runs Prometheus and Grafana on loopback with the switch-tv dashboards, to try
+# them on a local stack. Both run as pinned containers on the host network
 # and keep nothing: Ctrl-C removes them. See README.md here.
 #
 # Usage: local.sh COMPONENT=HOST:PORT...
@@ -12,6 +12,8 @@
 #   TEXTFILE_DIR     a transcode.sh TRANSCODE_METRICS_DIR; node-exporter then
 #                    serves it on 127.0.0.1:NODE_EXPORTER_PORT  default none
 #   NODE_EXPORTER_PORT                                         default 4652
+#   QOE_DB           HOST:PORT of a local control plane's Postgres, for the
+#                    per-stream QoE dashboard                 default none
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -19,6 +21,7 @@ prometheus_port="${PROMETHEUS_PORT:-4650}"
 grafana_port="${GRAFANA_PORT:-4651}"
 node_port="${NODE_EXPORTER_PORT:-4652}"
 textfile="${TEXTFILE_DIR:-}"
+qoe_db="${QOE_DB:-}"
 
 prometheus_image=prom/prometheus:v3.16.0
 grafana_image=grafana/grafana:13.3.1
@@ -26,6 +29,10 @@ node_image=prom/node-exporter:v1.12.1
 
 (($#)) || {
   echo "usage: local.sh COMPONENT=HOST:PORT..." >&2
+  exit 2
+}
+[[ -z "$qoe_db" || "$qoe_db" =~ ^[A-Za-z0-9.-]+:[0-9]+$ ]] || {
+  echo "monitoring: want QOE_DB=HOST:PORT, got '$qoe_db'" >&2
   exit 2
 }
 
@@ -64,6 +71,18 @@ apiVersion: 1
 datasources:
   - { name: Prometheus, type: prometheus, uid: prometheus, url: "http://127.0.0.1:$prometheus_port", isDefault: true }
 YAML
+if [[ -n "$qoe_db" ]]; then
+  # The login of the throwaway database `make control` runs.
+  cat >>"$work/datasources/prometheus.yml" <<YAML
+  - name: QoE
+    type: grafana-postgresql-datasource
+    uid: qoe
+    url: "$qoe_db"
+    user: postgres
+    jsonData: { database: postgres, sslmode: disable }
+    secureJsonData: { password: postgres }
+YAML
+fi
 cat >"$work/dashboards/switch-tv.yml" <<YAML
 apiVersion: 1
 providers:
@@ -97,6 +116,7 @@ run grafana \
   -e GF_PATHS_DATA=/tmp/grafana "$grafana_image"
 
 echo "monitoring: Prometheus at http://127.0.0.1:$prometheus_port, dashboard at http://127.0.0.1:$grafana_port/d/switch-tv (Ctrl-C stops both)"
+[[ -z "$qoe_db" ]] || echo "monitoring: QoE per stream at http://127.0.0.1:$grafana_port/d/switch-tv-qoe"
 while docker inspect "${names[@]}" >/dev/null 2>&1; do sleep 2; done
 echo "monitoring: a container stopped; removing the rest" >&2
 exit 1

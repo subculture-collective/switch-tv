@@ -172,7 +172,7 @@ which checks and counts them; storing them is issue #28.
 
 ### 4.10 Observability
 
-- QoE events from players: startup time, rebuffer ratio, current latency, tier, rung, errors. Send them to ClickHouse; use CMCD headers on the LL-HLS path.
+- QoE events from players: startup time, rebuffer ratio, current latency, tier, rung, errors. Send them to ClickHouse; use CMCD headers on the LL-HLS path. Built for the homelab MVP: they are kept in Postgres and Prometheus, with Grafana dashboards ([deploy/monitoring](../deploy/monitoring/README.md)); no ClickHouse or CMCD.
 - Server metrics: Prometheus for ingest, transcode, relays, origin, chat gateways.
 - Dashboards per tier: share of viewers on MoQ versus LL-HLS, and why viewers fell back. That share is the main signal for how far MoQ can be trusted.
 - Synthetic viewers in each region that play a test stream all day and alert on latency or failures.

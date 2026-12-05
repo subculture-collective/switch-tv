@@ -49,11 +49,14 @@ check-rust:
 	cd services && cargo clippy --workspace --all-targets --locked -- -D warnings
 	cd services && cargo test --workspace --locked
 
+# The dashboard test reads deploy/monitoring, outside the Go module, so a cached
+# result of it could be stale.
 check-go:
 	scripts/install-chat.sh
 	cd control && unformatted="$$(gofmt -l .)" && { [ -z "$$unformatted" ] || { echo "gofmt needed: $$unformatted"; exit 1; }; }
 	cd control && go vet ./...
 	cd control && go test ./...
+	cd control && go test -count=1 -run '^TestDashboard' ./qoe
 
 check-transcode:
 	node --test services/transcode/transcode.test.mjs

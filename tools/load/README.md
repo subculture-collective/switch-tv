@@ -86,7 +86,8 @@ make load LOAD_ARGS="--control http://127.0.0.1:4810 --metrics"
 ```
 
 With `--metrics`, [deploy/monitoring/local.sh](../../deploy/monitoring/local.sh)
-can scrape the run: `local.sh relay=127.0.0.1:4806 packager=127.0.0.1:4807 control=127.0.0.1:4813`.
+can scrape the run and show its QoE per stream:
+`QOE_DB=127.0.0.1:4812 local.sh relay=127.0.0.1:4806 packager=127.0.0.1:4807 control=127.0.0.1:4813`.
 
 ## The figures
 
