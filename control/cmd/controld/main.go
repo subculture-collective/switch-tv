@@ -1,0 +1,108 @@
+// Command controld runs the control plane's account API.
+//
+//	controld                    serve
+//	controld set-role EMAIL ROLE  give an account a role, such as the first admin
+//
+// Configuration is read from the environment; see control/README.md.
+package main
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/subculture-collective/switch-tv/control/auth"
+)
+
+func main() {
+	ctx := context.Background()
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		log.Fatal("set DATABASE_URL")
+	}
+	db, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	defer db.Close()
+	migrateCtx, cancel := context.WithTimeout(ctx, time.Minute)
+	// Postgres may still be starting, as in a fresh deployment.
+	for db.Ping(migrateCtx) != nil && migrateCtx.Err() == nil {
+		time.Sleep(time.Second)
+	}
+	err = auth.Migrate(migrateCtx, db)
+	cancel()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if len(os.Args) > 1 {
+		if len(os.Args) != 4 || os.Args[1] != "set-role" {
+			log.Fatal("usage: controld [set-role EMAIL ROLE]")
+		}
+		if err := auth.SetRole(ctx, db, os.Args[2], auth.Role(os.Args[3])); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	cfg, err := config()
+	if err != nil {
+		log.Fatal(err)
+	}
+	service, err := auth.New(db, cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	go func() {
+		for range time.Tick(time.Hour) {
+			if err := service.PruneExpired(ctx); err != nil {
+				log.Print(err)
+			}
+		}
+	}()
+
+	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
+	server := &http.Server{Addr: addr, Handler: service.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	log.Printf("control plane on %s for %s", addr, cfg.PublicURL)
+	log.Fatal(server.ListenAndServe())
+}
+
+func config() (auth.Config, error) {
+	cfg := auth.Config{PublicURL: cmp.Or(os.Getenv("PUBLIC_URL"), "http://localhost:5180")}
+	if ttl := os.Getenv("SESSION_TTL"); ttl != "" {
+		d, err := time.ParseDuration(ttl)
+		if err != nil || d <= 0 {
+			return cfg, fmt.Errorf("SESSION_TTL %q: need a duration such as 336h", ttl)
+		}
+		cfg.SessionTTL = d
+	}
+	if trust := os.Getenv("TRUST_PROXY"); trust != "" {
+		b, err := strconv.ParseBool(trust)
+		if err != nil {
+			return cfg, fmt.Errorf("TRUST_PROXY %q: need true or false", trust)
+		}
+		cfg.TrustProxy = b
+	}
+	switch key, dir := os.Getenv("BREVO_API_KEY"), os.Getenv("MAIL_DIR"); {
+	case key != "":
+		cfg.Mailer = &auth.Brevo{
+			BaseURL:  cmp.Or(os.Getenv("BREVO_BASE_URL"), "https://api.brevo.com/v3"),
+			APIKey:   key,
+			From:     cmp.Or(os.Getenv("MAIL_FROM"), "info@subcult.tv"),
+			FromName: cmp.Or(os.Getenv("MAIL_FROM_NAME"), "switch-tv"),
+		}
+	case dir != "":
+		cfg.Mailer = &auth.DirMailer{Dir: dir}
+	default:
+		return cfg, fmt.Errorf("set BREVO_API_KEY to send email, or MAIL_DIR to write it to files")
+	}
+	return cfg, nil
+}

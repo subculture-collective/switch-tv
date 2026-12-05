@@ -1,4 +1,6 @@
 // The e2e run starts its own stack, on other ports than `make dev` so both can run.
+import path from "node:path";
+
 const port = (name: string, fallback: number) => Number(process.env[name] ?? fallback);
 
 const relayPort = port("E2E_RELAY_PORT", 4490);
@@ -7,6 +9,8 @@ const webPort = port("E2E_WEB_PORT", 5190);
 const ingestPort = port("E2E_INGEST_PORT", 4491);
 // Three ports from here up: nats-server, the chat gateway and the chat service.
 const chatPort = port("E2E_CHAT_PORT", 4499);
+// Two ports from here up: controld and its Postgres.
+const controlPort = port("E2E_CONTROL_PORT", 4502);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
@@ -15,6 +19,16 @@ export const chat = {
   ports: { nats: chatPort, gateway: chatPort + 1, service: chatPort + 2 },
   gatewayUrl: `ws://127.0.0.1:${chatPort + 1}/connection/websocket`,
   healthUrl: `http://127.0.0.1:${chatPort + 1}/health`,
+};
+
+export const control = {
+  ports: { api: controlPort, db: controlPort + 1 },
+  apiUrl: `http://127.0.0.1:${controlPort}`,
+  healthUrl: `http://127.0.0.1:${controlPort}/healthz`,
+  // Where controld writes the emails it would send.
+  mailDir: path.resolve(import.meta.dirname, `../../.tools/control/e2e-mail-${controlPort}`),
+  // Browsers refuse passkeys on an IP address, so the account page is opened on localhost.
+  accountUrl: `http://localhost:${webPort}/account.html`,
 };
 
 function stream(name: string, index: number) {

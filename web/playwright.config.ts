@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { chat, ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
+import { chat, control, ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
 
 // SIGTERM lets the scripts stop their children; the default SIGKILL would orphan them.
 const gracefulShutdown = { signal: "SIGTERM", timeout: 10_000 } as const;
@@ -16,6 +16,7 @@ export default defineConfig({
         RELAY_PORT: String(ports.relay),
         WEB_PORT: String(ports.web),
         VITE_CHAT_URL: chat.gatewayUrl,
+        CONTROL_URL: control.apiUrl,
       },
       url: webUrl,
       gracefulShutdown,
@@ -40,6 +41,22 @@ export default defineConfig({
       url: chat.healthUrl,
       // The first run compiles the chat service.
       timeout: 120_000,
+      gracefulShutdown,
+      stdout: "pipe",
+    },
+    {
+      command: "../deploy/control/dev.sh",
+      env: {
+        CONTROL_PORT: String(control.ports.api),
+        CONTROL_DB_PORT: String(control.ports.db),
+        // A temporary database for each run.
+        CONTROL_DB_DIR: "",
+        CONTROL_MAIL_DIR: control.mailDir,
+        WEB_PORT: String(ports.web),
+      },
+      url: control.healthUrl,
+      // The first run compiles controld and downloads Postgres.
+      timeout: 180_000,
       gracefulShutdown,
       stdout: "pipe",
     },
