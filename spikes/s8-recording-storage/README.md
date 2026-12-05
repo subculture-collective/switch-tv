@@ -43,7 +43,8 @@ The sources were encoded as a streamer would send them: x264, 6 Mbps constant bi
 - Container overhead is under 1% on video that has real content, and 7% on audio, which has a fragment about every 0.17 s.
 - The ladder depends on the source's bitrate: a rung at or above it is not made. In one trial, unpadded still bars arrived at 172 kbps and the ladder listed no rungs at all.
 - In the 5-minute run the host's load average went from 28 to 112, mostly from other jobs. Every 30 fps rung kept 30 frames a second; the 60 fps rungs averaged 59.8.
-- The rung recordings of the noisy sources began 1 s after the source's, and 3 s after it in a shorter trial.
+- The rung recordings of the noisy sources began 1 s after the source's, and 3 s after it in a shorter trial. They also held 1 to 11 s less media than the source file recorded alongside, in most runs about 10 s, which is the export's `--max-delay`. The cause was not investigated. The rates above are per second of media, so it does not change them.
+- The 5-minute run used `main` at `1576157`. A 40 s run after rebasing onto `c04b6de` gave the same rates for the noisy sources within 1%.
 
 ## Retention cost
 
@@ -127,9 +128,9 @@ The pinned `moq` has `export archive`, which records broadcasts to a directory o
 | It does not write CMAF                             | It stores frames in its own object format, cut about every 2 s (47 video objects for about 90 s). `import archive` replays them over MoQ                                                                                                                    |
 | It needs create-only writes                        | The [pinned docs](https://github.com/moq-dev/moq/blob/650aae78153aace7a8d13f2a297ea02b9cdb9ffa/doc/concept/archives.md) say the CLI always sends `If-None-Match: *`, and that B2 refuses it. The docs also say tracks served only on request are not listed |
 
-So #63 should have its own recorder that reads the catalogs, subscribes to each rendition by name, writes CMAF segments of about 4 s, and uploads them. [measure.mjs](measure.mjs) already does the subscribing with `moq export fmp4`.
+So #63 should have its own recorder that reads the catalogs, subscribes to each rendition by name, writes CMAF segments of about 4 s, and uploads them. [services/packager](../../services/packager/README.md) already reads every rendition this way, with `moq export fmp4`, to serve LL-HLS, and [measure.mjs](measure.mjs) records with the same command. The recorder should also check that no rendition is cut short when a stream ends.
 
-Recording the rungs keeps them encoding for the whole stream, viewers or not. No second encode is added, but every recorded stream then uses a full ladder of the iGPU, which spike S3 put at about 8 ladders (measured with ffmpeg). Recording only source and audio avoids that, and gives replays one quality.
+Recording the rungs adds no second encode. On a stream the packager serves, every rung is already encoded for the whole stream. On any other stream, recording keeps a full ladder of the iGPU busy, viewers or not; spike S3 put the iGPU at about 8 ladders (measured with ffmpeg). Recording only source and audio avoids that, and gives replays one quality.
 
 ## What the owner must decide or provide
 
