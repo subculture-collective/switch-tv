@@ -150,7 +150,8 @@ clients and calls, and CPU and memory per component.
 From the stored events, over the picked time range, for all broadcasts or one:
 
 - **Viewers by tier** and **MoQ share of viewers**: the players seen, by the tier
-  each was on last. Live is MoQ, fallback is LL-HLS.
+  each was on last. Live is MoQ, fallback is LL-HLS, stage is the front row in
+  the Stage room (#89); the per-stream table counts it as **on Stage**.
 - **Why viewers fell back**: players per reason, in total, **per stream** beside
   each stream's MoQ share, and as a list of the latest fallbacks.
 - **Per stream and tier**: viewers, startup p50 and p95, latency p50, p95 and p99,

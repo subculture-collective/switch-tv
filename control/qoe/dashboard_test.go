@@ -83,8 +83,8 @@ func TestDashboardQueries(t *testing.T) {
 	tier := func(tier, reason string) Event { return Event{Type: "tier", Tier: tier, Reason: reason} }
 	timed := func(kind, tier string, n int64) Event { return Event{Type: kind, Tier: tier, Ms: ms(n)} }
 	fatal := true
-	// Four players: one stays on MoQ, one times out to LL-HLS, one cannot play
-	// MoQ, and one stalls, falls back and returns.
+	// Five players: one stays on MoQ, one times out to LL-HLS, one cannot play
+	// MoQ, one stalls, falls back and returns, and one takes a front-row seat.
 	for i, player := range []struct {
 		broadcast string
 		events    []Event
@@ -105,6 +105,10 @@ func TestDashboardQueries(t *testing.T) {
 		{"b.hang", []Event{
 			tier("live", "start"), timed("rebuffer", "live", 2000),
 			tier("fallback", "stalls"), tier("live", "retry"),
+		}},
+		{"a.hang", []Event{
+			tier("live", "start"), timed("startup", "live", 600),
+			tier("stage", "seat"), timed("latency", "stage", 200),
 		}},
 	} {
 		for j := range player.events {
@@ -128,15 +132,16 @@ func TestDashboardQueries(t *testing.T) {
 	}
 
 	want := map[string][]string{
-		"Viewers by tier":       {"live=2 fallback=2"},
-		"MoQ share of viewers":  {"on MoQ=0.5"},
+		"Viewers by tier":       {"live=2 fallback=2 stage=1"},
+		"MoQ share of viewers":  {"on MoQ=0.4"},
 		"Why viewers fell back": {"reason=stalls viewers=1", "reason=timeout viewers=1", "reason=unsupported viewers=1"},
 		"Tier share and fallback reasons per stream": {
-			"broadcast=a.hang viewers=2 on MoQ=1 on LL-HLS=1 MoQ share=0.5 unsupported=0 timeout=1 error=0 stalls=0",
-			"broadcast=b.hang viewers=2 on MoQ=1 on LL-HLS=1 MoQ share=0.5 unsupported=1 timeout=0 error=0 stalls=1",
+			"broadcast=a.hang viewers=3 on MoQ=1 on LL-HLS=1 on Stage=1 MoQ share=0.3333333333333333 unsupported=0 timeout=1 error=0 stalls=0",
+			"broadcast=b.hang viewers=2 on MoQ=1 on LL-HLS=1 on Stage=0 MoQ share=0.5 unsupported=1 timeout=0 error=0 stalls=1",
 		},
 		"Startup, latency and rebuffering per stream and tier": {
-			"broadcast=a.hang tier=live viewers=2 startup p50=0.8 startup p95=0.8 latency p50=0.35 latency p95=0.395 latency p99=0.399 rebuffers=0 rebuffer ratio=0 fatal errors=0",
+			"broadcast=a.hang tier=stage viewers=1 startup p50=<nil> startup p95=<nil> latency p50=0.2 latency p95=0.2 latency p99=0.2 rebuffers=0 rebuffer ratio=0 fatal errors=0",
+			"broadcast=a.hang tier=live viewers=3 startup p50=0.7 startup p95=0.79 latency p50=0.35 latency p95=0.395 latency p99=0.399 rebuffers=0 rebuffer ratio=0 fatal errors=0",
 			"broadcast=a.hang tier=fallback viewers=1 startup p50=2 startup p95=2 latency p50=3 latency p95=3 latency p99=3 rebuffers=0 rebuffer ratio=0 fatal errors=0",
 			// 5 s rebuffering against one 5 s reading of playing.
 			"broadcast=b.hang tier=live viewers=1 startup p50=<nil> startup p95=<nil> latency p50=<nil> latency p95=<nil> latency p99=<nil> rebuffers=1 rebuffer ratio=1 fatal errors=0",
@@ -162,7 +167,7 @@ func TestDashboardQueries(t *testing.T) {
 		// quotes matches nothing.
 		for _, row := range run(t, pool, p.Targets[0].RawSQL, "'x'' OR true --'") {
 			// The two totals still answer, with nothing counted.
-			if row != "on MoQ=<nil>" && row != "live=0 fallback=0" {
+			if row != "on MoQ=<nil>" && row != "live=0 fallback=0 stage=0" {
 				t.Errorf("%s: a row for a broadcast that does not exist: %q", p.Title, row)
 			}
 		}

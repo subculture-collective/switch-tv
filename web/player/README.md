@@ -1,9 +1,9 @@
 # switch-tv player
 
 The player our pages embed. It plays one broadcast through an engine behind our
-own interface: the MoQ engine wraps `@moq/watch`, and the LL-HLS engine wraps
-hls.js. It picks the engine itself and switches between them; see
-[Tiers](#tiers). A WebRTC engine can implement the same interface later. The
+own interface: the MoQ engine wraps `@moq/watch`, the LL-HLS engine wraps
+hls.js, and the Stage engine wraps livekit-client for the [front row](#front-row).
+It picks the engine itself and switches between them; see [Tiers](#tiers). The
 watch page (`web/src/watch.ts`) uses it.
 
 ## Use
@@ -23,20 +23,22 @@ player.on("latency", ({ ms }) => console.log(ms));
 The player adds a canvas (MoQ) or a video element (LL-HLS) to the container,
 sized to its width, and starts playing.
 
-| Member                             | Meaning                                                                                                                                                                    |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createPlayer(container, options)` | Options: `relayUrl` or `session` (see [Relay tokens](#relay-tokens)), `broadcast`, `hlsUrl` (see [Tiers](#tiers)), `muted` (default `false`), `volume` (0 to 1, default 1) |
-| `play()`, `pause()`, `paused`      | Pause holds the picture and silences the sound. Play resumes at the live edge                                                                                              |
-| `muted`                            | Read or set. Browsers play no sound until the viewer has interacted with the page                                                                                          |
-| `volume`                           | Read or set, clamped to 0 to 1. Setting it does not unmute                                                                                                                 |
-| `tier`, `rung`, `latency`          | Latest values of those events                                                                                                                                              |
-| `wallClock`                        | When the frame on screen was captured, as a `Date`; see [Wall clock](#wall-clock)                                                                                          |
-| `on(event, listener)`              | Returns a function that stops listening. A late listener gets the latest value at once                                                                                     |
-| `close()`                          | Stops playback and removes the canvas                                                                                                                                      |
+| Member                              | Meaning                                                                                                                                                                                                              |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createPlayer(container, options)`  | Options: `relayUrl` or `session` (see [Relay tokens](#relay-tokens)), `broadcast`, `hlsUrl` (see [Tiers](#tiers)), `muted` (default `false`), `volume` (0 to 1, default 1), `frontRow` (see [Front row](#front-row)) |
+| `play()`, `pause()`, `paused`       | Pause holds the picture and silences the sound. Play resumes at the live edge                                                                                                                                        |
+| `muted`                             | Read or set. Browsers play no sound until the viewer has interacted with the page                                                                                                                                    |
+| `volume`                            | Read or set, clamped to 0 to 1. Setting it does not unmute                                                                                                                                                           |
+| `tier`, `rung`, `latency`           | Latest values of those events                                                                                                                                                                                        |
+| `wallClock`                         | When the frame on screen was captured, as a `Date`; see [Wall clock](#wall-clock)                                                                                                                                    |
+| `on(event, listener)`               | Returns a function that stops listening. A late listener gets the latest value at once                                                                                                                               |
+| `joinFrontRow()`, `leaveFrontRow()` | Takes a front-row seat and watches the Stage room, or leaves it; see [Front row](#front-row)                                                                                                                         |
+| `close()`                           | Stops playback, removes the canvas and gives back a front-row seat                                                                                                                                                   |
 
 | Event      | Value                                                                                                                                                                                                                                                       |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tier`     | `{ tier, reason }`: `"live"` (MoQ) or `"fallback"` (LL-HLS), and why; once at start and at every change. See [Tiers](#tiers)                                                                                                                                |
+| `tier`     | `{ tier, reason }`: `"live"` (MoQ), `"fallback"` (LL-HLS) or `"stage"` (the front row), and why; once at start and at every change. See [Tiers](#tiers)                                                                                                     |
+| `frontRow` | `{ available }`: whether the stream's Stage room is live with a seat free, while not in the front row. Only with a `frontRow` option                                                                                                                        |
 | `rung`     | `{ id, width, height, bitrate }` of the video on screen; before the first picture, of the one selected. Fields the stream does not declare are `undefined`                                                                                                  |
 | `latency`  | `{ ms, targetMs }`, twice a second while playing and on screen. See [Latency](#latency)                                                                                                                                                                     |
 | `startup`  | `{ ms }`, once: from the start until the first picture moves, on whichever tier                                                                                                                                                                             |
@@ -55,14 +57,16 @@ only to a playlist it already knows.
 
 Each `tier` event gives the reason:
 
-| Reason        | Tier       | When                                                                                               |
-| ------------- | ---------- | -------------------------------------------------------------------------------------------------- |
-| `start`       | `live`     | At start, in a browser with `WebTransport` and `VideoDecoder`                                      |
-| `unsupported` | `fallback` | At start, in a browser without them, or when MoQ reports that it can decode none of the renditions |
-| `timeout`     | `fallback` | MoQ showed no picture within 1.5 s of the start                                                    |
-| `error`       | `fallback` | The MoQ session failed for good, such as a refused token that cannot be renewed                    |
-| `stalls`      | `fallback` | During playback, the MoQ picture stalled three times within 30 s, or once for 2 s                  |
-| `retry`       | `live`     | MoQ played again; see below                                                                        |
+| Reason        | Tier       | When                                                                                                                    |
+| ------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `start`       | `live`     | At start, in a browser with `WebTransport` and `VideoDecoder`                                                           |
+| `unsupported` | `fallback` | At start, in a browser without them, or when MoQ reports that it can decode none of the renditions                      |
+| `timeout`     | `fallback` | MoQ showed no picture within 1.5 s of the start                                                                         |
+| `error`       | `fallback` | The MoQ session failed for good, such as a refused token that cannot be renewed                                         |
+| `stalls`      | `fallback` | During playback, the MoQ picture stalled three times within 30 s, or once for 2 s                                       |
+| `retry`       | `live`     | MoQ played again; see below                                                                                             |
+| `seat`        | `stage`    | The viewer took a front-row seat and the room showed a picture                                                          |
+| `left`        | `live`     | Back from the front row: the viewer left, the room dropped them or the seat lapsed. `fallback` in a browser without MoQ |
 
 A stall is a picture that has not changed for 500 ms while it should be playing:
 not paused and on screen.
@@ -285,6 +289,37 @@ The remaining stutter needs a limit on how soon the player climbs back up. The
 fallback to LL-HLS ([Tiers](#tiers)) takes over when the picture stalls three
 times within 30 s. Repeat these runs after upgrading `@moq/watch`.
 
+## Front row
+
+A few viewers of a stream may watch its Stage room (#62) directly, as hidden
+participants who only subscribe, for the lowest delay. The control plane caps
+the seats per stream ([control](../../control/README.md#front-row)). Pass
+`frontRow`, which `frontRowSeats` in `web/src/frontrow.ts` makes from the
+control plane's endpoint:
+
+- Every 5 s while not in the front row, the player asks whether the room is live
+  with a seat free, and reports the answer as a `frontRow` event. The watch page
+  shows a "Watch from the front row" button while it is `true`.
+- `joinFrontRow()` takes a seat, or throws with the control plane's reason, such
+  as `the front row is full`; the player then stays where it was. With a seat,
+  [stage.ts](stage.ts) joins the room silently behind the picture on screen and
+  takes over once a video plays, as LL-HLS does after stalls. MoQ closes then.
+  If the room shows no picture within 10 s, the seat goes back.
+- On stage the player shows each publisher's video side by side and plays their
+  sound. `latency` is half the round trip to LiveKit plus the time frames wait in
+  the jitter buffer, against a 300 ms target. It leaves out capture and encoding,
+  which the MoQ reading includes. There is no wall clock, so chat shows messages
+  as they arrive.
+- The player renews the seat every 10 s. `leaveFrontRow()`, a dropped
+  connection, a seat that lapses, closing the player or leaving the page gives
+  the seat back and starts MoQ again, with the same 1.5 s fallback to LL-HLS as at
+  the start.
+
+`make e2e` checks this in [web/e2e/frontrow.spec.ts](../e2e/frontrow.spec.ts):
+with two seats, two viewers take them and play the room's video, a third sees no
+offer, stays on MoQ and gets 409, and takes the seat the first one gives back.
+The first viewer's QoE batch with tier `stage` is accepted.
+
 ## Cross-origin isolation
 
 Serve pages that embed the player with `Cross-Origin-Opener-Policy: same-origin`
@@ -299,5 +334,5 @@ the headers (one run). Audio output delay was not measured.
 An engine is an `EngineFactory` (see `player.ts`): it renders into the container,
 starts playing, reports through `emit` and `playback` (picture moving or
 stalled), and implements `setPaused`, `setAudio`, `wallClock` and `close`.
-`moq.ts` is the only file that imports `@moq/watch`, and `hls.ts` the only one
-that imports hls.js.
+`moq.ts` is the only file that imports `@moq/watch`, `hls.ts` the only one
+that imports hls.js, and `stage.ts` the only one that imports livekit-client.

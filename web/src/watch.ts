@@ -2,6 +2,7 @@ import { joinChat } from "../chat/panel.ts";
 import { createPlayer, reportQoE } from "../player/index.ts";
 import { chatConfig, watchConfig } from "./config.ts";
 import { element } from "./dom.ts";
+import { frontRowSeats } from "./frontrow.ts";
 import { startHeartbeat } from "./heartbeat.ts";
 import { relaySession } from "./session.ts";
 
@@ -9,6 +10,7 @@ const playButton = element<HTMLButtonElement>("play");
 const muteButton = element<HTMLButtonElement>("mute");
 const volume = element<HTMLInputElement>("volume");
 const status = element<HTMLOutputElement>("status");
+const frontRowButton = element<HTMLButtonElement>("front-row");
 
 const config = watchConfig(import.meta.env, location.search);
 const player = createPlayer(element("player"), {
@@ -18,6 +20,10 @@ const player = createPlayer(element("player"), {
     : { relayUrl: config.relayUrl }),
   muted: true,
   volume: Number(volume.value),
+  // The front row needs the control plane, which a page with relay tokens has.
+  ...("sessionUrl" in config && {
+    frontRow: frontRowSeats("/api/stage/front-row", config.broadcast),
+  }),
 });
 // Before any other listener, so the reporter sees the start.
 reportQoE(player, { url: "/api/qoe", broadcast: config.broadcast });
@@ -61,7 +67,34 @@ function showStatus(): void {
   status.textContent = parts.join(" · ");
 }
 
-player.on("tier", showStatus);
+player.on("tier", ({ tier }) => {
+  if (tier === "stage") {
+    frontRowButton.textContent = "Leave the front row";
+    frontRowButton.disabled = false;
+    frontRowButton.hidden = false;
+  } else if (frontRowButton.textContent === "Leave the front row") {
+    frontRowButton.hidden = true;
+  }
+  showStatus();
+});
+player.on("frontRow", ({ available }) => {
+  if (player.tier === "stage") return;
+  frontRowButton.textContent = "Watch from the front row";
+  frontRowButton.disabled = false;
+  frontRowButton.hidden = !available;
+});
+frontRowButton.addEventListener("click", () => {
+  if (player.tier === "stage") {
+    player.leaveFrontRow();
+    return;
+  }
+  frontRowButton.disabled = true;
+  player.joinFrontRow().catch((error: Error) => {
+    frontRowButton.hidden = true;
+    problem = error.message;
+    showStatus();
+  });
+});
 player.on("rung", showStatus);
 player.on("latency", () => {
   // A picture is playing again, so an earlier failure is over.

@@ -6,6 +6,7 @@ import {
   type EngineOptions,
   Player,
   type PlayerOptions,
+  type StageSeat,
   type Tier,
   type TierChange,
 } from "./player.ts";
@@ -52,7 +53,12 @@ function play(options: Partial<PlayerOptions> = {}, liveSupported = true) {
     };
   const container = new Layer();
   const player = new Player(
-    { live: factory("live"), fallback: factory("fallback"), liveSupported: () => liveSupported },
+    {
+      live: factory("live"),
+      fallback: factory("fallback"),
+      stage: factory("stage"),
+      liveSupported: () => liveSupported,
+    },
     container as never,
     { relayUrl: "http://127.0.0.1:1", broadcast: "a.hang", ...options },
   );
@@ -365,4 +371,140 @@ test("ends startup and a stall with the switch to LL-HLS", (t) => {
   assert.deepEqual(rebuffers, []);
   stalled.engines[1].options.playback("playing");
   assert.deepEqual(rebuffers, [2_900]);
+});
+
+/** A front row with `free` seats that records what happens to them. */
+function frontRow(free = 1) {
+  const log: string[] = [];
+  let lose: (() => void) | undefined;
+  let seats = free;
+  return {
+    log,
+    lose: () => lose?.(),
+    setFree: (n: number) => {
+      seats = n;
+    },
+    option: {
+      available: async () => seats > 0,
+      take: async (lost: () => void): Promise<StageSeat> => {
+        if (seats <= 0) throw new Error("the front row is full");
+        seats--;
+        lose = lost;
+        const n = log.filter((entry) => entry.startsWith("take")).length + 1;
+        log.push(`take ${n}`);
+        return {
+          url: "wss://stage.example",
+          token: `seat-${n}`,
+          release: () => {
+            seats++;
+            log.push(`release ${n}`);
+          },
+        };
+      },
+    },
+  };
+}
+
+/** Lets pending promises settle. */
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test("offers the front row while a seat is free, and watches the room from one", async (t) => {
+  const tick = clock(t);
+  const seats = frontRow(1);
+  const { player, engines, tiers, last } = play({ ...withFallback, frontRow: seats.option });
+  const offers: boolean[] = [];
+  player.on("frontRow", ({ available }) => offers.push(available));
+  await settle();
+  assert.deepEqual(offers, [true]);
+  const moq = engines[0];
+  moq.options.playback("playing");
+
+  await player.joinFrontRow();
+  const stage = last();
+  assert.equal(stage.tier, "stage");
+  assert.equal(stage.options.seat?.token, "seat-1");
+  // It plays silently behind MoQ until it shows a picture.
+  assert.equal(stage.layer.style.cssText.includes("opacity: 0"), true);
+  assert.equal(stage.options.muted, true);
+  assert.equal(closed(moq), false);
+  stage.options.playback("playing");
+  assert.equal(player.tier, "stage");
+  assert.ok(closed(moq));
+  assert.deepEqual(tiers.at(-1), { tier: "stage", reason: "seat" });
+  // A slow-start timer or a retry never replaces the room.
+  tick(600_000);
+  await settle();
+  assert.equal(player.tier, "stage");
+  assert.deepEqual(offers, [true, false]);
+
+  player.leaveFrontRow();
+  assert.deepEqual(tiers.at(-1), { tier: "live", reason: "left" });
+  assert.ok(closed(stage));
+  assert.deepEqual(seats.log, ["take 1", "release 1"]);
+  await settle();
+  assert.deepEqual(offers, [true, false, true]);
+  player.close();
+});
+
+test("a viewer over the cap stays on MoQ", async (t) => {
+  clock(t);
+  const seats = frontRow(0);
+  const { player, engines } = play({ frontRow: seats.option });
+  const offers: boolean[] = [];
+  player.on("frontRow", ({ available }) => offers.push(available));
+  await settle();
+  assert.deepEqual(offers, [false]);
+  await assert.rejects(player.joinFrontRow(), /the front row is full/);
+  assert.equal(player.tier, "live");
+  assert.equal(engines.length, 1);
+  player.close();
+});
+
+test("without a front row or a stage engine, offers nothing", async () => {
+  const { player } = play();
+  await assert.rejects(player.joinFrontRow(), /no front row/);
+  const offers: boolean[] = [];
+  player.on("frontRow", ({ available }) => offers.push(available));
+  await settle();
+  assert.deepEqual(offers, []);
+  player.close();
+});
+
+test("goes back to MoQ when the room drops the viewer or the seat lapses", async (t) => {
+  const tick = clock(t);
+  const seats = frontRow(2);
+  const { player, tiers, last } = play({ ...withFallback, frontRow: seats.option });
+  await player.joinFrontRow();
+  last().options.playback("playing");
+  last().emit("error", { code: "connection", message: "left the Stage room", fatal: true });
+  assert.deepEqual(tiers.at(-1), { tier: "live", reason: "left" });
+  // As at the start: LL-HLS if MoQ shows nothing within 1.5 s.
+  tick(1_500);
+  assert.deepEqual(tiers.at(-1), { tier: "fallback", reason: "timeout" });
+
+  await player.joinFrontRow();
+  last().options.playback("playing");
+  assert.equal(player.tier, "stage");
+  seats.lose();
+  assert.deepEqual(tiers.at(-1), { tier: "live", reason: "left" });
+  assert.deepEqual(seats.log, ["take 1", "release 1", "take 2", "release 2"]);
+  player.close();
+});
+
+test("gives the seat back when the room shows no picture within 10 s", async (t) => {
+  const tick = clock(t);
+  const seats = frontRow(1);
+  const { player, engines, last } = play({ frontRow: seats.option });
+  engines[0].options.playback("playing");
+  await player.joinFrontRow();
+  const stage = last();
+  tick(10_000);
+  assert.ok(closed(stage));
+  assert.equal(player.tier, "live");
+  assert.equal(closed(engines[0]), false);
+  assert.deepEqual(seats.log, ["take 1", "release 1"]);
+  // Closing the player gives a held seat back too.
+  await player.joinFrontRow();
+  player.close();
+  assert.deepEqual(seats.log, ["take 1", "release 1", "take 2", "release 2"]);
 });

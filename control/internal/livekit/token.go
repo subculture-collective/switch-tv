@@ -26,8 +26,8 @@ const (
 	// Compositor watches every guest, unseen, and mixes them into the program
 	// feed (#66). Nothing issues it yet.
 	Compositor Role = "compositor"
-	// FrontRow watches the room directly, unseen, for the lowest delay. Nothing
-	// issues it yet.
+	// FrontRow watches the room directly, unseen, for the lowest delay: a
+	// viewer in a front-row seat (#89).
 	FrontRow Role = "front_row"
 )
 

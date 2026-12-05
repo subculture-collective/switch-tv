@@ -1,5 +1,5 @@
 // The player's own interface. It knows nothing about any protocol: an engine
-// does the playing, so MoQ, LL-HLS and WebRTC engines can share it.
+// does the playing, so MoQ, LL-HLS and WebRTC (the Stage room) engines share it.
 
 /** Delivery tier, as in section 2 of docs/architecture-plan.md. */
 export type Tier = "stage" | "live" | "fallback";
@@ -37,8 +37,19 @@ export interface PlayerError {
  * - `error`: the MoQ session failed and will not recover on its own.
  * - `stalls`: the MoQ picture stalled three times within 30 s, or for 2 s at once.
  * - `retry`: back on MoQ after a fallback.
+ * - `seat`: in the front row, watching the Stage room directly.
+ * - `left`: back on MoQ (or LL-HLS without WebTransport) after the front row: the viewer
+ *   left, the room dropped them, or the seat lapsed.
  */
-export type TierReason = "start" | "unsupported" | "timeout" | "error" | "stalls" | "retry";
+export type TierReason =
+  | "start"
+  | "unsupported"
+  | "timeout"
+  | "error"
+  | "stalls"
+  | "retry"
+  | "seat"
+  | "left";
 
 export interface TierChange {
   tier: Tier;
@@ -50,8 +61,15 @@ export interface Duration {
   ms: number;
 }
 
+/** Whether the player can join the front row now. */
+export interface FrontRowOffer {
+  available: boolean;
+}
+
 export interface PlayerEvents {
   tier: TierChange;
+  /** Whether the stream's Stage room is live with a seat free; see `joinFrontRow`. */
+  frontRow: FrontRowOffer;
   rung: Rung;
   latency: Latency;
   error: PlayerError;
@@ -62,7 +80,7 @@ export interface PlayerEvents {
 }
 
 /** The events an engine reports; the player reports the rest itself. */
-export type EngineEvents = Omit<PlayerEvents, "tier" | "startup" | "rebuffer">;
+export type EngineEvents = Omit<PlayerEvents, "tier" | "frontRow" | "startup" | "rebuffer">;
 
 export type Emit = <E extends keyof EngineEvents>(type: E, value: EngineEvents[E]) => void;
 
@@ -74,6 +92,27 @@ export interface RelayGrant {
   ttlMs?: number;
   /** The broadcast's LL-HLS playlist, for the fallback tier. */
   hlsUrl?: string;
+}
+
+/** A seat in the front row: a place in the stream's Stage room that only watches. */
+export interface StageSeat {
+  /** LiveKit's signalling URL. */
+  url: string;
+  /** Joins the room as a hidden subscriber. */
+  token: string;
+  /** Gives the seat back. */
+  release(): void;
+}
+
+/** The front-row seats of one stream, as the control plane hands them out. */
+export interface FrontRow {
+  /** Whether the stream's Stage room is live with a seat free. */
+  available(): Promise<boolean>;
+  /**
+   * Takes a seat, or throws with the reason, such as a full front row. `lost` is called if
+   * the seat lapses while held.
+   */
+  take(lost: () => void): Promise<StageSeat>;
 }
 
 export interface PlayerOptions {
@@ -96,6 +135,8 @@ export interface PlayerOptions {
   muted?: boolean;
   /** 0 to 1, default 1. */
   volume?: number;
+  /** Seats in the stream's Stage room. Unset: no front row. */
+  frontRow?: FrontRow;
 }
 
 /** What an engine is started with. */
@@ -112,6 +153,8 @@ export interface EngineOptions {
    * after a stall, and with `stalled` when it stops moving while it should be playing.
    */
   playback: (state: "playing" | "stalled") => void;
+  /** The stage engine's seat. */
+  seat?: StageSeat;
 }
 
 /** One way of playing a broadcast. It starts playing as soon as it is created. */
@@ -134,6 +177,8 @@ export interface Engines {
   fallback: EngineFactory;
   /** Whether this browser can play the live tier. */
   liveSupported: () => boolean;
+  /** Watches the stream's Stage room, for the front row. */
+  stage?: EngineFactory;
 }
 
 const START_TIMEOUT_MS = 1_500;
@@ -144,6 +189,8 @@ const LONG_STALL_MS = 2_000;
 const TRIAL_TIMEOUT_MS = 10_000;
 const RETRY_FIRST_MS = 10_000;
 const RETRY_MAX_MS = 300_000;
+// How often to ask whether the front row has a seat free.
+const FRONT_ROW_POLL_MS = 5_000;
 // An engine started behind the one on screen: playing, silent and invisible.
 const HIDDEN = "position: absolute; inset: 0; opacity: 0; pointer-events: none";
 
@@ -152,13 +199,16 @@ interface Slot {
   layer: HTMLElement;
   /** Why it was started; reported when it reaches the screen. */
   reason: TierReason;
+  /** The front-row seat it holds, given back when it is shut. */
+  seat?: StageSeat;
 }
 
 type Listeners = { [E in keyof PlayerEvents]: Set<(value: PlayerEvents[E]) => void> };
 
 /**
  * Plays a broadcast on MoQ and falls back to LL-HLS when MoQ cannot play it, then tries
- * MoQ again later. See README.md.
+ * MoQ again later. With a front row, it can watch the stream's Stage room instead. See
+ * README.md.
  */
 export class Player {
   readonly #engines: Engines;
@@ -170,6 +220,7 @@ export class Player {
   #hlsUrl: string | undefined;
   readonly #listeners: Listeners = {
     tier: new Set(),
+    frontRow: new Set(),
     rung: new Set(),
     latency: new Set(),
     error: new Set(),
@@ -184,6 +235,10 @@ export class Player {
   #stallTimer: ReturnType<typeof setTimeout> | undefined;
   #trialTimer: ReturnType<typeof setTimeout> | undefined;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
+  #frontRowTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly #frontRow: FrontRow | undefined;
+  /** Whether MoQ can play here, or the player starts on LL-HLS. */
+  readonly #liveFirst: boolean;
   #stalls: number[] = [];
   #stalled = false;
   readonly #startedAt = Date.now();
@@ -218,23 +273,22 @@ export class Player {
     };
     // A session may name a playlist; it is known once the first token arrives.
     const mayFallBack = Boolean(options.hlsUrl || session);
+    this.#liveFirst = !mayFallBack || engines.liveSupported();
+    this.#frontRow = engines.stage && options.frontRow;
 
     // Engines are layered here, so one can start behind another.
     this.#stage = document.createElement("div");
     this.#stage.style.position = "relative";
     container.append(this.#stage);
 
-    if (mayFallBack && !engines.liveSupported()) {
-      this.#active = this.#open("fallback", "unsupported", false);
-    } else {
+    if (this.#liveFirst) {
       this.#active = this.#open("live", "start", false);
-      if (mayFallBack) {
-        this.#startTimer = setTimeout(() => {
-          if (this.#hlsUrl) this.#fallBack("timeout");
-        }, START_TIMEOUT_MS);
-      }
+      if (mayFallBack) this.#armStartTimer();
+    } else {
+      this.#active = this.#open("fallback", "unsupported", false);
     }
     this.#emit("tier", { tier: this.#active.engine.tier, reason: this.#active.reason });
+    if (this.#frontRow) void this.#pollFrontRow();
   }
 
   /**
@@ -306,11 +360,57 @@ export class Player {
     if (!this.#closed) this.#active.engine.setAudio(this.#muted, this.#volume);
   }
 
+  /**
+   * Takes a front-row seat and watches the Stage room from it: the room plays silently
+   * behind the picture on screen and takes over once it shows one. Throws when there is no
+   * front row or no seat. If the room shows no picture within 10 s, the seat is given back
+   * and the player stays where it was.
+   */
+  async joinFrontRow(): Promise<void> {
+    const frontRow = this.#frontRow;
+    if (!frontRow) throw new Error("this player has no front row");
+    if (this.#closed || this.#onStage()) return;
+    let slot: Slot | undefined;
+    let lost = false;
+    const seat = await frontRow.take(() => {
+      lost = true;
+      if (slot) this.#seatLost(slot);
+    });
+    if (this.#closed || lost || this.#onStage()) {
+      seat.release();
+      return;
+    }
+    clearTimeout(this.#frontRowTimer);
+    this.#emit("frontRow", { available: false });
+    if (this.#trial) this.#endTrial();
+    slot = this.#open("stage", "seat", true, seat);
+    this.#trial = slot;
+    this.#trialTimer = setTimeout(() => this.#endTrial(), TRIAL_TIMEOUT_MS);
+  }
+
+  /** Whether the Stage room is on screen or starting behind it. */
+  #onStage(): boolean {
+    return this.tier === "stage" || this.#trial?.engine.tier === "stage";
+  }
+
+  /** Leaves the front row for MoQ, or LL-HLS where MoQ cannot play. */
+  leaveFrontRow(): void {
+    if (this.#closed) return;
+    if (this.#trial?.engine.tier === "stage") this.#endTrial();
+    else if (this.tier === "stage") this.#leaveStage();
+  }
+
   close(): void {
     if (this.#closed) return;
     this.#closed = true;
     for (const listeners of Object.values(this.#listeners)) listeners.clear();
-    for (const timer of [this.#startTimer, this.#stallTimer, this.#trialTimer, this.#retryTimer]) {
+    for (const timer of [
+      this.#startTimer,
+      this.#stallTimer,
+      this.#trialTimer,
+      this.#retryTimer,
+      this.#frontRowTimer,
+    ]) {
       clearTimeout(timer);
     }
     if (this.#trial) shut(this.#trial);
@@ -325,13 +425,15 @@ export class Player {
   }
 
   /** Starts an engine in a layer of its own; a hidden one plays silently behind the active one. */
-  #open(tier: "live" | "fallback", reason: TierReason, hidden: boolean): Slot {
+  #open(tier: Tier, reason: TierReason, hidden: boolean, seat?: StageSeat): Slot {
+    const factory = this.#engines[tier];
+    if (!factory) throw new Error(`no ${tier} engine`);
     const layer = document.createElement("div");
     if (hidden) layer.style.cssText = HIDDEN;
     this.#stage.append(layer);
     // Unset while the engine is created; what it reports in the meantime is dropped.
     let slot: Slot | undefined;
-    const engine = this.#engines[tier](
+    const engine = factory(
       layer,
       {
         relay: this.#relay,
@@ -340,10 +442,11 @@ export class Player {
         muted: hidden || this.#muted,
         volume: this.#volume,
         playback: (state) => slot && this.#playback(slot, state),
+        ...(seat && { seat }),
       },
       (type, value) => slot && this.#fromEngine(slot, type, value),
     );
-    slot = { engine, layer, reason };
+    slot = { engine, layer, reason, seat };
     if (this.#paused && !hidden) slot.engine.setPaused(true);
     return slot;
   }
@@ -355,6 +458,10 @@ export class Player {
       return;
     }
     if (this.#closed || slot !== this.#active) return;
+    if (fatal && slot.engine.tier === "stage") {
+      this.#leaveStage();
+      return;
+    }
     if (fatal && slot.engine.tier === "live" && this.#hlsUrl) {
       this.#fallBack((value as PlayerError).code === "unsupported" ? "unsupported" : "error");
       return;
@@ -386,12 +493,51 @@ export class Player {
     clearTimeout(this.#startTimer);
     clearTimeout(this.#stallTimer);
     clearTimeout(this.#trialTimer);
-    if (this.#trial) shut(this.#trial);
+    const trial = this.#trial;
+    if (trial) shut(trial);
     this.#trial = undefined;
     shut(this.#active);
     this.#active = this.#open("fallback", reason, false);
     this.#emit("tier", { tier: "fallback", reason });
     if (reason !== "unsupported") this.#retryLater();
+    if (trial?.engine.tier === "stage") void this.#pollFrontRow();
+  }
+
+  /** Starts MoQ in place of the Stage room at once, as at the start of playback. */
+  #leaveStage(): void {
+    clearTimeout(this.#stallTimer);
+    shut(this.#active);
+    this.#active = this.#liveFirst
+      ? this.#open("live", "left", false)
+      : this.#open("fallback", "left", false);
+    this.#stalls = [];
+    this.#stalled = false;
+    this.#emit("tier", { tier: this.#active.engine.tier, reason: "left" });
+    if (this.#liveFirst) this.#armStartTimer();
+    void this.#pollFrontRow();
+  }
+
+  /** The seat of this slot lapsed, so it leaves the room. */
+  #seatLost(slot: Slot): void {
+    if (this.#closed) return;
+    if (slot === this.#trial) this.#endTrial();
+    else if (slot === this.#active) this.#leaveStage();
+  }
+
+  #armStartTimer(): void {
+    this.#startTimer = setTimeout(() => {
+      if (this.#hlsUrl) this.#fallBack("timeout");
+    }, START_TIMEOUT_MS);
+  }
+
+  /** Asks now and every 5 s whether the front row has a seat free, until on stage. */
+  async #pollFrontRow(): Promise<void> {
+    clearTimeout(this.#frontRowTimer);
+    const available = await (this.#frontRow as FrontRow).available().catch(() => false);
+    if (this.#closed || this.#onStage()) return;
+    if (this.#latest.frontRow?.available !== available) this.#emit("frontRow", { available });
+    clearTimeout(this.#frontRowTimer);
+    this.#frontRowTimer = setTimeout(() => this.#pollFrontRow(), FRONT_ROW_POLL_MS);
   }
 
   #startTrial(tier: "live" | "fallback", reason: TierReason): void {
@@ -407,7 +553,9 @@ export class Player {
     this.#trial = undefined;
     clearTimeout(this.#trialTimer);
     shut(trial);
-    if (trial.engine.tier === "live") {
+    if (trial.engine.tier === "stage") {
+      void this.#pollFrontRow();
+    } else if (trial.engine.tier === "live") {
       this.#retryLater();
     } else {
       // LL-HLS did not play either. Count stalls from here.
@@ -424,6 +572,11 @@ export class Player {
     this.#trial = undefined;
     clearTimeout(this.#trialTimer);
     clearTimeout(this.#stallTimer);
+    if (next.engine.tier === "stage") {
+      // Neither a slow MoQ start nor a retry may replace the room.
+      clearTimeout(this.#startTimer);
+      clearTimeout(this.#retryTimer);
+    }
     next.layer.style.cssText = "";
     next.engine.setAudio(this.#muted, this.#volume);
     if (this.#paused) next.engine.setPaused(true);
@@ -474,6 +627,7 @@ export class Player {
 function shut(slot: Slot): void {
   slot.engine.close();
   slot.layer.remove();
+  slot.seat?.release();
 }
 
 function clampVolume(volume: number): number {

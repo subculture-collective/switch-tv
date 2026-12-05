@@ -128,6 +128,7 @@ Built in [services/packager](../services/packager/README.md): 1.3–2.4 s glass-
 - **Decided in S7 (2026-12-05):** one `livekit-server` 1.13 process, single node, no Redis. Guests saw each other in 36–50 ms on loopback and 102–249 ms with each guest 25–100 ms from the server. The compositor is a headless Chromium page of our own that joins the room, draws the guests and sends WHIP to the existing ingest: 100 ms from guest to MoQ viewer, 0.7 of a core per room. LiveKit Egress took 1.5 s and GStreamer 465 ms, and GStreamer's LiveKit source is not packaged. The ingest must ask the compositor for a keyframe every second, or late viewers fetch the whole stream; a patch to the WHIP importer does that. See [spikes/s7-stage](../spikes/s7-stage/README.md).
 - Built so far (#62): `controld` gives each streamer a room, expiring invite links and join tokens by role, and `web/stage.html` lets an invited guest join with camera and microphone. On loopback, guests saw each other in 33 ms median, 67 ms p95. [deploy/stage](../deploy/stage/README.md) has the service for Kvant, not yet installed.
 - Optional "front row": up to a few hundred viewers subscribe to the room directly for the lowest latency. Useful for auctions, Q&A and games. Charge or limit it; it is the most expensive tier per viewer.
+- Built so far (#89): controld caps front-row seats per stream (5 by default) and the player offers a seat while the room is live, joins as a hidden subscriber and reports tier `stage` in its QoE events. A viewer over the cap stays on MoQ.
 
 ### 4.7 Player (web)
 

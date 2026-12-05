@@ -53,7 +53,8 @@ type Event struct {
 	// Unix milliseconds, by the viewer's clock.
 	T    int64  `json:"t"`
 	Type string `json:"type"`
-	// "live" (MoQ) or "fallback" (LL-HLS).
+	// "stage" (the front row, in the Stage room), "live" (MoQ) or "fallback"
+	// (LL-HLS).
 	Tier string `json:"tier"`
 	// startup and rebuffer: how long; latency: how far behind the live edge.
 	Ms       *int64 `json:"ms,omitempty"`
@@ -72,8 +73,8 @@ type Event struct {
 }
 
 var (
-	tiers   = set("live", "fallback")
-	reasons = set("start", "unsupported", "timeout", "error", "stalls", "retry")
+	tiers   = set("stage", "live", "fallback")
+	reasons = set("start", "unsupported", "timeout", "error", "stalls", "retry", "seat", "left")
 	codes   = set("unsupported", "connection")
 )
 
@@ -109,7 +110,7 @@ func (e Event) check() error {
 		return errors.New("t: need Unix milliseconds")
 	}
 	if !tiers[e.Tier] {
-		return errors.New("tier: need live or fallback")
+		return errors.New("tier: need stage, live or fallback")
 	}
 	switch e.Type {
 	case "startup", "rebuffer":

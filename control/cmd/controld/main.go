@@ -175,10 +175,18 @@ func config() (auth.Config, error) {
 		PublicURL:       cmp.Or(os.Getenv("PUBLIC_URL"), "http://localhost:5180"),
 		ChatTokenSecret: []byte(os.Getenv("CHAT_TOKEN_SECRET")),
 		Stage: auth.StageConfig{
-			URL:       os.Getenv("LIVEKIT_URL"),
-			APIKey:    os.Getenv("LIVEKIT_API_KEY"),
-			APISecret: []byte(os.Getenv("LIVEKIT_API_SECRET")),
+			URL:           os.Getenv("LIVEKIT_URL"),
+			APIKey:        os.Getenv("LIVEKIT_API_KEY"),
+			APISecret:     []byte(os.Getenv("LIVEKIT_API_SECRET")),
+			FrontRowSeats: auth.DefaultFrontRowSeats,
 		},
+	}
+	if seats := os.Getenv("STAGE_FRONT_ROW_SEATS"); seats != "" {
+		n, err := strconv.Atoi(seats)
+		if err != nil || n < 0 {
+			return cfg, fmt.Errorf("STAGE_FRONT_ROW_SEATS %q: need 0 or more", seats)
+		}
+		cfg.Stage.FrontRowSeats = n
 	}
 	if ttl := os.Getenv("SESSION_TTL"); ttl != "" {
 		d, err := time.ParseDuration(ttl)

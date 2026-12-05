@@ -3,6 +3,7 @@ import {
   chat,
   control,
   ensureRelayKey,
+  frontRowSeats,
   keyed,
   listed,
   ports,
@@ -27,7 +28,13 @@ export default defineConfig({
   projects: [
     {
       name: "main",
-      testIgnore: ["hls.spec.ts", "fallback.spec.ts", "wallclock.spec.ts", "stage.spec.ts"],
+      testIgnore: [
+        "hls.spec.ts",
+        "fallback.spec.ts",
+        "wallclock.spec.ts",
+        "stage.spec.ts",
+        "frontrow.spec.ts",
+      ],
     },
     // Every copy publishes to the one clock stream, so `--repeat-each` must not run two at once.
     { name: "wallclock", testMatch: "wallclock.spec.ts", workers: 1 },
@@ -38,11 +45,11 @@ export default defineConfig({
       testMatch: ["hls.spec.ts", "fallback.spec.ts"],
       dependencies: ["main", "wallclock"],
     },
-    // Three browsers encoding 720p video each, and a latency limit, so it runs last.
-    // Chromium's fake devices stand in for a camera and a microphone.
+    // Three browsers encoding 720p video each, and a latency limit, so it runs last, with
+    // the front row. Chromium's fake devices stand in for a camera and a microphone.
     {
       name: "stage",
-      testMatch: "stage.spec.ts",
+      testMatch: ["stage.spec.ts", "frontrow.spec.ts"],
       dependencies: ["llhls"],
       use: {
         launchOptions: {
@@ -127,6 +134,7 @@ export default defineConfig({
         RELAY_TOKEN_TTL: `${relayAuth.viewerTtlSeconds}s`,
         // The API key and secret are deploy/stage/dev.sh's defaults.
         LIVEKIT_URL: stage.url,
+        STAGE_FRONT_ROW_SEATS: String(frontRowSeats),
       },
       url: control.healthUrl,
       // The first run compiles controld and downloads Postgres.

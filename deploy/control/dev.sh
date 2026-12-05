@@ -22,6 +22,7 @@
 #   LIVEKIT_URL       the LiveKit server for Stage rooms  default ws://127.0.0.1:4473
 #   LIVEKIT_API_KEY, LIVEKIT_API_SECRET  its API key and secret
 #                     default devkey and scripts/stage-secret.sh, as deploy/stage/dev.sh
+#   STAGE_FRONT_ROW_SEATS  front-row seats per stream, passed to controld  default 5
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

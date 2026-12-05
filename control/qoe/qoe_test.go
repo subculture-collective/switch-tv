@@ -122,7 +122,7 @@ func TestRefusesBadBatches(t *testing.T) {
 		"no broadcast":   `{"session":"0123456789abcdef0123456789abcdef","events":[{"t":1,"type":"startup","tier":"live","ms":1}]}`,
 		"no events":      `{` + session + `,"events":[]}`,
 		"unknown type":   event(`{"t":1,"type":"bogus","tier":"live"}`),
-		"unknown tier":   event(`{"t":1,"type":"startup","tier":"stage","ms":1}`),
+		"unknown tier":   event(`{"t":1,"type":"startup","tier":"webrtc","ms":1}`),
 		"no time":        event(`{"type":"startup","tier":"live","ms":1}`),
 		"no ms":          event(`{"t":1,"type":"rebuffer","tier":"live"}`),
 		"negative ms":    event(`{"t":1,"type":"startup","tier":"live","ms":-1}`),
@@ -168,5 +168,17 @@ func TestLimitsBatchesPerAddress(t *testing.T) {
 	}
 	if n := store.events(); n != sendBurst {
 		t.Errorf("stored %d, want %d", n, sendBurst)
+	}
+}
+
+func TestFrontRowEvents(t *testing.T) {
+	ms := int64(180)
+	b := Batch{Session: strings.Repeat("ab", 16), Broadcast: "alice.hang", Events: []Event{
+		{T: 1, Type: "tier", Tier: "stage", Reason: "seat"},
+		{T: 2, Type: "latency", Tier: "stage", Ms: &ms, TargetMs: &ms},
+		{T: 3, Type: "tier", Tier: "live", Reason: "left"},
+	}}
+	if err := b.Check(); err != nil {
+		t.Fatal(err)
 	}
 }
