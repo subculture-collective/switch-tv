@@ -19,6 +19,7 @@
     "@biomejs/biome": "2.6.10",
     "@playwright/test": "1.64.1",
     "@types/node": "26.6.11",
+    "hls.js": "1.7.4",
     "typescript": "7.0.2",
     "vite": "8.4.1"
   }

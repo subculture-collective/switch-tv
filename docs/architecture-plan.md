@@ -93,7 +93,9 @@ Built in [services/ingest](../services/ingest/README.md), one `moq` process per 
 
 ### 4.3 Packager
 
-Homelab MVP (decided in S3): MediaMTX produces LL-HLS from `moq export ts` copied over SRT, about 1.8 s glass-to-glass, with no second encode. It is a stopgap until moq-dev adds LL-HLS parts to its HLS export ([moq-dev/moq#10195](https://github.com/moq-dev/moq/issues/10195)). MediaMTX serves one rendition per path, so we write the multivariant playlist.
+Homelab MVP (decided in S3): MediaMTX produces LL-HLS from `moq export` copied over SRT, with no second encode. It is a stopgap until moq-dev adds LL-HLS parts to its HLS export ([moq-dev/moq#10195](https://github.com/moq-dev/moq/issues/10195), still open on 2026-12-05). MediaMTX serves one rendition per path, so we write the multivariant playlist.
+
+Built in [services/packager](../services/packager/README.md): 1.3–2.4 s glass-to-glass in hls.js on one host, with `EXT-X-PROGRAM-DATE-TIME` and every rendition's timestamps moved onto MoQ's capture clock. The export is fragmented MP4, because `moq export ts` cannot select a rendition. Safari is untested.
 
 - Cuts each rung into CMAF chunks. LL-HLS parts are about 333 ms; MoQ objects are one frame (LOC) or one chunk (CMAF), depending on the format chosen in spike S2.
 - Writes two outputs from the same chunks:
@@ -115,7 +117,7 @@ Homelab MVP (decided in S3): MediaMTX produces LL-HLS from `moq export ts` copie
 
 ### 4.5 LL-HLS delivery
 
-- Origin: the packager writes to an origin service (a small Go/Rust server, or OvenMediaEngine's LL-HLS output) behind an origin shield.
+- Origin: the packager writes to an origin service (a small Go/Rust server, or OvenMediaEngine's LL-HLS output) behind an origin shield. For now the packager is its own origin, over plain HTTP with no access control.
 - CDN: start with one CDN that supports LL-HLS blocking playlist reloads and preload hints (Cloudflare, Fastly, Akamai, Bunny, CDN77). Add a second CDN at phase 3 and steer between them by cost and error rate.
 - Tokenised URLs so streams cannot be hot-linked.
 

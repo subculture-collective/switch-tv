@@ -197,8 +197,9 @@ The relay accepts only tokens signed with its key ([deploy/relay](../deploy/rela
 - Every reply carries a new token with its own random `jti`. Viewers need not
   sign in, and the endpoint does not check that the broadcast is live; `NAME`
   must be one path segment of lower-case letters, digits, `.`, `_` and `-`.
-- `hls_url` comes from the `HLS_URL` template until the LL-HLS packager (#18)
-  fixes its URL scheme.
+- `hls_url` comes from the `HLS_URL` template. The
+  [LL-HLS packager](../services/packager/README.md) serves
+  `<origin>/{broadcast}/index.m3u8`.
 - Without `RELAY_SIGNING_KEY` the endpoint answers 503.
 
 To run the local stack with tokens, give `make control` and `make dev` the same
