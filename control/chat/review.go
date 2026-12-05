@@ -55,9 +55,22 @@ type Review struct {
 	HoldLinks bool `json:"hold_links"`
 }
 
-// linkPattern finds a URL, or a host name such as example.com, in text that
-// linkText has prepared.
-var linkPattern = regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://\S|\bwww\.\S|\b(?:[a-z0-9-]+\.)+[a-z]{2,63}\b`)
+const (
+	// linkDomains are the top-level domains that make dotted words a host
+	// name, so that node.js and e.g. are not one.
+	linkDomains = `com|net|org|info|biz|xyz|io|co|ai|app|dev|gg|tv|me|to|ly|be|` +
+		`uk|us|ca|au|de|fr|nl|eu|ru|cn|jp|br|online|site|shop|store|link|live|top|click`
+	// spacedDomains are the ones that count after a spaced-out dot. The list is
+	// shorter, as words such as "to" and "me" often follow a "dot" or a lone ".".
+	spacedDomains = `com|net|org|xyz|io|co|gg|tv|ly`
+)
+
+// linkPattern finds, in text that hasLink has prepared, a URL, a www. address,
+// a host name such as example.com, or one spaced out as "example . com" or
+// "example dot com".
+var linkPattern = regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://\S|\bwww\.\S` +
+	`|\b(?:[a-z0-9-]+\.)+(?:` + linkDomains + `)\b` +
+	`|\b[a-z0-9-]+\s+(?:\.|dot)\s+(?:` + spacedDomains + `)\b`)
 
 // hasLink reports whether text contains a link. Full-width and other
 // compatibility letters count as the plain ones, and invisible characters are
@@ -163,6 +176,19 @@ func (s *Service) held(ctx context.Context, filter string) ([]heldEntry, error) 
 			return nil, fmt.Errorf("read held messages: %w", ctx.Err())
 		}
 	}
+}
+
+// unhold takes a message out of the channel's review queue, and returns it, or
+// nil if it was not waiting there.
+func (s *Service) unhold(ctx context.Context, stream, id string) (*Message, error) {
+	entries, err := s.held(ctx, heldKey("*", stream, id))
+	if err != nil || len(entries) == 0 {
+		return nil, err
+	}
+	if err := s.pending.Purge(ctx, entries[0].key); err != nil {
+		return nil, fmt.Errorf("delete held message %s: %w", id, err)
+	}
+	return &entries[0].Message, nil
 }
 
 // pendingFor returns the caller's own held messages in a channel.

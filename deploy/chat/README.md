@@ -204,10 +204,12 @@ received it may keep a copy.
 A message is held instead of sent when:
 
 - the channel holds links (`chat:links`) and the message has one: a URL, a
-  `www.` address or a host name such as `example.com`. Full-width letters and
-  invisible characters do not hide a link. A spaced-out one (`example . com`)
-  gets past, and some ordinary words joined by a dot, such as `node.js`, are
-  held.
+  `www.` address, a host name that ends in a common top-level domain, such as
+  `example.com`, or one spaced out as `example . com` or `example dot com`.
+  Full-width letters and invisible characters do not hide a link. Both lists of
+  domains are in [review.go](../../control/chat/review.go). A host name with
+  another ending, or spaced on one side only (`example .com`), gets past;
+  phrases such as "the dot com boom" are held.
 - a classifier scores it above the hold score. The chat service takes any Go
   value with a `Score(ctx, message)` method (`chat.Config.Classifier`); chatd
   runs without one. If the classifier returns an error, or no score within the
@@ -218,6 +220,8 @@ A message is held instead of sent when:
 The sender gets the message back with `"pending": true`, and in the `pending`
 list of `chat:history` until a moderator decides. Nobody else gets it, live or in
 history, and it is not in the sender's messages that `chat:user` lists.
+`chat:delete` on a held message takes it out of the queue and the sender's
+pending list.
 
 A held message waits in the key-value bucket `CHAT_PENDING` for up to 24 hours,
 then is dropped. When a moderator approves it, it goes out in the next batch

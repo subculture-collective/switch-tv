@@ -192,9 +192,9 @@ test("held messages wait for a moderator, and only their sender sees them", asyn
   }
 
   // Rejected, it leaves its sender's screen and reaches no one else.
-  await send(alice, "and bad.example too");
-  await expect(own.last()).toHaveText(/: and bad.example too \(waiting for review\)$/);
-  await expect(queue).toHaveText([/: and bad.example too \(link\)/]);
+  await send(alice, "and bad.example.net too");
+  await expect(own.last()).toHaveText(/: and bad.example.net too \(waiting for review\)$/);
+  await expect(queue).toHaveText([/: and bad.example.net too \(link\)/]);
   await queue.getByRole("button", { name: "Reject" }).click();
   await expect(queue).toHaveCount(0);
   await expect(own).toHaveCount(3);
