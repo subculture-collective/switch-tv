@@ -175,6 +175,8 @@ Per-run values and the netem counters are in [results.json](results.json).
 
 Needs ffmpeg, iproute2, unprivileged user namespaces, and the B1 tools. Ports 25480 and 25180 are used inside the namespaces only (`RELAY_PORT`, `WEB_PORT`).
 
+The harness drives the `<moq-watch>` element the watch page had then. The page now uses [the player component](../../web/player/README.md), so run the harness on a tree that predates it, such as `98af593`, or adapt `measure.mjs` first.
+
 ```sh
 cd web && npm ci && npx playwright install chromium firefox && cd ..
 scripts/install-moq.sh

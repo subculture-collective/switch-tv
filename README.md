@@ -9,7 +9,7 @@ chat page lets browsers talk in a stream's channel.
 |---|---|
 | `services/` | Rust workspace for the media services, and the [ingest gateway](services/ingest/README.md) |
 | `control/` | Go module for the control plane and the chat service |
-| `web/` | TypeScript web app (watch and chat pages) |
+| `web/` | TypeScript web app (watch and chat pages) and the [player component](web/player/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
 | `spikes/` | Time-boxed experiments |

@@ -2,8 +2,8 @@ import { expect, type Page } from "@playwright/test";
 
 /** Waits until the watch page shows moving, coloured video of the given size. */
 export async function expectPlaying(page: Page, width: number, height: number): Promise<void> {
-  // A canvas is 300x150 until the player resizes it to the decoded video.
-  const canvas = page.locator("moq-watch canvas");
+  // The player's canvas is 16x9 until it takes the size of the decoded video.
+  const canvas = page.locator("#player canvas");
   await expect(canvas).toHaveJSProperty("width", width, { timeout: 30_000 });
   await expect(canvas).toHaveJSProperty("height", height);
 
@@ -17,7 +17,7 @@ export async function expectPlaying(page: Page, width: number, height: number): 
 
 /** Share of the canvas pixels, as shown on screen, that are clearly not black. */
 async function colouredShare(page: Page): Promise<number> {
-  const png = await page.locator("moq-watch canvas").screenshot();
+  const png = await page.locator("#player canvas").screenshot();
   return page.evaluate(async (data) => {
     const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
     const image = await createImageBitmap(blob);
