@@ -52,6 +52,7 @@ const (
 	userLogStream   = "CHAT_USERS"
 	auditStream     = "CHAT_AUDIT"
 	stateBucket     = "CHAT_MODERATION"
+	pendingBucket   = "CHAT_PENDING"
 	// Channel chat:<stream> is NATS subject chat.<stream>, which the gateways
 	// subscribe to; deploy/chat/centrifugo.json maps it the same way. The two
 	// other prefixes are only the chat service's.
@@ -77,6 +78,9 @@ type Message struct {
 	Text   string `json:"text"`
 	// ReceivedAtMS is when the chat service received the message, in Unix milliseconds.
 	ReceivedAtMS int64 `json:"received_at_ms"`
+	// Pending marks a message held for review. Only its sender gets it so
+	// marked, in the reply to chat:send and in history.
+	Pending bool `json:"pending,omitempty"`
 }
 
 // History is what a joining client gets.
@@ -86,6 +90,8 @@ type History struct {
 	// Deleted names recently deleted messages. A client that missed a deletion,
 	// or sees it before this reply, removes them.
 	Deleted []string `json:"deleted"`
+	// Pending are the caller's own messages that wait for review, oldest first.
+	Pending []Message `json:"pending"`
 }
 
 // Config sets the limits. The zero value has no blocklist and the default rate
@@ -102,6 +108,12 @@ type Config struct {
 	// BatchRate is how many messages a second a channel delivers live; over it,
 	// clients get a sample and the count of the others.
 	BatchRate int
+	// Classifier, if set, scores each message from users who are not
+	// moderators. Above HoldScore, the message waits for review. If it fails
+	// or takes longer than ClassifyTimeout, the message is sent.
+	Classifier      Classifier
+	HoldScore       float64
+	ClassifyTimeout time.Duration
 }
 
 // Service sends and moderates messages and reads history.
@@ -111,11 +123,17 @@ type Service struct {
 	history, deletions jetstream.Stream
 	// users holds each user's latest messages, and audit every moderator action.
 	users, audit jetstream.Stream
-	// state holds bans, time-outs and slow mode settings.
-	state     jetstream.KeyValue
+	// state holds bans, time-outs, slow mode and link rules.
+	state jetstream.KeyValue
+	// pending holds the messages waiting for review.
+	pending   jetstream.KeyValue
 	blocklist blocklist
 	perUser   *ratelimit.Limiter
 	slow      pacer
+
+	classifier      Classifier
+	holdScore       float64
+	classifyTimeout time.Duration
 
 	batches       *batcher
 	batchInterval time.Duration
@@ -177,6 +195,14 @@ func New(ctx context.Context, nc *nats.Conn, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create bucket %s: %w", stateBucket, err)
 	}
+	s.pending, err = s.js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{
+		Bucket:   pendingBucket,
+		TTL:      heldAge,
+		MaxBytes: heldBytes,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create bucket %s: %w", pendingBucket, err)
+	}
 	go s.deliver(s.batchInterval)
 	return s, nil
 }
@@ -202,18 +228,27 @@ func newService(cfg Config) (*Service, error) {
 	if cfg.BatchRate <= 0 {
 		cfg.BatchRate = DefaultBatchRate
 	}
+	if cfg.HoldScore == 0 {
+		cfg.HoldScore = DefaultHoldScore
+	}
+	if cfg.ClassifyTimeout <= 0 {
+		cfg.ClassifyTimeout = DefaultClassifyTimeout
+	}
 	return &Service{
-		blocklist:     blocked,
-		perUser:       ratelimit.New(cfg.UserInterval, cfg.UserBurst),
-		batches:       newBatcher(cfg.BatchRate),
-		batchInterval: cfg.BatchInterval,
-		closing:       make(chan struct{}),
-		delivered:     make(chan struct{}),
+		blocklist:       blocked,
+		perUser:         ratelimit.New(cfg.UserInterval, cfg.UserBurst),
+		classifier:      cfg.Classifier,
+		holdScore:       cfg.HoldScore,
+		classifyTimeout: cfg.ClassifyTimeout,
+		batches:         newBatcher(cfg.BatchRate),
+		batchInterval:   cfg.BatchInterval,
+		closing:         make(chan struct{}),
+		delivered:       make(chan struct{}),
 	}, nil
 }
 
-// send moderates a message that the service received at receivedAt, then logs
-// it and queues it for the channel's next batch.
+// send moderates a message that the service received at receivedAt, then
+// holds it for review, or logs it and queues it for the channel's next batch.
 func (s *Service) send(ctx context.Context, channel string, from caller, text string, receivedAt time.Time) (Message, error) {
 	stream, err := streamFor(channel)
 	if err != nil {
@@ -247,29 +282,59 @@ func (s *Service) send(ctx context.Context, channel string, from caller, text st
 		Text:         text,
 		ReceivedAtMS: receivedAt.UnixMilli(),
 	}
-	data, err := json.Marshal(msg)
-	if err != nil {
-		return Message{}, err
-	}
-	// Logged first: whatever a client has seen, history and moderators can find.
-	if _, err := s.js.Publish(ctx, logSubject+stream, data); err != nil {
-		return Message{}, fmt.Errorf("log message in %s: %w", channel, err)
-	}
-	// History does not need the user's copy, so the message goes out without it.
-	if userIDPattern.MatchString(from.id) {
-		if _, err := s.js.Publish(ctx, userSubject+from.id, data); err != nil {
-			log.Printf("log message of user %s: %v", from.id, err)
+	// Moderators are the reviewers, so their messages are not held.
+	if !from.moderator() {
+		held, hold, err := s.screen(ctx, stream, msg)
+		if err != nil {
+			return Message{}, err
+		}
+		if hold {
+			if err := s.hold(ctx, stream, held); err != nil {
+				return Message{}, err
+			}
+			msg.Pending = true
+			return msg, nil
 		}
 	}
-	s.batches.add(stream, msg, time.Now())
+	if err := s.fanOut(ctx, stream, msg); err != nil {
+		return Message{}, err
+	}
 	return msg, nil
 }
 
-// recent returns the channel's history.
-func (s *Service) recent(ctx context.Context, channel string) (History, error) {
+// fanOut logs a message and queues it for the channel's next batch.
+func (s *Service) fanOut(ctx context.Context, stream string, msg Message) error {
+	data, err := json.Marshal(msg)
+	if err != nil {
+		return err
+	}
+	// Logged first: whatever a client has seen, history and moderators can find.
+	if _, err := s.js.Publish(ctx, logSubject+stream, data); err != nil {
+		return fmt.Errorf("log message in %s: %w", msg.Channel, err)
+	}
+	// History does not need the user's copy, so the message goes out without it.
+	if userIDPattern.MatchString(msg.UserID) {
+		if _, err := s.js.Publish(ctx, userSubject+msg.UserID, data); err != nil {
+			log.Printf("log message of user %s: %v", msg.UserID, err)
+		}
+	}
+	s.batches.add(stream, msg, time.Now())
+	return nil
+}
+
+// recent returns the channel's history, and the caller's held messages.
+func (s *Service) recent(ctx context.Context, channel string, from caller) (History, error) {
 	stream, err := streamFor(channel)
 	if err != nil {
 		return History{}, err
+	}
+	// Read before the messages: one approved in between is in both, and the
+	// client drops the repeat. Read after, it would be in neither.
+	pending := []Message{}
+	if from.id != "" {
+		if pending, err = s.pendingFor(ctx, stream, from.id); err != nil {
+			return History{}, err
+		}
 	}
 	logged, err := read(ctx, s.history, logSubject+stream)
 	if err != nil {
@@ -280,7 +345,7 @@ func (s *Service) recent(ctx context.Context, channel string) (History, error) {
 	if err != nil {
 		return History{}, err
 	}
-	history := History{Messages: []Message{}, Deleted: []string{}}
+	history := History{Messages: []Message{}, Deleted: []string{}, Pending: pending}
 	for _, raw := range removed {
 		var event Event
 		if err := json.Unmarshal(raw.Data(), &event); err != nil {

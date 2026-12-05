@@ -9,6 +9,8 @@ interface Message {
   user: string;
   text: string;
   received_at_ms: number;
+  /** Held for review; only the sender gets it so marked. */
+  pending?: boolean;
 }
 
 export interface ChatElements {
@@ -45,17 +47,30 @@ export async function joinChat(
   // or while the message is held for the picture.
   const deleted = new Set<string>();
   const held = new Hold<Message>();
+  // The sender's own messages that wait for a moderator, shown at once and marked.
+  const pending = new Set<string>();
 
   /** Takes a message once, whether it came live or from history. */
   function receive(message: Message): void {
     if (seen.has(message.id) || deleted.has(message.id)) return;
+    if (message.pending) {
+      if (!pending.has(message.id)) show(message);
+      pending.add(message.id);
+      return;
+    }
+    // Approved: it now waits for the picture like any other.
+    if (pending.delete(message.id)) itemFor(message.id)?.remove();
     seen.add(message.id);
     held.add(message, performance.now());
   }
 
+  const itemFor = (id: string) => log.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+
+  /** Removes a deleted or rejected message. */
   function remove(id: string): void {
     deleted.add(id);
-    log.querySelector(`li[data-id="${CSS.escape(id)}"]`)?.remove();
+    pending.delete(id);
+    itemFor(id)?.remove();
   }
 
   /** Adds a message in server receive order, and follows the newest if it was in view. */
@@ -66,6 +81,10 @@ export async function joinChat(
     item.dataset.receivedAt = String(message.received_at_ms);
     const time = new Date(message.received_at_ms).toLocaleTimeString();
     item.textContent = `${time} ${message.user}: ${message.text}`;
+    if (message.pending) {
+      item.classList.add("pending");
+      item.append(" (waiting for review)");
+    }
     const later = [...log.children].find(
       (other) => Number((other as HTMLElement).dataset.receivedAt) > message.received_at_ms,
     );
@@ -97,7 +116,7 @@ export async function joinChat(
   let dropped = 0;
   // A publication is a batch of messages or a moderator's action.
   sub.on("publication", ({ data }) => {
-    if (data.type === "delete") remove(data.id);
+    if (data.type === "delete" || data.type === "reject") remove(data.id);
     if (data.type !== "batch") return;
     for (const message of data.messages as Message[]) receive(message);
     showDue();
@@ -112,6 +131,8 @@ export async function joinChat(
       const { data } = await client.rpc("chat:history", { channel });
       for (const id of data.deleted as string[]) remove(id);
       for (const message of data.messages as Message[]) receive(message);
+      // The sender's own held messages; any approved meanwhile came in above.
+      for (const message of data.pending as Message[]) receive(message);
       showDue();
       status.textContent = name
         ? `joined ${channel} as ${name}`

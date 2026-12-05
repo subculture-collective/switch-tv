@@ -14,6 +14,13 @@ and one 3 s behind both see it beside the same picture. This includes the sender
 own messages. It checks every 50 ms ([panel.ts](panel.ts), [hold.ts](hold.ts)). A message a
 moderator deletes while it is held never shows.
 
+A message the chat service holds for a moderator's review is another matter: only its
+sender has it, and the panel shows it at once, marked "waiting for review". If a
+moderator approves it, it arrives in a batch with its original server time and goes
+through the hold like any message; as that time has usually passed, it shows at once,
+in its place by server time. If a moderator rejects it, the panel removes it
+([deploy/chat](../../deploy/chat/README.md#held-for-review)).
+
 | Situation                                                                                                                                   | What the panel does                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | No video: the chat page, no picture yet, or a broadcast that does not exist                                                                 | Shows messages as they arrive                                                                                       |
