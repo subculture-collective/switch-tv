@@ -13,7 +13,7 @@ stream's picture while guests are on.
 
 | Directory | Contents |
 |---|---|
-| `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md), the [transcoder](services/transcode/README.md) and the [LL-HLS packager](services/packager/README.md); the [Stage mixer](services/mixer/README.md) is Node |
+| `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md), the [transcoder](services/transcode/README.md), the [LL-HLS packager](services/packager/README.md) and the [recorder](services/recorder/README.md); the [Stage mixer](services/mixer/README.md) is Node |
 | `control/` | Go module for the control plane ([accounts, stream keys and the directory](control/README.md)), the ingest gateway's key check and the chat service |
 | `web/` | TypeScript web app (watch, directory, account and chat pages), the [player component](web/player/README.md) and the [chat panel](web/chat/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
@@ -68,6 +68,9 @@ See [services/transcode](services/transcode/README.md).
 To serve that stream and its rungs as LL-HLS, run `make packager` in another
 terminal and play <http://127.0.0.1:4470/live.hang/index.m3u8>. See
 [services/packager](services/packager/README.md).
+
+To record every rendition to an S3-compatible bucket, set the store's variables
+and run `make record`. See [services/recorder](services/recorder/README.md).
 
 To chat, run `make chat` and `make control` in two more terminals and sign up at
 <http://localhost:5180/account.html>. The watch page

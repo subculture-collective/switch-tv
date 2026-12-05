@@ -4,7 +4,7 @@ Issue #61 (H1). Run on 2026-12-05 on Kvant, on loopback.
 
 Question: where should recordings live in the homelab phase, how much space does a 3-hour stream with the whole ladder take, and what retention keeps it affordable?
 
-**Status: waiting for the owner's decision.** Nothing was bought, no bucket or account was used, and nothing was changed on another host.
+**Status: decided.** The owner chose R2, every rendition, kept for 30 days (#61). The recorder is [services/recorder](../../services/recorder/README.md) (#63); the bucket's lifecycle rule is #127. The spike itself bought nothing, used no bucket or account, and changed nothing on another host.
 
 ## Recommendation
 

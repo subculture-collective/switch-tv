@@ -75,6 +75,8 @@ jobs:
         working-directory: web
         run: npm ci && npx playwright install --with-deps chromium
       - run: make e2e
+      - name: Record a test broadcast to a local Garage
+        run: make e2e-record
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
