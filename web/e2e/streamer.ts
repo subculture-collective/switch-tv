@@ -1,43 +1,15 @@
 // What the specs that go live with a stream key share.
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
+import { type ChildProcess, spawn } from "node:child_process";
 import { expect, type Page } from "@playwright/test";
+import { signUp } from "./accounts.ts";
 import { control } from "./stack.ts";
 
-/** Signs up a user, confirms the address, makes them a streamer and leaves them signed in. */
+/** Makes a streamer's account and leaves the page on its account page, signed in. */
 export async function signUpStreamer(page: Page, name: string): Promise<void> {
-  const email = `${name}@example.com`;
-  const status = page.getByRole("status");
+  await signUp(page, name, "streamer");
+  // The page the confirmation link opened still shows the role from before.
   await page.goto(control.accountUrl);
-  const signUp = page.getByRole("form", { name: "Sign up" });
-  await signUp.getByLabel("Email").fill(email);
-  await signUp.getByLabel("Name").fill(name);
-  await signUp.getByLabel("Password").fill("correct horse battery");
-  await signUp.getByRole("button", { name: "Sign up" }).click();
-  await expect(status).toHaveText(/check your email/);
-  let link: string | undefined;
-  await expect.poll(async () => (link = await verifyLink(email))).toBeTruthy();
-
-  const setRole = spawnSync(control.bin, ["set-role", email, "streamer"], {
-    env: { ...process.env, DATABASE_URL: control.databaseUrl },
-    encoding: "utf8",
-  });
-  expect(setRole.status, setRole.stderr).toBe(0);
-
-  await page.goto("about:blank");
-  await page.goto(link as string);
-  await expect(status).toHaveText(`signed in as ${name} (streamer)`);
-}
-
-async function verifyLink(address: string): Promise<string | undefined> {
-  const files = (await readdir(control.mailDir).catch(() => [])).sort().reverse();
-  for (const file of files) {
-    const mail = JSON.parse(await readFile(path.join(control.mailDir, file), "utf8"));
-    if (mail.to === address)
-      return mail.text.match(/http:\/\/localhost:\d+\/account\.html#verify=[\w-]+/)?.[0];
-  }
-  return undefined;
+  await expect(page.getByRole("status")).toHaveText(`signed in as ${name} (streamer)`);
 }
 
 /** Streams a test pattern and tone over SRT with ffmpeg until the process is stopped. */

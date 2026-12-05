@@ -78,13 +78,19 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 
 | Endpoints | Allowed |
 |---|---|
-| `/api/me`, `/api/passkeys…` | any signed-in user |
+| `/api/me`, `/api/chat/token`, `/api/passkeys…` | any signed-in user |
 | `/api/stream-key` | streamer, admin |
 | `/api/moderation/…` | moderator, admin |
 | `/api/admin/…` | admin |
 
 No session gets 401; the wrong role gets 403. Admins cannot change their own
 role, so at least one admin remains.
+
+## Chat
+
+`GET /api/chat/token` gives the signed-in user a token that connects them to the
+chat gateways, with their account ID, name and current role. It lasts 5 minutes.
+See [deploy/chat](../deploy/chat/README.md#identity).
 
 ## API
 
@@ -101,6 +107,7 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `POST /api/auth/passkey/begin` | | `challenge_id`, `options` for `navigator.credentials.get` |
 | `POST /api/auth/passkey/finish` | `challenge_id`, `credential` | 200 user, signed in |
 | `GET /api/me` | | the signed-in user |
+| `GET /api/chat/token` | | `token`, `name`, `expires_at`; 503 without `CHAT_TOKEN_SECRET` |
 | `GET /api/passkeys` | | `passkeys` |
 | `POST /api/passkeys/register/begin` | | `challenge_id`, `options` for `navigator.credentials.create` |
 | `POST /api/passkeys/register/finish` | `challenge_id`, `credential`, `name` | 201 passkey |
@@ -184,6 +191,7 @@ memory: each instance counts on its own, and a restart starts from zero.
 | `RELAY_URL` | The relay's HTTP listener, which the directory reads live broadcasts from | `http://127.0.0.1:4480` |
 | `VIEWER_HEARTBEAT` | How often players report that they are watching; a Go duration of 1s or more | `30s` |
 | `SESSION_TTL` | Session lifetime, a Go duration | `336h` |
+| `CHAT_TOKEN_SECRET` | Signs chat tokens; at least 32 bytes, shared with the chat gateways | no chat tokens (`make control` makes one) |
 | `TRUST_PROXY` | Rate-limit by the last `X-Forwarded-For` entry; set only behind a proxy that appends it | `false` |
 | `BREVO_API_KEY` | Sends email through Brevo's transactional API | |
 | `MAIL_FROM`, `MAIL_FROM_NAME` | Sender; must be verified in Brevo | `info@subcult.tv`, `switch-tv` |

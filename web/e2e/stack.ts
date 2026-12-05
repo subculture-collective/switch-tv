@@ -22,18 +22,22 @@ export const chat = {
   healthUrl: `http://127.0.0.1:${chatPort + 1}/health`,
 };
 
+// Browsers refuse passkeys on an IP address, and the session cookie belongs to one host, so the
+// account page and a signed-in chat page are opened on localhost.
+const signedInUrl = `http://localhost:${webPort}`;
+
 export const control = {
   ports: { api: controlPort, db: controlPort + 1, internal: controlPort + 2 },
   apiUrl: `http://127.0.0.1:${controlPort}`,
   internalUrl: `http://127.0.0.1:${controlPort + 2}`,
   databaseUrl: `postgres://postgres:postgres@127.0.0.1:${controlPort + 1}/postgres?sslmode=disable`,
-  // deploy/control/dev.sh builds it; `set-role` makes a streamer.
+  // deploy/control/dev.sh builds it; `set-role` changes an account's role.
   bin: path.resolve(import.meta.dirname, `../../.tools/bin/controld-${controlPort}`),
   healthUrl: `http://127.0.0.1:${controlPort}/healthz`,
   // Where controld writes the emails it would send.
   mailDir: path.resolve(import.meta.dirname, `../../.tools/control/e2e-mail-${controlPort}`),
-  // Browsers refuse passkeys on an IP address, so the account page is opened on localhost.
-  accountUrl: `http://localhost:${webPort}/account.html`,
+  webUrl: signedInUrl,
+  accountUrl: `${signedInUrl}/account.html`,
 };
 
 function stream(name: string, index: number) {

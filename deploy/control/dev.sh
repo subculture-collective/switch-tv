@@ -12,6 +12,8 @@
 #   CONTROL_MAIL_DIR  where emails are written default .tools/control/mail-<port>
 #   WEB_PORT          web app port; links and passkeys use
 #                     http://localhost:<port>                 default 5180
+#   CHAT_TOKEN_SECRET signs chat tokens; must match the gateway's
+#                                    default from scripts/chat-secret.sh
 #   RELAY_URL         relay the directory reads live channels from
 #                                            default http://127.0.0.1:4480
 #   VIEWER_HEARTBEAT  how often players report they are watching  default 30s
@@ -72,6 +74,7 @@ DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$db_port/postgres?sslmode=d
   INTERNAL_ADDR="127.0.0.1:$internal_port" \
   PUBLIC_URL="http://localhost:$web_port" \
   MAIL_DIR="$mail_dir" \
+  CHAT_TOKEN_SECRET="${CHAT_TOKEN_SECRET:-$("$root/scripts/chat-secret.sh")}" \
   "$bin/controld-$port" &
 pids+=("$!")
 wait_for controld "$!" curl -fs -o /dev/null "http://127.0.0.1:$port/healthz"

@@ -5,98 +5,105 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/subculture-collective/switch-tv/control/health"
+	"github.com/subculture-collective/switch-tv/control/internal/chattoken"
 )
 
 // Centrifugo's proxy protocol: https://centrifugal.dev/docs/server/proxy
 type proxyReply struct {
-	Result     any         `json:"result,omitempty"`
-	Error      *proxyError `json:"error,omitempty"`
-	Disconnect *proxyError `json:"disconnect,omitempty"`
+	Result any         `json:"result,omitempty"`
+	Error  *proxyError `json:"error,omitempty"`
 }
 
 type proxyError struct {
 	Code    int    `json:"code"`
-	Message string `json:"message,omitempty"`
-	Reason  string `json:"reason,omitempty"`
-}
-
-type connectRequest struct {
-	Data struct {
-		Name string `json:"name"`
-	} `json:"data"`
+	Message string `json:"message"`
 }
 
 type rpcRequest struct {
-	User   string `json:"user"`
-	Method string `json:"method"`
+	// User and Meta come from the connection token the gateway verified. Both
+	// are empty for a guest.
+	User   string             `json:"user"`
+	Meta   chattoken.Identity `json:"meta"`
+	Method string             `json:"method"`
 	Data   struct {
-		Channel string `json:"channel"`
-		Text    string `json:"text"`
+		moderation
+		Text string `json:"text"`
 	} `json:"data"`
 }
 
+// caller is who made a call. A guest has no ID.
+type caller struct {
+	id, name, role string
+}
+
+func (c caller) moderator() bool {
+	return c.id != "" && (c.role == "moderator" || c.role == "admin")
+}
+
+// Error codes in refused calls. Application codes must be in 400-1999.
 const (
-	maxRequestBytes = 16 << 10
-	// Application error codes must be in 400-1999, terminal disconnects in 4500-4999.
-	codeBadRequest       = 400
-	disconnectBadRequest = 4501
+	codeBadRequest = 400
+	codeSignIn     = 401
+	codeForbidden  = 403
+	codeBlocked    = 422
+	codeRestricted = 423 // banned or timed out
+	codeTooFast    = 429 // rate limit or slow mode
 )
+
+// refusal is why the service will not carry out a call. The gateway passes it
+// to the caller only.
+type refusal struct {
+	code   int
+	reason string
+}
+
+func (r *refusal) Error() string { return r.reason }
+
+const maxRequestBytes = 16 << 10
 
 // Handler serves the endpoints the Centrifugo gateways call. It trusts the user
 // named in a request, so only the gateways may be able to reach it.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health.Handler)
-	mux.HandleFunc("POST /centrifugo/connect", s.connect)
 	mux.HandleFunc("POST /centrifugo/rpc", s.rpc)
 	return mux
 }
 
-// connect gives a new connection its identity. This is a placeholder until
-// accounts exist: the client picks any name and nothing verifies it.
-func (s *Service) connect(w http.ResponseWriter, r *http.Request) {
-	var req connectRequest
-	err := decode(w, r, &req)
-	var name string
-	if err == nil {
-		name, err = clean("name", req.Data.Name, maxNameRunes)
-	}
-	if err != nil {
-		reply(w, proxyReply{Disconnect: &proxyError{Code: disconnectBadRequest, Reason: "invalid name"}})
-		return
-	}
-	reply(w, proxyReply{Result: map[string]string{"user": name}})
-}
-
-// rpc handles the chat:send and chat:history calls clients make over their WebSocket.
+// rpc handles the calls clients make over their WebSocket.
 func (s *Service) rpc(w http.ResponseWriter, r *http.Request) {
 	receivedAt := time.Now()
 	var req rpcRequest
-	if err := decode(w, r, &req); err != nil {
-		reply(w, proxyReply{Error: &proxyError{Code: codeBadRequest, Message: "invalid request"}})
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBytes)).Decode(&req); err != nil {
+		reply(w, proxyReply{Error: &proxyError{codeBadRequest, "invalid request"}})
 		return
+	}
+	from := caller{id: req.User, name: req.Meta.Name, role: req.Meta.Role}
+	if from.name == "" {
+		from = caller{}
 	}
 
 	var data any
 	var err error
 	switch req.Method {
 	case "chat:send":
-		data, err = s.send(r.Context(), req.Data.Channel, req.User, req.Data.Text, receivedAt)
+		data, err = s.send(r.Context(), req.Data.Channel, from, req.Data.Text, receivedAt)
 	case "chat:history":
-		var messages []Message
-		messages, err = s.recent(r.Context(), req.Data.Channel)
-		data = map[string]any{"messages": messages}
+		data, err = s.recent(r.Context(), req.Data.Channel)
+	case "chat:delete", "chat:timeout", "chat:ban", "chat:unban", "chat:slow":
+		data, err = s.moderate(r.Context(), strings.TrimPrefix(req.Method, channelPrefix), from, req.Data.moderation, receivedAt)
 	default:
-		reply(w, proxyReply{Error: &proxyError{Code: codeBadRequest, Message: "unknown method"}})
-		return
+		err = &refusal{codeBadRequest, "unknown method"}
 	}
 
+	var refused *refusal
 	switch {
-	case errors.Is(err, errInvalid):
-		reply(w, proxyReply{Error: &proxyError{Code: codeBadRequest, Message: err.Error()}})
+	case errors.As(err, &refused):
+		reply(w, proxyReply{Error: &proxyError{refused.code, refused.reason}})
 	case err != nil:
 		// The gateway turns this into a temporary "internal server error".
 		log.Printf("%s: %v", req.Method, err)
@@ -104,10 +111,6 @@ func (s *Service) rpc(w http.ResponseWriter, r *http.Request) {
 	default:
 		reply(w, proxyReply{Result: map[string]any{"data": data}})
 	}
-}
-
-func decode(w http.ResponseWriter, r *http.Request, into any) error {
-	return json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBytes)).Decode(into)
 }
 
 func reply(w http.ResponseWriter, body proxyReply) {

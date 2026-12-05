@@ -1,6 +1,6 @@
 import { joinChat } from "../chat/panel.ts";
 import { createPlayer } from "../player/index.ts";
-import { chatConfig, guestName, watchConfig } from "./config.ts";
+import { chatConfig, watchConfig } from "./config.ts";
 import { element } from "./dom.ts";
 import { startHeartbeat } from "./heartbeat.ts";
 
@@ -16,8 +16,8 @@ const player = createPlayer(element("player"), {
 });
 
 // Chat waits for the picture: each message shows when the frame on screen passes it.
-joinChat(
-  chatConfig(import.meta.env, location.search, guestName()),
+void joinChat(
+  chatConfig(import.meta.env, location.search),
   {
     status: element("chat-status"),
     log: element("chat-log"),

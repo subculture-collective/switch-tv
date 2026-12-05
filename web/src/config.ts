@@ -20,29 +20,20 @@ export function watchConfig(
 export interface ChatConfig {
   gatewayUrl: string;
   channel: string;
-  name: string;
-}
-
-/** A throwaway chat identity for a viewer who gave none. */
-export function guestName(): string {
-  return `guest-${Math.floor(Math.random() * 10_000)}`;
 }
 
 /**
  * Reads where chat connects, with the `make chat` defaults. The chat channel belongs to a
  * stream: `?broadcast=` as on the watch page, without what follows a `/`, so the ladder
- * `live.hang/transcode.hang` chats with `live.hang`. `?name=` is a placeholder identity until
- * accounts exist; without it the page uses `guest`.
+ * `live.hang/transcode.hang` chats with `live.hang`.
  */
 export function chatConfig(
   env: { VITE_CHAT_URL?: string; VITE_BROADCAST?: string },
   query: string,
-  guest: string,
 ): ChatConfig {
   const { broadcast } = watchConfig(env, query);
   return {
     gatewayUrl: env.VITE_CHAT_URL || "ws://127.0.0.1:4487/connection/websocket",
     channel: `chat:${broadcast.split("/")[0]}`,
-    name: new URLSearchParams(query).get("name") || guest,
   };
 }
