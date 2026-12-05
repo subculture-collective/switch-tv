@@ -103,14 +103,15 @@ Homelab MVP (decided in S3): MediaMTX produces LL-HLS from `moq export ts` copie
   - **hang / moq-lite** (moq-dev project): most complete open-source stack today, with relay, player, OBS plugin and CLI. Its protocol is an individual IETF draft (`draft-lcurley-moq-lite`), not the working group draft.
   - **IETF MSF with LOC or CMSF packaging** (`draft-ietf-moq-msf`, `draft-ietf-moq-cmsf`): the working-group direction, which Cloudflare and other vendors will converge on. Fewer finished open-source parts.
   - Recommendation: start on hang/moq-lite to ship the spikes fast, keep the packager's MoQ output behind an interface, and plan a switch to MSF/CMSF once the working group drafts settle and Cloudflare supports them.
-  - **Decided in S2 (2026-12-04):** moq-lite (`moq-lite-06`) with the hang catalog for our own paths; the relay keeps moq-transport drafts 18/20/22 enabled for third parties. The moq-dev stack already reads and writes MSF (`.msf` broadcasts) and LOC, so moving later is mostly a player catalog change. MediaMTX v1.22.1 and moq-relay could not exchange a broadcast in either direction on draft 22. See [spikes/s2-format](../spikes/s2-format/README.md).
+  - **Decided in S2 (2026-12-04):** moq-lite (`moq-lite-06`) with the hang catalog for our own paths; the relay keeps moq-transport drafts 18/20/22 enabled for third parties. The moq-dev stack already reads and writes MSF (`.msf` broadcasts) and LOC, so moving later is mostly a player catalog change. Cloudflare's relays carry the hang catalog over moq-transport-18, so using them does not force that move (S6). MediaMTX v1.22.1 and moq-relay could not exchange a broadcast in either direction on draft 22. See [spikes/s2-format](../spikes/s2-format/README.md).
 
 ### 4.4 MoQ relay mesh
 
-- **Managed:** Cloudflare's MoQ relay network (330+ cities). Provisioned relays with access tokens are available through an API. As of 2026-12-04 there is no published production price, and one source says the public relay ran an older draft without authentication. Confirm both before relying on it.
+- **Managed:** Cloudflare's MoQ relay network (330+ cities), the one outside relay vendor. It speaks IETF moq-transport (drafts 14, 16 and 18), not moq-lite; we reach it over draft-18. Relays are self-serve, free during the beta, with $0.05/GB announced for general availability. It is not ready for viewers: in S6 the player often got no picture when joining a stream late, and the publisher's session closed 30 s after the last viewer left. See [spikes/s6-cloudflare](../spikes/s6-cloudflare/README.md).
 - **Self-hosted:** `moq-relay` (moq-rs) clusters on bare-metal servers with unmetered or flat-rate bandwidth, in three to five regions to start. Relays form a tree: origin relay per region, edge relays below it.
-- Run both. The control plane hands each viewer a relay URL and a signed token, picked by region, vendor health and cost. If one vendor fails, new sessions go to the other.
-- Authentication: short-lived JWT per viewer, scoped to one broadcast. The relay checks it on subscribe.
+- Run both. The control plane hands each viewer a relay URL and a token, picked by region, vendor health and cost. If one side fails, new sessions go to the other.
+- Authentication on our relays: short-lived JWT per viewer, scoped to one broadcast. The relay checks it on subscribe.
+- Authentication on Cloudflare: it signs its own tokens, each covering a whole relay for publish and subscribe or subscribe only, at most 10 per relay. Per-viewer or per-broadcast tokens are not possible, so only public streams can go through it, with a shared subscribe-only token that the broker rotates.
 
 ### 4.5 LL-HLS delivery
 
@@ -190,7 +191,7 @@ Assumptions: average delivered bitrate 2.5 Mbps, so about 1.125 GB per viewer-ho
 |---|---|---|
 | Delivery, CDN at large committed volume | $0.005–0.02 / GB | $1,700–6,800 |
 | Delivery, CDN at list price | $0.03–0.08 / GB | $10,000–27,000 |
-| Delivery, Cloudflare MoQ | not published | unknown |
+| Delivery, Cloudflare MoQ | free during beta; $0.05 / GB announced for general availability (2025-08) | about $16,900 at the announced price |
 | Delivery, own relays on bare metal | flat monthly per 10–25 Gbps port | needs about 750 Gbps at peak plus 30% headroom; get quotes |
 | Stage tier, managed WebRTC | about $0.05 / GB and up | apply only to the small front-row audience |
 | Transcode | about one GPU per 10–20 streams for a full H.264 ladder | scales with streams, not viewers |
@@ -215,7 +216,7 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 | S3 | Can one encode feed both LL-HLS and MoQ? | One FFmpeg/GStreamer pipeline drives both players from the same chunks. **Done 2026-12-04:** moq CLI for ingest and transcode, MediaMTX for LL-HLS (about 1.8 s). See [spikes/s3-pipeline](../spikes/s3-pipeline/README.md) |
 | S4 | How many test viewers fail MoQ and need LL-HLS? | Fallback rate measured from home, mobile and corporate networks |
 | S5 | Does chat as a MoQ track work? | Prototype with timing compared against WebSocket. **Done 2026-12-04:** it works, but chat stays on the WebSocket. See [spikes/s5-chat-moq](../spikes/s5-chat-moq/README.md) |
-| S6 | Does Cloudflare's provisioned relay support token auth and our draft version? | Written answer, plus pricing if published |
+| S6 | Does Cloudflare's provisioned relay support token auth and our draft version? | Written answer, plus pricing if published. **Done 2026-12-05:** draft-18 interop works for a single viewer; tokens are relay-wide only; free in beta; two failures block real viewers. A provisioned relay is still untested (needs the owner's account). See [spikes/s6-cloudflare](../spikes/s6-cloudflare/README.md) |
 
 ### Phase 1: single-region MVP (6–8 weeks)
 
@@ -255,7 +256,9 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 |---|---|---|
 | MoQ drafts change incompatibly | Relays and players break on upgrade | Pin versions, upgrade all parts together, keep MoQ behind an interface |
 | UDP blocked on some networks | Those viewers cannot use MoQ | LL-HLS fallback; WebSocket transport where the relay supports it |
-| Cloudflare MoQ lacks auth or a price | Cannot use it in production | Own relays are the primary path; Cloudflare is a second vendor |
+| Cloudflare MoQ interop failures (S6) | Viewers outside the LAN get no MoQ picture, or lose the stream | Pass `spikes/s6-cloudflare/joins.sh` on a provisioned relay before sending viewers; LL-HLS fallback |
+| Cloudflare MoQ tokens cover a whole relay | A copied viewer token opens every stream on that relay | Public streams only; rotate the token; own relays for anything restricted |
+| Cloudflare MoQ beta API or price changes | Rework, or a higher bill | Keep the relay URL and token behind the session broker; recheck at each phase gate |
 | WebCodecs decode drains mobile batteries faster than native video playback | Complaints on phones | Measure in S1; default phones to LL-HLS if the difference is large |
 | No DRM on the MoQ path | Licensed content cannot use MoQ | DRM streams use LL-HLS only |
 | Bandwidth cost at 300k | Losses on large events | Committed CDN volume, own relays, AV1, P2P offload later |
@@ -270,14 +273,19 @@ Recorded 2026-12-04:
 3. **Languages:** Rust for media services, TypeScript for web and player, Go for the control plane alongside Centrifugo.
 4. **Chat:** Centrifugo and NATS, not an IRC server. An IRC gateway for bots and third-party clients is optional later work.
 
+Recorded 2026-12-05:
+
+5. **Outside MoQ relay vendor:** Cloudflare, and no other. It will carry viewers outside the LAN.
+
 Open:
 
 1. **Budget** per 1,000 viewer-hours is unknown. Phase 1 measures real bitrates and fallback rates; use those to price phase 3 before committing to relay hardware or CDN contracts.
+2. **Restricted streams outside the LAN:** Cloudflare's tokens cannot limit a viewer to one stream. Either only public streams go through it, or we ask Cloudflare for finer scopes.
 
 ## 10. Sources
 
 - MoQ production status and outlook: [Fora Soft, MoQ production status 2026](https://www.forasoft.com/blog/article/media-over-quic-moq-streaming-2026); [Fora Soft, MoQ architecture and status](https://www.forasoft.com/learn/video-streaming/articles-streaming/media-over-quic-moq) (vendor sources; figures unverified)
-- Cloudflare MoQ: [MoQ launch post](https://blog.cloudflare.com/moq/), [provisioned relays API](https://blog.cloudflare.com/moq-relays/), [docs](https://developers.cloudflare.com/moq/index.md), [Realtime pricing](https://developers.cloudflare.com/realtime/pricing/)
+- Cloudflare MoQ: [MoQ launch post](https://blog.cloudflare.com/moq/), [provisioned relays API](https://blog.cloudflare.com/moq-relays/), [docs](https://developers.cloudflare.com/moq/index.md), [feature matrix](https://developers.cloudflare.com/moq/feature-matrix/), [API use and tokens](https://developers.cloudflare.com/moq/use-the-api/), [Realtime pricing](https://developers.cloudflare.com/realtime/pricing/)
 - moq-dev stack: [repository](https://github.com/moq-dev/moq), [docs](https://doc.moq.dev/), [OBS plugin](https://doc.moq.dev/bin/obs), [MoQBS post](https://moq.dev/blog/moqbs), [draft-lcurley-moq-lite-04](https://www.ietf.org/archive/id/draft-lcurley-moq-lite-04.html)
 - IETF formats: [draft-ietf-moq-msf](https://www.ietf.org/archive/id/draft-ietf-moq-msf-01.html), [draft-ietf-moq-cmsf](https://datatracker.ietf.org/doc/html/draft-ietf-moq-cmsf/), [draft-einarsson-moq-locmaf](https://datatracker.ietf.org/doc/html/draft-einarsson-moq-locmaf)
 - Browser support: [Safari 26.4 (9to5Mac)](https://9to5mac.com/2026/03/24/apple-details-safari-26-4-with-44-new-features-191-bug-fixes-more/), [Can I use: WebTransport](https://caniuse.com/mdn-api_webtransport), [WebTransport Baseline (WebRTC.ventures)](https://webrtc.ventures/2026/04/webtransport-is-now-baseline-what-it-means-for-real-time-media/)
