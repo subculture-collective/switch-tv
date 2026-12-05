@@ -6,6 +6,10 @@
 #   CHAT_NATS_PORT     nats-server port                      default 4486
 #   CHAT_GATEWAY_PORT  Centrifugo port (WebSocket clients)   default 4487
 #   CHAT_SERVICE_PORT  chat service port (gateway only)      default 4488
+#   CHAT_GATEWAY_METRICS_ADDR  Centrifugo's internal address, such as
+#                      127.0.0.1:9105: /metrics and /health move there from
+#                      the client port                       default none
+#   CHAT_METRICS_ADDR  the chat service's metrics address    default none
 #   WEB_PORT           web app allowed to connect            default 5180
 #   CHAT_TOKEN_SECRET  verifies account tokens; must match controld's
 #                                        default from scripts/chat-secret.sh
@@ -76,14 +80,23 @@ CHAT_ADDR="127.0.0.1:$service_port" NATS_URL="$nats_url" "$chatd" &
 pids+=("$!")
 wait_for "the chat service" "$!" curl -fs -o /dev/null "$service_url/healthz"
 
-CENTRIFUGO_HTTP_SERVER_PORT="$gateway_port" \
+# Centrifugo serves /metrics and /health on the client port unless it has an
+# internal address for them.
+health_url="$gateway_url/health"
+internal=()
+if [[ -n "${CHAT_GATEWAY_METRICS_ADDR:-}" ]]; then
+  internal=(CENTRIFUGO_HTTP_SERVER_INTERNAL_ADDRESS="${CHAT_GATEWAY_METRICS_ADDR%:*}"
+    CENTRIFUGO_HTTP_SERVER_INTERNAL_PORT="${CHAT_GATEWAY_METRICS_ADDR##*:}")
+  health_url="http://$CHAT_GATEWAY_METRICS_ADDR/health"
+fi
+env "${internal[@]}" CENTRIFUGO_HTTP_SERVER_PORT="$gateway_port" \
   CENTRIFUGO_CLIENT_ALLOWED_ORIGINS="http://127.0.0.1:$web_port http://localhost:$web_port" \
   CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY="$secret" \
   CENTRIFUGO_RPC_PROXY_ENDPOINT="$service_url/centrifugo/rpc" \
   CENTRIFUGO_BROKER_NATS_URL="$nats_url" \
   "$centrifugo_bin" --config "$root/deploy/chat/centrifugo.json" &
 pids+=("$!")
-wait_for centrifugo "$!" curl -fs -o /dev/null "$gateway_url/health"
+wait_for centrifugo "$!" curl -fs -o /dev/null "$health_url"
 
 echo "chat: gateway at ws://127.0.0.1:$gateway_port/connection/websocket (Ctrl-C stops everything)"
 wait -n || true

@@ -1,20 +1,19 @@
 // Package qoe collects the quality-of-experience events that players send
 // (web/player/qoe.ts): startup time, rebuffers, latency, tier, rung and errors.
-// It checks each batch, limits how often one address may send, and counts the
-// events by type and tier. It stores nothing yet.
+// It checks each batch, limits how often one address may send, turns the events
+// into Prometheus metrics and stores them in Postgres (store.go).
 package qoe
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
-	"maps"
 	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
@@ -157,36 +156,43 @@ func duration(name string, ms *int64) error {
 	return nil
 }
 
+// Store keeps the batches that pass.
+type Store interface {
+	Save(ctx context.Context, b Batch) error
+}
+
 // Collector serves POST /api/qoe.
 type Collector struct {
 	// clientIP is the address a request counts against.
 	clientIP func(*http.Request) string
 	limiter  *ratelimit.Limiter
 	now      func() time.Time
-
-	mu     sync.Mutex
-	counts map[string]int
+	store    Store
 }
 
-// New makes a collector that limits requests by clientIP's address.
-func New(clientIP func(*http.Request) string) *Collector {
+// New makes a collector that limits requests by clientIP's address and saves
+// batches in store, or only counts them with a nil store.
+func New(clientIP func(*http.Request) string, store Store) *Collector {
 	return &Collector{
 		clientIP: clientIP,
 		limiter:  ratelimit.New(sendEvery, sendBurst),
 		now:      time.Now,
-		counts:   map[string]int{},
+		store:    store,
 	}
 }
 
-// ServeHTTP takes one batch: 204 when counted, 400 for a bad batch, 413 for a
-// body over 32 KiB, 415 without the JSON media type and 429 over the limit.
+// ServeHTTP takes one batch: 204 when stored, 400 for a bad batch, 413 for a
+// body over 32 KiB, 415 without the JSON media type, 429 over the limit and 503
+// when the store fails.
 func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Requiring the JSON media type keeps plain HTML forms from posting here.
 	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType != "application/json" {
+		batches.WithLabelValues("refused").Inc()
 		writeError(w, http.StatusUnsupportedMediaType, "send application/json")
 		return
 	}
 	if ok, wait := c.limiter.Allow(c.clientIP(r), c.now()); !ok {
+		batches.WithLabelValues("limited").Inc()
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
 		writeError(w, http.StatusTooManyRequests, "too many batches")
 		return
@@ -195,6 +201,7 @@ func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxBodyBytes))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&batch); err != nil {
+		batches.WithLabelValues("refused").Inc()
 		if _, tooBig := errors.AsType[*http.MaxBytesError](err); tooBig {
 			writeError(w, http.StatusRequestEntityTooLarge, "at most 32 KiB")
 			return
@@ -203,25 +210,23 @@ func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := batch.Check(); err != nil {
+		batches.WithLabelValues("refused").Inc()
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	c.mu.Lock()
-	for _, e := range batch.Events {
-		c.counts[e.Type+" "+e.Tier]++
+	observe(batch)
+	if c.store != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		if err := c.store.Save(ctx, batch); err != nil {
+			log.Printf("qoe: store a batch: %v", err)
+			batches.WithLabelValues("failed").Inc()
+			writeError(w, http.StatusServiceUnavailable, "cannot store QoE now")
+			return
+		}
 	}
-	c.mu.Unlock()
+	batches.WithLabelValues("stored").Inc()
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// Take returns the events counted since the last call, by type and tier, such
-// as "rebuffer live", and starts counting again.
-func (c *Collector) Take() map[string]int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	counts := maps.Clone(c.counts)
-	clear(c.counts)
-	return counts
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {

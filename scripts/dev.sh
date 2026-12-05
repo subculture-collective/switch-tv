@@ -14,6 +14,8 @@
 #               web app fetches viewer tokens from controld (`make control` with
 #               the same key; control/README.md)
 #   RELAY_AUTH_PORT  the relay's auth server, with RELAY_SIGNING_KEY  default 4489
+#   RELAY_METRICS_ADDR  the relay's internal listener, which serves /metrics,
+#               such as 127.0.0.1:9101                  default none
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -55,6 +57,9 @@ if [[ -n "$signing_key" ]]; then
   publisher_env=(MOQ_CONNECT_TOKEN="$("$moq_bin" auth sign --key "$signing_key" --publish "$broadcast" --ttl 720h)")
   # The page asks controld, through Vite's /api proxy, for a token per viewer.
   web_env=(VITE_SESSION_URL=/api/session)
+fi
+if [[ -n "${RELAY_METRICS_ADDR:-}" ]]; then
+  relay_env+=(MOQ_INTERNAL_LISTEN="$RELAY_METRICS_ADDR")
 fi
 
 env "${relay_env[@]}" MOQ_LISTEN="127.0.0.1:$relay_port" MOQ_WEB_HTTP_LISTEN="127.0.0.1:$relay_port" \

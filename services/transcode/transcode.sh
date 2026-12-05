@@ -13,6 +13,9 @@
 #   TRANSCODE_ENCODER  auto (hardware first, else OpenH264 in software),
 #                      hardware, software, vaapi, ...      default auto
 #   MOQ_BIN            moq CLI built with transcode        default .tools/bin/moq
+#   TRANSCODE_METRICS_DIR  node-exporter's textfile collector directory; each
+#                      stream's Prometheus metrics go in a .prom file there
+#                                                          default none
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -21,6 +24,7 @@ encoder="${TRANSCODE_ENCODER:-auto}"
 moq="${MOQ_BIN:-$root/.tools/bin/moq}"
 # Newer builds of the CLI reject MOQ_ variables they do not know.
 unset MOQ_BIN
+metrics_dir="${TRANSCODE_METRICS_DIR:-}"
 # Rungs taller than the source are dropped, and so is a same-height rung unless
 # the source is known to use more bits. So a 720p source is its own 720p rung,
 # and a 1080p source keeps 1080p and gains all three.
@@ -50,6 +54,30 @@ done
   exit 1
 }
 
+# metrics_file <name>: where a stream's metrics go.
+metrics_file() { echo "$metrics_dir/switchtv_transcode_${1//[^A-Za-z0-9_.-]/_}.prom"; }
+
+# write_metrics <name> <up> <starts> <failures>: replace the stream's metrics
+# file in one rename, so node-exporter never reads half of it.
+write_metrics() {
+  [[ -n "$metrics_dir" ]] || return 0
+  local file label
+  file="$(metrics_file "$1")"
+  label="${1//\\/\\\\}"
+  label="${label//\"/\\\"}"
+  printf '%s\n' \
+    '# HELP switchtv_transcode_up Whether moq transcode is running for the stream.' \
+    '# TYPE switchtv_transcode_up gauge' \
+    "switchtv_transcode_up{broadcast=\"$label\"} $2" \
+    '# HELP switchtv_transcode_starts_total Times moq transcode started for the stream since transcode.sh started.' \
+    '# TYPE switchtv_transcode_starts_total counter' \
+    "switchtv_transcode_starts_total{broadcast=\"$label\"} $3" \
+    '# HELP switchtv_transcode_failures_total Times moq transcode exited with an error.' \
+    '# TYPE switchtv_transcode_failures_total counter' \
+    "switchtv_transcode_failures_total{broadcast=\"$label\"} $4" >"$file.$BASHPID"
+  mv "$file.$BASHPID" "$file"
+}
+
 # Job control puts each stream's loop in its own process group, as in scripts/dev.sh.
 set -m
 pids=()
@@ -59,18 +87,32 @@ cleanup() {
     kill -TERM -- "-$pid" 2>/dev/null || true
   done
   wait 2>/dev/null || true
+  # Stopped streams leave no metrics behind, rather than stale ones.
+  if [[ -n "$metrics_dir" ]]; then
+    for name in "${names[@]}"; do
+      rm -f "$(metrics_file "$name")"
+    done
+  fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
 # transcode_stream <name>: serve one stream's ladder, again after every exit.
 transcode_stream() {
+  local starts=0 failures=0 status
   while true; do
+    starts=$((starts + 1))
+    write_metrics "$1" 1 "$starts" "$failures"
     # QUIC only: a dial that fails (relay not up yet) otherwise falls back to
     # WebSocket, and moving back to QUIC later cuts off whoever is watching a rung.
+    status=0
     "$moq" --connect "$relay_url" --connect-websocket-enabled=false --broadcast "$1" \
-      transcode "${ladder[@]}" --encoder "$encoder" ||
-      echo "transcode: $1 failed with status $?" >&2
+      transcode "${ladder[@]}" --encoder "$encoder" || status=$?
+    if ((status)); then
+      failures=$((failures + 1))
+      echo "transcode: $1 failed with status $status" >&2
+    fi
+    write_metrics "$1" 0 "$starts" "$failures"
     sleep 1
   done
 }

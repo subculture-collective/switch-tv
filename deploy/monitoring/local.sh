@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Runs Prometheus and Grafana on loopback with the switch-tv dashboard, to try
+# the metrics on a local stack. Both run as pinned containers on the host network
+# and keep nothing: Ctrl-C removes them. See README.md here.
+#
+# Usage: local.sh COMPONENT=HOST:PORT...
+#   such as local.sh relay=127.0.0.1:4640 control=127.0.0.1:4641
+#
+# Environment (all optional):
+#   PROMETHEUS_PORT  Prometheus on 127.0.0.1                 default 4650
+#   GRAFANA_PORT     Grafana on 127.0.0.1, signed in as admin default 4651
+#   TEXTFILE_DIR     a transcode.sh TRANSCODE_METRICS_DIR; node-exporter then
+#                    serves it on 127.0.0.1:NODE_EXPORTER_PORT  default none
+#   NODE_EXPORTER_PORT                                         default 4652
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+prometheus_port="${PROMETHEUS_PORT:-4650}"
+grafana_port="${GRAFANA_PORT:-4651}"
+node_port="${NODE_EXPORTER_PORT:-4652}"
+textfile="${TEXTFILE_DIR:-}"
+
+prometheus_image=prom/prometheus:v3.16.0
+grafana_image=grafana/grafana:13.3.1
+node_image=prom/node-exporter:v1.12.1
+
+(($#)) || {
+  echo "usage: local.sh COMPONENT=HOST:PORT..." >&2
+  exit 2
+}
+
+work="$(mktemp -d)"
+names=()
+cleanup() {
+  trap - EXIT INT TERM HUP
+  ((${#names[@]})) && docker rm -f "${names[@]}" >/dev/null 2>&1
+  rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+# The same job as prometheus-scrape.yml, with local targets.
+{
+  echo "global: { scrape_interval: 5s }"
+  echo "scrape_configs:"
+  echo "  - job_name: switch-tv"
+  echo "    static_configs:"
+  for target in "$@"; do
+    [[ "$target" =~ ^([a-z-]+)=([^=]+:[0-9]+)$ ]] || {
+      echo "monitoring: want COMPONENT=HOST:PORT, got '$target'" >&2
+      exit 2
+    }
+    echo "      - { targets: [\"${BASH_REMATCH[2]}\"], labels: { component: ${BASH_REMATCH[1]} } }"
+  done
+  if [[ -n "$textfile" ]]; then
+    echo "  - job_name: node"
+    echo "    static_configs: [{ targets: [\"127.0.0.1:$node_port\"] }]"
+  fi
+} >"$work/prometheus.yml"
+
+mkdir -p "$work/datasources" "$work/dashboards"
+cat >"$work/datasources/prometheus.yml" <<YAML
+apiVersion: 1
+datasources:
+  - { name: Prometheus, type: prometheus, uid: prometheus, url: "http://127.0.0.1:$prometheus_port", isDefault: true }
+YAML
+cat >"$work/dashboards/switch-tv.yml" <<YAML
+apiVersion: 1
+providers:
+  - { name: switch-tv, type: file, options: { path: /var/lib/grafana/switch-tv } }
+YAML
+chmod -R a+rX "$work"
+
+suffix="$prometheus_port"
+run() {
+  local name="switch-tv-$1-$suffix"
+  shift
+  names+=("$name")
+  docker run -d --rm --name "$name" --network host --user "$(id -u)" "$@" >/dev/null
+}
+
+if [[ -n "$textfile" ]]; then
+  run node-exporter -v "$(cd "$textfile" && pwd):/textfile:ro" "$node_image" \
+    --web.listen-address="127.0.0.1:$node_port" \
+    --collector.disable-defaults --collector.textfile --collector.textfile.directory=/textfile
+fi
+run prometheus -v "$work/prometheus.yml:/etc/prometheus/prometheus.yml:ro" "$prometheus_image" \
+  --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/tmp/prometheus \
+  --web.listen-address="127.0.0.1:$prometheus_port"
+run grafana \
+  -v "$work/datasources:/etc/grafana/provisioning/datasources:ro" \
+  -v "$work/dashboards:/etc/grafana/provisioning/dashboards:ro" \
+  -v "$here:/var/lib/grafana/switch-tv:ro" \
+  -e GF_SERVER_HTTP_ADDR=127.0.0.1 -e GF_SERVER_HTTP_PORT="$grafana_port" \
+  -e GF_AUTH_ANONYMOUS_ENABLED=true -e GF_AUTH_ANONYMOUS_ORG_ROLE=Admin \
+  -e GF_AUTH_DISABLE_LOGIN_FORM=true -e GF_ANALYTICS_REPORTING_ENABLED=false \
+  -e GF_PATHS_DATA=/tmp/grafana "$grafana_image"
+
+echo "monitoring: Prometheus at http://127.0.0.1:$prometheus_port, dashboard at http://127.0.0.1:$grafana_port/d/switch-tv (Ctrl-C stops both)"
+while docker inspect "${names[@]}" >/dev/null 2>&1; do sleep 2; done
+echo "monitoring: a container stopped; removing the rest" >&2
+exit 1

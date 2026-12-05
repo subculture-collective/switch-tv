@@ -40,6 +40,7 @@ make packager HLS_STREAMS="alice.hang partner.hang:source-only"
 | `MEDIAMTX_SRT_PORT`  | `4472` UDP, loopback    |
 | `MOQ_BIN`            | `.tools/bin/moq`        |
 | `MEDIAMTX_BIN`       | `.tools/bin/mediamtx`   |
+| `MEDIAMTX_METRICS_ADDR` | unset: no metrics    |
 
 A relay that needs [tokens](../../control/README.md#relay-sessions), as the
 managed one does, takes `RELAY_SIGNING_KEY`: `packager.sh` signs a token that
@@ -53,7 +54,9 @@ control plane hand that to viewers, set its
 MediaMTX is pinned by version and SHA-256 in
 [scripts/install-mediamtx.sh](../../scripts/install-mediamtx.sh). Its settings
 are in [mediamtx.yml](mediamtx.yml); everything but SRT in and HLS out is off,
-including its MoQ server.
+including its MoQ server. `MEDIAMTX_METRICS_ADDR` turns on its Prometheus
+metrics (`/metrics`: HLS muxers and sessions, paths, bytes); any address may read
+them, so the listen address and the firewall decide who can. See [deploy/monitoring](../../deploy/monitoring/README.md).
 
 ## How it works
 

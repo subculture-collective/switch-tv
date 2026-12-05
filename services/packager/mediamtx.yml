@@ -4,6 +4,7 @@
 # values here are what MediaMTX falls back to.
 logLevel: warn
 api: false
+# packager.sh turns metrics on with MEDIAMTX_METRICS_ADDR.
 metrics: false
 pprof: false
 playback: false
@@ -26,6 +27,17 @@ hlsSegmentCount: 7
 # number of frames: 0.333 s at 30 fps.
 hlsSegmentDuration: 1s
 hlsPartDuration: 333ms
+
+# MediaMTX's default users, except that metrics may be read from any address,
+# not only loopback, so Prometheus can scrape them where MEDIAMTX_METRICS_ADDR
+# binds. The listeners' addresses and the firewall limit who reaches them.
+authInternalUsers:
+  - user: any
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+      - action: metrics
 
 paths:
   all_others:

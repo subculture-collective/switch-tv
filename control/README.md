@@ -195,9 +195,45 @@ latency, tier, rung and errors. It needs no session, in `control/qoe`:
 - One client address may send 50 batches at once, then 10 a second, enough for
   about 100 viewers behind it (set `TRUST_PROXY` behind a proxy). Over that it
   answers 429 with `Retry-After`.
-- A batch that passes is counted by event type and tier and answered with 204.
-  Nothing is stored yet: once a minute `controld` logs the counts since the last
-  log line. Storing them and making metrics of them is issue #28.
+- A batch that passes becomes Prometheus metrics (below), is written to
+  Postgres and is answered with 204. If Postgres fails, the answer is 503 and the
+  player drops the batch.
+
+Each event is a row in `qoe_events`: the receive time, the viewer's own time
+(`sent_at`), the session, broadcast, type and tier, and the fields of its type.
+Rows older than `QOE_RETENTION` (14 days by default) are deleted every hour. A
+browser sends about one row every 5 s while it plays, so 100 viewers for a day
+come to about 2 million rows, roughly 300 MB with the index. The exact p95
+latency of a run, per tier:
+
+```sql
+SELECT tier, count(*), percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) AS p95_ms
+FROM qoe_events
+WHERE type = 'latency' AND received_at > now() - interval '1 hour'
+GROUP BY tier;
+```
+
+And why players fell back:
+
+```sql
+SELECT reason, count(DISTINCT session) FROM qoe_events
+WHERE type = 'tier' AND tier = 'fallback' AND received_at > now() - interval '1 hour'
+GROUP BY reason;
+```
+
+With `METRICS_ADDR` set, controld serves these at `/metrics`, for the dashboard
+in [deploy/monitoring](../deploy/monitoring/README.md). Their labels are tier,
+reason, error code and result only: broadcast names and rungs come from clients,
+so they are in Postgres only.
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `switchtv_qoe_latency_seconds` | `tier` | Histogram of latency readings |
+| `switchtv_qoe_startup_seconds` | `tier` | Histogram of startup times |
+| `switchtv_qoe_rebuffer_seconds` | `tier` | Histogram of rebuffers |
+| `switchtv_qoe_tier_changes_total` | `tier`, `reason` | Starts on a tier and moves between tiers |
+| `switchtv_qoe_errors_total` | `tier`, `code`, `fatal` | Player errors |
+| `switchtv_qoe_batches_total` | `result` | `stored`, `refused`, `limited` or `failed` |
 
 | Method and path | Body | Result |
 |---|---|---|
@@ -254,6 +290,8 @@ RELAY_SIGNING_KEY=$PWD/.tools/relay-signing.jwk make dev   # in another terminal
 | `RELAY_URL` | The relay URL handed to viewers | `http://127.0.0.1:4480` |
 | `RELAY_TOKEN_TTL` | Viewer token lifetime, a Go duration up to `10m` | `5m` |
 | `HLS_URL` | LL-HLS playlist URL, with `{broadcast}` for the broadcast name | |
+| `QOE_RETENTION` | How long player QoE events are kept, a Go duration of 1h or more | `336h` |
+| `METRICS_ADDR` | Address that serves Prometheus metrics at `/metrics`, such as `127.0.0.1:9102` | none |
 
 `controld` refuses to start without `BREVO_API_KEY` or `MAIL_DIR`, so a deployment
 cannot silently drop email.
@@ -261,8 +299,8 @@ cannot silently drop email.
 ## Storage
 
 Postgres, as section 4.8 of the [architecture plan](../docs/architecture-plan.md)
-chooses for chat. The schema is in `auth/migrations` and is applied with goose
-under a Postgres advisory lock. Tests and `make control` run Postgres 18 through
+chooses for chat. The schema is in `auth/migrations` and `qoe/migrations`, each
+with its own goose version table, applied under a Postgres advisory lock. Tests and `make control` run Postgres 18 through
 `github.com/fergusstrange/embedded-postgres` (`internal/pgtest`), which downloads
 the binaries from Maven Central on first use, checks their SHA-256 and caches
 them in `~/.embedded-postgres-go`. No Docker is needed. `go test ./auth` uses a

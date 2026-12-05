@@ -22,6 +22,7 @@ import (
 
 	"github.com/subculture-collective/switch-tv/control/auth"
 	"github.com/subculture-collective/switch-tv/control/directory"
+	"github.com/subculture-collective/switch-tv/control/internal/metrics"
 	"github.com/subculture-collective/switch-tv/control/qoe"
 	"github.com/subculture-collective/switch-tv/control/session"
 )
@@ -43,6 +44,9 @@ func main() {
 		time.Sleep(time.Second)
 	}
 	err = auth.Migrate(migrateCtx, db)
+	if err == nil {
+		err = qoe.Migrate(migrateCtx, db)
+	}
 	cancel()
 	if err != nil {
 		log.Fatal(err)
@@ -66,13 +70,22 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	retention, err := qoeRetention()
+	if err != nil {
+		log.Fatal(err)
+	}
+	qoeStore := qoe.NewDB(db)
 	go func() {
 		for range time.Tick(time.Hour) {
 			if err := service.PruneExpired(ctx); err != nil {
 				log.Print(err)
 			}
+			if _, err := qoeStore.Prune(ctx, time.Now().Add(-retention)); err != nil {
+				log.Printf("qoe: prune: %v", err)
+			}
 		}
 	}()
+	metrics.Serve(os.Getenv("METRICS_ADDR"))
 
 	internalAddr := cmp.Or(os.Getenv("INTERNAL_ADDR"), "127.0.0.1:4485")
 	internal := &http.Server{Addr: internalAddr, Handler: service.InternalHandler(), ReadHeaderTimeout: 5 * time.Second}
@@ -91,16 +104,7 @@ func main() {
 		log.Fatal(err)
 	}
 	public.Handle("GET /api/session", sessions)
-	// Player QoE events are counted, and the counts logged once a minute, until they are stored (#28).
-	collector := qoe.New(service.ClientIP)
-	public.Handle("POST /api/qoe", collector)
-	go func() {
-		for range time.Tick(time.Minute) {
-			if counts := collector.Take(); len(counts) > 0 {
-				log.Printf("qoe: events in the last minute by type and tier: %v", counts)
-			}
-		}
-	}()
+	public.Handle("POST /api/qoe", qoe.New(service.ClientIP, qoeStore))
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}
@@ -150,6 +154,20 @@ func sessionHandler() (*session.Handler, error) {
 		h.Signer = signer
 	}
 	return h, nil
+}
+
+// qoeRetention is how long player QoE events are kept: QOE_RETENTION, 14 days
+// by default.
+func qoeRetention() (time.Duration, error) {
+	value := os.Getenv("QOE_RETENTION")
+	if value == "" {
+		return 14 * 24 * time.Hour, nil
+	}
+	d, err := time.ParseDuration(value)
+	if err != nil || d < time.Hour {
+		return 0, fmt.Errorf("QOE_RETENTION %q: need a duration of 1h or more, such as 336h", value)
+	}
+	return d, nil
 }
 
 func config() (auth.Config, error) {

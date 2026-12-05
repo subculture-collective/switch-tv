@@ -3,7 +3,16 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -49,6 +58,31 @@ test("each other stream is transcoded again whenever its transcoder exits", asyn
         "--rung 720:3500000 --rung 480:1500000 --rung 360:800000 --encoder auto",
     );
   }
+});
+
+test("each stream's starts and failures go to node-exporter's textfile directory", async () => {
+  // The transcoder fails; the --help probe before it succeeds.
+  const moq = fakeMoq('[[ "$*" == *--help* ]] || exit 3');
+  const metrics = join(dir, "textfile");
+  mkdirSync(metrics);
+  const child = spawn(script, ['we"ird.hang'], {
+    env: { ...moq.env, TRANSCODE_METRICS_DIR: metrics },
+    stdio: "ignore",
+  });
+  const file = join(metrics, "switchtv_transcode_we_ird.hang.prom");
+  const read = () => (existsSync(file) ? readFileSync(file, "utf8") : "");
+  try {
+    for (let i = 0; i < 100 && !/failures_total\{[^}]*\} [2-9]/.test(read()); i++) await sleep(100);
+    const text = read();
+    assert.match(text, /^switchtv_transcode_up\{broadcast="we\\"ird\.hang"\} [01]$/m);
+    assert.match(text, /^switchtv_transcode_starts_total\{broadcast="we\\"ird\.hang"\} [2-9]$/m);
+    assert.match(text, /^switchtv_transcode_failures_total\{broadcast="we\\"ird\.hang"\} [2-9]$/m);
+  } finally {
+    const exited = once(child, "exit");
+    child.kill("SIGTERM");
+    await exited;
+  }
+  assert.deepEqual(readdirSync(metrics), [], "metrics left behind after stopping");
 });
 
 test("a moq without transcode is refused", () => {

@@ -44,6 +44,7 @@ the pages only read. Everything listens on 127.0.0.1.
 | `CHAT_DATA_DIR` (JetStream storage) | `.tools/chat/<nats port>` |
 | `CHAT_TOKEN_SECRET` (also read by controld) | made once by `scripts/chat-secret.sh`, kept in `.tools/chat/token-secret` |
 | `NATS_SERVER_BIN`, `CENTRIFUGO_BIN` | `.tools/bin/nats-server`, `.tools/bin/centrifugo` |
+| `CHAT_GATEWAY_METRICS_ADDR` (Centrifugo's internal address; `/metrics` and `/health` move there) | unset: both on the client port |
 
 If you change `CHAT_GATEWAY_PORT`, start the web app with
 `VITE_CHAT_URL=ws://127.0.0.1:<port>/connection/websocket`.
@@ -58,6 +59,11 @@ The chat service reads these, from `make chat` too:
 | `CHAT_BATCH_RATE` | Messages a second a channel delivers live before sampling | `30` |
 | `CHAT_ADDR` | Listen address | `127.0.0.1:4488` |
 | `NATS_URL` | NATS server | `nats://127.0.0.1:4486` |
+| `CHAT_METRICS_ADDR` | Address that serves Prometheus metrics at `/metrics`: calls by method and result (`switchtv_chat_calls_total`) | none |
+
+Centrifugo's Prometheus metrics are on (`centrifugo.json`). Outside development,
+give it an internal address so `/metrics` is not on the port clients reach. See
+[deploy/monitoring](../../deploy/monitoring/README.md).
 
 ## Identity
 
