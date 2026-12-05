@@ -93,9 +93,11 @@ func main() {
 
 // newDirectory serves the live channels the relay announces and their viewers.
 func newDirectory(service *auth.Service) (http.Handler, error) {
-	relay, err := directory.NewRelay(cmp.Or(os.Getenv("RELAY_URL"), "http://127.0.0.1:4480"))
+	// Its own variable: this URL may hold a token for every channel, which must
+	// never be the relay URL that viewers are given.
+	relay, err := directory.NewRelay(cmp.Or(os.Getenv("DIRECTORY_RELAY_URL"), "http://127.0.0.1:4480"))
 	if err != nil {
-		return nil, fmt.Errorf("RELAY_URL: %w", err)
+		return nil, fmt.Errorf("DIRECTORY_RELAY_URL: %w", err)
 	}
 	cfg := directory.Config{Announced: relay.Announced, ChannelNames: service.ChannelNames, ClientIP: service.ClientIP}
 	if every := os.Getenv("VIEWER_HEARTBEAT"); every != "" {

@@ -68,7 +68,7 @@ export default defineConfig({
         CONTROL_DB_DIR: "",
         CONTROL_MAIL_DIR: control.mailDir,
         WEB_PORT: String(ports.web),
-        RELAY_URL: relayUrl,
+        DIRECTORY_RELAY_URL: relayUrl,
         // Short, so directory.spec.ts sees viewers come and go; 30 s outside tests.
         VIEWER_HEARTBEAT: "1s",
       },

@@ -152,7 +152,7 @@ counts, and asks again every 2 s. Neither endpoint needs a session.
 | `POST /api/directory/heartbeat` | `viewer` (a random ID of 16 to 64 characters), `broadcast` | 200 `interval_ms`, how long to wait before the next one |
 
 **Live status** comes from the relay: `controld` reads its HTTP list of announced
-broadcasts (`GET /announced` under `RELAY_URL`), at most once a second however
+broadcasts (`GET /announced` under `DIRECTORY_RELAY_URL`), at most once a second however
 many viewers ask. A channel is a user with the streamer or admin role whose
 `<name>.hang` is on that list; other broadcasts, such as the test pattern or a
 transcoder's ladder, are not listed. The relay is where viewers get the stream,
@@ -168,8 +168,9 @@ for a clean stop and after about 5 s for a lost SRT streamer, but about 22 s for
 a WHIP streamer who vanishes without ending the session, so that one case stays
 listed for about 25 s.
 
-A relay that needs a token to subscribe takes it in `RELAY_URL` as `?jwt=`; the
-token must cover every channel, and it is not logged.
+A relay that needs a token to subscribe takes it in `DIRECTORY_RELAY_URL` as
+`?jwt=`. The token must cover every channel, so never put it in a relay URL that
+viewers are given. It is not logged.
 
 **Viewer counts** come from the watch page, which sends a heartbeat while it is
 not paused ([web/src/heartbeat.ts](../web/src/heartbeat.ts)), every
@@ -188,7 +189,7 @@ memory: each instance counts on its own, and a restart starts from zero.
 | `PUBLIC_URL` | The web app's origin, for email links and passkeys | `http://localhost:5180` |
 | `CONTROL_ADDR` | Listen address | `127.0.0.1:4484` |
 | `INTERNAL_ADDR` | Listen address of the internal API, for the ingest gateway | `127.0.0.1:4485` |
-| `RELAY_URL` | The relay's HTTP listener, which the directory reads live broadcasts from | `http://127.0.0.1:4480` |
+| `DIRECTORY_RELAY_URL` | The relay's HTTP listener, which the directory reads live broadcasts from | `http://127.0.0.1:4480` |
 | `VIEWER_HEARTBEAT` | How often players report that they are watching; a Go duration of 1s or more | `30s` |
 | `SESSION_TTL` | Session lifetime, a Go duration | `336h` |
 | `CHAT_TOKEN_SECRET` | Signs chat tokens; at least 32 bytes, shared with the chat gateways | no chat tokens (`make control` makes one) |
