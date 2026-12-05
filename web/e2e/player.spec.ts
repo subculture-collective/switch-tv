@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import type { Latency, Player, PlayerError, Rung, Tier } from "../player/index.ts";
-import { relayUrl as testRelayUrl } from "./stack.ts";
+import { publishUrl, subscribeUrl } from "./stack.ts";
 
 test.use({
   // Lets the audio context start without a click.
@@ -175,7 +175,11 @@ test("the watch page's controls drive the player", async ({ page }) => {
 /** Adds a player to a page with nothing else on it and records its events. */
 async function mount(
   page: Page,
-  { relayUrl = testRelayUrl, broadcast = "test.hang", width = 1280 } = {},
+  {
+    broadcast = "test.hang",
+    relayUrl = subscribeUrl(broadcast),
+    width = 1280,
+  }: { broadcast?: string; relayUrl?: string; width?: number } = {},
 ): Promise<void> {
   // Served by the web app. One that Playwright fulfils itself may not reach loopback.
   await page.goto("/e2e/blank.html");
@@ -218,7 +222,7 @@ function publishLadder(broadcast: string) {
   );
   const importer = spawn(
     moq,
-    ["--connect", testRelayUrl, "--broadcast", broadcast, "import", "ts"],
+    ["--connect", publishUrl(broadcast), "--broadcast", broadcast, "import", "ts"],
     // moq refuses to start with an unknown MOQ_* variable in its environment.
     { env: { ...process.env, MOQ_BIN: undefined }, stdio: ["pipe", "ignore", "ignore"] },
   );

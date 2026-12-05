@@ -22,6 +22,7 @@ import (
 
 	"github.com/subculture-collective/switch-tv/control/auth"
 	"github.com/subculture-collective/switch-tv/control/directory"
+	"github.com/subculture-collective/switch-tv/control/session"
 )
 
 func main() {
@@ -84,6 +85,11 @@ func main() {
 	public.Handle("/", service.Handler())
 	public.Handle("/api/directory", channels)
 	public.Handle("/api/directory/", channels)
+	sessions, err := sessionHandler()
+	if err != nil {
+		log.Fatal(err)
+	}
+	public.Handle("GET /api/session", sessions)
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}
@@ -108,6 +114,31 @@ func newDirectory(service *auth.Service) (http.Handler, error) {
 		cfg.Heartbeat = d
 	}
 	return directory.New(cfg).Handler(), nil
+}
+
+// sessionHandler serves viewers' relay tokens. Without RELAY_SIGNING_KEY it
+// answers 503, for a relay that needs no tokens.
+func sessionHandler() (*session.Handler, error) {
+	h := &session.Handler{Config: session.Config{
+		RelayURL: cmp.Or(os.Getenv("RELAY_URL"), "http://127.0.0.1:4480"),
+		TTL:      5 * time.Minute,
+		HLSURL:   os.Getenv("HLS_URL"),
+	}}
+	if ttl := os.Getenv("RELAY_TOKEN_TTL"); ttl != "" {
+		d, err := time.ParseDuration(ttl)
+		if err != nil || d <= 0 || d > session.MaxTTL {
+			return nil, fmt.Errorf("RELAY_TOKEN_TTL %q: need a duration up to %v", ttl, session.MaxTTL)
+		}
+		h.Config.TTL = d
+	}
+	if path := os.Getenv("RELAY_SIGNING_KEY"); path != "" {
+		signer, err := session.LoadSigner(path)
+		if err != nil {
+			return nil, fmt.Errorf("RELAY_SIGNING_KEY: %w", err)
+		}
+		h.Signer = signer
+	}
+	return h, nil
 }
 
 func config() (auth.Config, error) {

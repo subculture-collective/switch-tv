@@ -1,5 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
-import { chat, control, keyed, listed, ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
+import {
+  chat,
+  control,
+  ensureRelayKey,
+  keyed,
+  listed,
+  ports,
+  relayAuth,
+  relayToken,
+  relayUrl,
+  streams,
+  webUrl,
+} from "./e2e/stack.ts";
+
+ensureRelayKey();
 
 // SIGTERM lets the scripts stop their children; the default SIGKILL would orphan them.
 const gracefulShutdown = { signal: "SIGTERM", timeout: 10_000 } as const;
@@ -14,6 +28,8 @@ export default defineConfig({
       command: "../scripts/dev.sh",
       env: {
         RELAY_PORT: String(ports.relay),
+        RELAY_SIGNING_KEY: relayAuth.signingKey,
+        RELAY_AUTH_PORT: String(relayAuth.port),
         WEB_PORT: String(ports.web),
         VITE_CHAT_URL: chat.gatewayUrl,
         CONTROL_URL: control.apiUrl,
@@ -25,7 +41,12 @@ export default defineConfig({
     {
       command: `../services/ingest/ingest.sh ${ingestStreams.map((s) => s.spec).join(" ")}`,
       // These streams test media, not keys; streamkey.spec.ts tests keys.
-      env: { RELAY_URL: relayUrl, INGEST_CORS_ORIGIN: webUrl, INGEST_AUTH: "off" },
+      env: {
+        RELAY_URL: relayUrl,
+        RELAY_SIGNING_KEY: relayAuth.signingKey,
+        INGEST_CORS_ORIGIN: webUrl,
+        INGEST_AUTH: "off",
+      },
       // ingest.sh opens the public ports last.
       port: streams.clock.whipPort,
       gracefulShutdown,
@@ -35,6 +56,7 @@ export default defineConfig({
       command: `../services/ingest/ingest.sh ${keyed.spec} ${listed.spec}`,
       env: {
         RELAY_URL: relayUrl,
+        RELAY_SIGNING_KEY: relayAuth.signingKey,
         INGEST_CORS_ORIGIN: webUrl,
         INGEST_AUTH_URL: control.internalUrl,
       },
@@ -68,9 +90,13 @@ export default defineConfig({
         CONTROL_DB_DIR: "",
         CONTROL_MAIL_DIR: control.mailDir,
         WEB_PORT: String(ports.web),
-        DIRECTORY_RELAY_URL: relayUrl,
+        // The directory lists every live broadcast, so its token covers them all.
+        DIRECTORY_RELAY_URL: `${relayUrl}/?jwt=${relayToken({ subscribe: [""] })}`,
         // Short, so directory.spec.ts sees viewers come and go; 30 s outside tests.
         VIEWER_HEARTBEAT: "1s",
+        RELAY_SIGNING_KEY: relayAuth.signingKey,
+        RELAY_URL: relayUrl,
+        RELAY_TOKEN_TTL: `${relayAuth.viewerTtlSeconds}s`,
       },
       url: control.healthUrl,
       // The first run compiles controld and downloads Postgres.

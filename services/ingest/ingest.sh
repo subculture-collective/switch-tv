@@ -19,6 +19,9 @@
 #                                                       default http://127.0.0.1:4485
 #   INGEST_AUTH         set to off to accept streams without a key (local tests only)
 #   INGEST_CORS_ORIGIN  browser origin allowed to publish over WHIP (OBS needs none)
+#   RELAY_SIGNING_KEY   the relay's signing key; each listener then publishes
+#                       with a token for its own broadcast only (deploy/relay)
+#   RELAY_PUBLISH_TTL   lifetime of those tokens        default 720h
 #   MOQ_BIN             moq CLI binary                 default .tools/bin/moq
 set -euo pipefail
 
@@ -31,6 +34,8 @@ auth="${INGEST_AUTH_URL:-http://127.0.0.1:4485}"
 moq="${MOQ_BIN:-$root/.tools/bin/moq}"
 # moq refuses to start with an unknown MOQ_* variable in its environment.
 unset MOQ_BIN
+signing_key="${RELAY_SIGNING_KEY:-}"
+publish_ttl="${RELAY_PUBLISH_TTL:-720h}"
 cors=()
 if [[ -n "${INGEST_CORS_ORIGIN:-}" ]]; then
   cors=(-cors-origin "$INGEST_CORS_ORIGIN")
@@ -74,12 +79,20 @@ trap 'exit 130' INT TERM HUP
 for stream in "${streams[@]}"; do
   IFS=: read -r name srt_port whip_port <<<"$stream"
 
-  "$moq" --connect "$relay_url" --broadcast "$name" \
+  # A token in the environment stays out of the process list. The CLI keeps one
+  # token for its whole run, so it lasts RELAY_PUBLISH_TTL (README.md).
+  token=()
+  if [[ -n "$signing_key" ]]; then
+    signed="$("$moq" auth sign --key "$signing_key" --publish "$name" --ttl "$publish_ttl")"
+    token=("MOQ_CONNECT_TOKEN=$signed")
+  fi
+
+  env "${token[@]}" "$moq" --connect "$relay_url" --broadcast "$name" \
     import --linger 0s srt --listen "$backend:$srt_port" --latency 120ms &
   pids+=("$!")
 
   # moq-cli 0.14.20 called this `import rtc`.
-  "$moq" --connect "$relay_url" --broadcast "$name" \
+  env "${token[@]}" "$moq" --connect "$relay_url" --broadcast "$name" \
     import --linger 0s webrtc --listen "$backend:$whip_port" --udp-bind "$bind:$whip_port" &
   pids+=("$!")
 done

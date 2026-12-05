@@ -25,8 +25,9 @@ key = "/var/lib/switch-tv/acme/certificates/relay.subcult.tv.key"
 [web.http]
 listen = "10.0.0.50:4460"
 
-# Anyone may watch; publishing needs a token signed by the key in
-# /etc/switch-tv/relay-auth. See README.md.
+# Watching and publishing both need a token signed by the key in
+# /etc/switch-tv/relay-auth: viewers get theirs from the control plane's session
+# endpoint, publishers a token for their broadcast. See README.md.
 [auth]
 url = "http://127.0.0.1:4440/"
 

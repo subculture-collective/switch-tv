@@ -117,6 +117,7 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `PUT /api/admin/users/{id}/role` | `role` | 200 user |
 | `GET /api/stream-key` | | `broadcast`, and `created_at` or null if there is no key |
 | `POST /api/stream-key` | | 201 `broadcast`, `created_at` and `key`; replaces any old key |
+| `GET /api/session?broadcast=NAME` | | `broadcast`, `relay_url`, `token`, `expires_at`, `expires_in` (seconds) and `hls_url` if configured; see [Relay sessions](#relay-sessions) |
 
 `credential` is the browser's `PublicKeyCredential.toJSON()`. A user is `id`,
 `email`, `name`, `role`, `email_verified` and `created_at`.
@@ -181,6 +182,35 @@ send heartbeats, so one client address adds at most 200 viewers (set
 `TRUST_PROXY` behind a proxy, or all viewers share its address). They are kept in
 memory: each instance counts on its own, and a restart starts from zero.
 
+## Relay sessions
+
+The relay accepts only tokens signed with its key ([deploy/relay](../deploy/relay/README.md)).
+`GET /api/session?broadcast=NAME` gives a viewer one, in `control/session`:
+
+- The token is an EdDSA JWT in the format `moq auth sign` writes. It may
+  subscribe to `NAME` and the paths beneath it, such as its renditions, and
+  nothing else. It cannot publish.
+- It lasts `RELAY_TOKEN_TTL`, at most 10 minutes. The relay closes a session
+  whose token has expired, so the player fetches a new token after three
+  quarters of the lifetime and moves to it without stopping the picture
+  ([web/player](../web/player/README.md#relay-tokens)).
+- Every reply carries a new token with its own random `jti`. Viewers need not
+  sign in, and the endpoint does not check that the broadcast is live; `NAME`
+  must be one path segment of lower-case letters, digits, `.`, `_` and `-`.
+- `hls_url` comes from the `HLS_URL` template until the LL-HLS packager (#18)
+  fixes its URL scheme.
+- Without `RELAY_SIGNING_KEY` the endpoint answers 503.
+
+To run the local stack with tokens, give `make control` and `make dev` the same
+key. `make dev` then starts the relay without anonymous access and the watch page
+fetches tokens through `/api/session`:
+
+```sh
+.tools/bin/moq auth generate --algorithm EdDSA --out .tools/relay-signing.jwk
+RELAY_SIGNING_KEY=$PWD/.tools/relay-signing.jwk make control
+RELAY_SIGNING_KEY=$PWD/.tools/relay-signing.jwk make dev   # in another terminal
+```
+
 ## Configuration
 
 | Variable | Meaning | Default |
@@ -198,6 +228,10 @@ memory: each instance counts on its own, and a restart starts from zero.
 | `MAIL_FROM`, `MAIL_FROM_NAME` | Sender; must be verified in Brevo | `info@subcult.tv`, `switch-tv` |
 | `BREVO_BASE_URL` | Brevo API root | `https://api.brevo.com/v3` |
 | `MAIL_DIR` | Writes emails to files instead; for development | |
+| `RELAY_SIGNING_KEY` | The relay's private signing key (`moq auth generate --algorithm EdDSA`), for viewer tokens | |
+| `RELAY_URL` | The relay URL handed to viewers | `http://127.0.0.1:4480` |
+| `RELAY_TOKEN_TTL` | Viewer token lifetime, a Go duration up to `10m` | `5m` |
+| `HLS_URL` | LL-HLS playlist URL, with `{broadcast}` for the broadcast name | |
 
 `controld` refuses to start without `BREVO_API_KEY` or `MAIL_DIR`, so a deployment
 cannot silently drop email.

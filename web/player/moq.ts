@@ -2,13 +2,16 @@
 // of the wrapped player is made here. See README.md for what the engine does.
 import * as Watch from "@moq/watch";
 import { frameWallClock } from "./clock.ts";
-import type { EngineFactory, Rung } from "./player.ts";
+import type { EngineFactory, RelayGrant, Rung } from "./player.ts";
+import { renewDelay, retryDelay } from "./renew.ts";
 import { overdueDownswitch, shownRung } from "./rungs.ts";
 
 const RUNG_INTERVAL_MS = 100;
 const LATENCY_INTERVAL_MS = 500;
 const DOWNSWITCH_PATIENCE_MS = 2000;
 const VISIBLE_MARGIN = "20%";
+// How long a renewed connection may take to see the broadcast before the player switches anyway.
+const HANDOVER_TIMEOUT_MS = 5000;
 
 export const moqEngine: EngineFactory = (container, options, emit) => {
   const { Effect, Signal } = Watch.Signals;
@@ -21,15 +24,26 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   canvas.style.cssText = "display: block; width: 100%; height: auto";
   container.append(canvas);
 
-  const connection = new Watch.Net.Connection({ url: new URL(options.relayUrl), enabled: true });
+  const signals = new Effect();
+  // The connection the player reads from. A renewed token gets a new connection, which takes
+  // over once it can see the broadcast; see README.md.
+  const active = new Signal<Watch.Net.Connection | undefined>(undefined);
+  const origin = signals.computed((effect) => {
+    const connection = effect.get(active);
+    return connection && effect.get(connection.origin);
+  });
+  const probe = signals.computed((effect) => {
+    const connection = effect.get(active);
+    return connection && effect.get(connection.probe);
+  });
   const paused = new Signal(false);
   const muted = new Signal(options.muted);
   const volume = new Signal(options.volume);
   const visible = new Signal<Watch.Video.Visible>(VISIBLE_MARGIN);
   const target = new Signal<Watch.Video.Target | undefined>(undefined);
   const player = new Watch.Player({
-    origin: connection.origin,
-    probe: connection.probe,
+    origin,
+    probe,
     name: Watch.Net.Path.from(options.broadcast),
     canvas,
     paused,
@@ -48,8 +62,6 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   });
   resize.observe(canvas);
 
-  const signals = new Effect();
-
   signals.run((effect) => {
     if (effect.get(player.video.source.out.error) !== "unsupported") return;
     emit("error", {
@@ -59,18 +71,81 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     });
   });
 
+  // Fetches a token, connects with it and, once the new connection sees the broadcast, makes
+  // it the active one. The relay closes a session when its token expires, so this runs again
+  // before then.
+  let closed = false;
+  let failures = 0;
+  let renewTimer: ReturnType<typeof setTimeout> | undefined;
+  let grant: RelayGrant | undefined;
+  const renewLater = (ms: number) => {
+    clearTimeout(renewTimer);
+    renewTimer = setTimeout(() => void renew(), ms);
+  };
+  let renewing = false;
+  const renew = async () => {
+    clearTimeout(renewTimer);
+    // One renewal at a time; the one running schedules the next.
+    if (renewing) return;
+    renewing = true;
+    try {
+      await switchRelay();
+    } finally {
+      renewing = false;
+    }
+  };
+  const switchRelay = async () => {
+    let next: RelayGrant;
+    try {
+      next = await options.relay();
+    } catch (error) {
+      if (closed) return;
+      failures++;
+      const message = `no relay token: ${error instanceof Error ? error.message : String(error)}`;
+      emit("error", { code: "connection", message, fatal: false });
+      renewLater(retryDelay(failures));
+      return;
+    }
+    if (closed) return;
+    const connection = new Watch.Net.Connection({ url: new URL(next.url), enabled: true });
+    const previous = active.peek();
+    if (previous) await sees(connection, options.broadcast, HANDOVER_TIMEOUT_MS);
+    if (closed) {
+      connection.close();
+      return;
+    }
+    grant = next;
+    active.set(connection);
+    previous?.close();
+    const delay = renewDelay(next.ttlMs);
+    if (delay !== undefined) renewLater(delay);
+  };
+  void renew();
+
   // A relay that cannot be reached is retried forever; only a refusal stops it.
   let status = "disconnected";
   signals.run((effect) => {
+    const connection = effect.get(active);
+    if (!connection) return;
     const next = effect.get(connection.status);
+    if (next === "connected") failures = 0;
     if (next === "disconnected" && status !== next) {
       emit("error", { code: "connection", message: "no session with the relay", fatal: false });
     }
     status = next;
   });
   signals.run((effect) => {
-    const error = effect.get(connection.error);
-    if (error) emit("error", { code: "connection", message: error.message, fatal: true });
+    const connection = effect.get(active);
+    const error = connection && effect.get(connection.error);
+    if (!error) return;
+    // A refused token, such as one that expired before it could be renewed, is
+    // recoverable while the page can fetch a new one.
+    const renewable = grant?.ttlMs !== undefined;
+    emit("error", { code: "connection", message: error.message, fatal: !renewable });
+    if (renewable) {
+      failures++;
+      renewLater(retryDelay(failures));
+    }
   });
 
   // The engine picks a rendition and keeps the old one on screen until the new
@@ -129,13 +204,15 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     wallClock: () =>
       frameWallClock(player.broadcast.out.catalog.peek(), player.renderer.out.timestamp.peek()),
     close: () => {
+      closed = true;
+      clearTimeout(renewTimer);
       clearInterval(rungTimer);
       clearInterval(latencyTimer);
       clearTimeout(restart);
       resize.disconnect();
       signals.close();
       player.close();
-      connection.close();
+      active.peek()?.close();
       canvas.remove();
     },
   };
@@ -151,4 +228,19 @@ function toRung(
     height: config.codedHeight,
     bitrate: config.bitrate,
   } satisfies Rung;
+}
+
+/** Resolves once `connection` sees `broadcast` announced, or after `timeoutMs`. */
+async function sees(connection: Watch.Net.Connection, broadcast: string, timeoutMs: number) {
+  const announced = connection.announced(Watch.Net.Path.Pattern.literal(broadcast));
+  const timeout = new Promise<undefined>((resolve) => setTimeout(resolve, timeoutMs));
+  try {
+    for (;;) {
+      const update = await Promise.race([announced.next(), timeout]);
+      if (!update) return;
+      if (update.kind !== "retracted") return;
+    }
+  } finally {
+    announced.close();
+  }
 }

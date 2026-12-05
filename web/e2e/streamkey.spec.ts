@@ -4,7 +4,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { keyed, relayUrl } from "./stack.ts";
+import { keyed, subscribeUrl } from "./stack.ts";
 import { publishSrt, signUpStreamer } from "./streamer.ts";
 
 const moq = process.env.MOQ_BIN ?? fileURLToPath(new URL("../../.tools/bin/moq", import.meta.url));
@@ -111,7 +111,14 @@ async function offerWhip(page: Page, key: string): Promise<number> {
 
 /** Subscribes with the moq CLI and counts the bytes of the broadcast until it ends. */
 function subscribe(broadcast: string) {
-  const child = run(moq, ["--connect", relayUrl, "--broadcast", broadcast, "export", "ts"]);
+  const child = run(moq, [
+    "--connect",
+    subscribeUrl(broadcast),
+    "--broadcast",
+    broadcast,
+    "export",
+    "ts",
+  ]);
   let bytes = 0;
   child.stdout?.on("data", (chunk: Buffer) => {
     bytes += chunk.length;

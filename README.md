@@ -84,9 +84,11 @@ make load-chat       # 50 chat messages a second to 1,000 connections, for a min
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501 and 4502–4508
+`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501 and 4502–4509
 (`E2E_RELAY_PORT`, `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`,
-`E2E_CONTROL_PORT`) and downloads Playwright's Chromium on first use. `make check`
+`E2E_CONTROL_PORT`; the last range includes the relay's auth server). Its relay
+refuses anonymous sessions, as the managed one does, with a test signing key in
+`.tools/e2e/`. It downloads Playwright's Chromium on first use. `make check`
 and `make e2e` download Postgres 18 for the account tests on first use. On a fresh machine its system libraries may need
 `cd web && npx playwright install-deps chromium`.
 GitHub Actions runs `make check` and `make e2e`.

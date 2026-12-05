@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { expectPlaying } from "./player.ts";
-import { relayUrl, streams } from "./stack.ts";
+import { streams, subscribeUrl } from "./stack.ts";
 
 const moq = process.env.MOQ_BIN ?? fileURLToPath(new URL("../../.tools/bin/moq", import.meta.url));
 const children: ChildProcess[] = [];
@@ -110,7 +110,14 @@ test("a WHIP stream offered as OBS does plays and ends on DELETE", async ({ cont
 
 /** Subscribes with the moq CLI, collecting the broadcast as MPEG-TS until it ends. */
 function subscribe(broadcast: string) {
-  const child = run(moq, ["--connect", relayUrl, "--broadcast", broadcast, "export", "ts"]);
+  const child = run(moq, [
+    "--connect",
+    subscribeUrl(broadcast),
+    "--broadcast",
+    broadcast,
+    "export",
+    "ts",
+  ]);
   const chunks: Buffer[] = [];
   child.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
   return {

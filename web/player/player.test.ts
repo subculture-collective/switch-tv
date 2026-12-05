@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Emit, type Engine, Player, type PlayerOptions } from "./player.ts";
+import {
+  type Emit,
+  type Engine,
+  type EngineOptions,
+  Player,
+  type PlayerOptions,
+} from "./player.ts";
 
 /** A player over an engine that records what it is told. */
 function play(options: Partial<PlayerOptions> = {}) {
@@ -13,7 +19,7 @@ function play(options: Partial<PlayerOptions> = {}) {
     wallClock: () => 1_733_270_400_000,
     close: () => calls.push(["close"]),
   };
-  let created: PlayerOptions | undefined;
+  let created: EngineOptions | undefined;
   const player = new Player(
     (_container, engineOptions, engineEmit) => {
       created = engineOptions;
@@ -27,14 +33,20 @@ function play(options: Partial<PlayerOptions> = {}) {
   return { player, calls, emit, created };
 }
 
-test("starts the engine unmuted at full volume unless told otherwise", () => {
-  assert.deepEqual(play().created, {
-    relayUrl: "http://127.0.0.1:1",
-    broadcast: "a.hang",
-    muted: false,
-    volume: 1,
-  });
+test("starts the engine unmuted at full volume unless told otherwise", async () => {
+  const { created } = play();
+  assert.ok(created);
+  const { relay, ...rest } = created;
+  assert.deepEqual(rest, { broadcast: "a.hang", muted: false, volume: 1 });
+  assert.deepEqual(await relay(), { url: "http://127.0.0.1:1" });
   assert.equal(play({ muted: true, volume: 7 }).created?.volume, 1);
+});
+
+test("hands the engine the session function, which fetches tokens", async () => {
+  const session = async () => ({ url: "https://relay.example/?jwt=t", ttlMs: 60_000 });
+  const { created } = play({ relayUrl: undefined, session });
+  assert.equal(created?.relay, session);
+  assert.throws(() => play({ relayUrl: undefined }), /relayUrl or session/);
 });
 
 test("passes play and pause on once per change", () => {

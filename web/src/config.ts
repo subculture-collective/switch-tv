@@ -1,20 +1,22 @@
-export interface WatchConfig {
-  relayUrl: string;
-  broadcast: string;
-}
+export type WatchConfig =
+  /** A relay that needs no token. */
+  | { relayUrl: string; broadcast: string }
+  /** The control plane's session endpoint, which hands out the relay URL and a token. */
+  | { sessionUrl: string; broadcast: string };
 
 /**
  * Reads what the watch page plays from the build environment, with the `make dev` defaults.
+ * `VITE_SESSION_URL` makes the page fetch relay tokens there instead of using `VITE_RELAY_URL`.
  * A `?broadcast=` in the page's query string picks another broadcast on the same relay.
  */
 export function watchConfig(
-  env: { VITE_RELAY_URL?: string; VITE_BROADCAST?: string },
+  env: { VITE_RELAY_URL?: string; VITE_SESSION_URL?: string; VITE_BROADCAST?: string },
   query = "",
 ): WatchConfig {
-  return {
-    relayUrl: env.VITE_RELAY_URL || "http://127.0.0.1:4480",
-    broadcast: new URLSearchParams(query).get("broadcast") || env.VITE_BROADCAST || "test.hang",
-  };
+  const broadcast =
+    new URLSearchParams(query).get("broadcast") || env.VITE_BROADCAST || "test.hang";
+  if (env.VITE_SESSION_URL) return { sessionUrl: env.VITE_SESSION_URL, broadcast };
+  return { relayUrl: env.VITE_RELAY_URL || "http://127.0.0.1:4480", broadcast };
 }
 
 export interface ChatConfig {

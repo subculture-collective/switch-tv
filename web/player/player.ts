@@ -37,14 +37,38 @@ export interface PlayerEvents {
 
 export type Emit = <E extends keyof PlayerEvents>(type: E, value: PlayerEvents[E]) => void;
 
+/** Where to reach the relay, and for how long. */
+export interface RelayGrant {
+  /** The relay URL, carrying any token as its `jwt` query parameter. */
+  url: string;
+  /** How long the token lasts from when it was fetched, in milliseconds. Unset: forever. */
+  ttlMs?: number;
+}
+
 export interface PlayerOptions {
-  relayUrl: string;
+  /** A relay that needs no token. Give this or `session`. */
+  relayUrl?: string;
+  /**
+   * Fetches the relay URL with a fresh token, for a relay that needs one. The player calls it
+   * at start and again before each token expires, and switches to the new token without
+   * stopping the picture.
+   */
+  session?: () => Promise<RelayGrant>;
   /** Broadcast name on the relay, for example `test.hang`. */
   broadcast: string;
   /** Default false. Browsers play no sound until the viewer has interacted with the page. */
   muted?: boolean;
   /** 0 to 1, default 1. */
   volume?: number;
+}
+
+/** What an engine is started with. */
+export interface EngineOptions {
+  /** Called at start and whenever the engine needs a new token. */
+  relay: () => Promise<RelayGrant>;
+  broadcast: string;
+  muted: boolean;
+  volume: number;
 }
 
 /** One way of playing a broadcast. It starts playing as soon as it is created. */
@@ -59,11 +83,7 @@ export interface Engine {
 }
 
 /** Creates an engine that renders into `container` and reports through `emit`. */
-export type EngineFactory = (
-  container: HTMLElement,
-  options: Required<PlayerOptions>,
-  emit: Emit,
-) => Engine;
+export type EngineFactory = (container: HTMLElement, options: EngineOptions, emit: Emit) => Engine;
 
 type Listeners = { [E in keyof PlayerEvents]: Set<(value: PlayerEvents[E]) => void> };
 
@@ -84,9 +104,12 @@ export class Player {
   constructor(createEngine: EngineFactory, container: HTMLElement, options: PlayerOptions) {
     this.#muted = options.muted ?? false;
     this.#volume = clampVolume(options.volume ?? 1);
+    const { session, relayUrl, broadcast } = options;
+    if (!session && !relayUrl) throw new Error("player needs relayUrl or session");
+    const relay = session ?? (async () => ({ url: relayUrl as string }));
     this.#engine = createEngine(
       container,
-      { ...options, muted: this.#muted, volume: this.#volume },
+      { relay, broadcast, muted: this.#muted, volume: this.#volume },
       (type, value) => this.#emit(type, value),
     );
     this.#emit("tier", this.#engine.tier);
