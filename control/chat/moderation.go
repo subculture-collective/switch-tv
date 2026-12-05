@@ -98,9 +98,9 @@ func (s *Service) moderate(ctx context.Context, action string, by caller, args m
 }
 
 // delete records the deletion, tells every client and erases the message from
-// the channel's log and the user's. A message too old for the channel's log is
-// erased from the user's if the call names the user, and is still removed from
-// screens.
+// the channel's log and the user's, or from the review queue. A message too old
+// for the channel's log is erased from the user's if the call names the user,
+// and is still removed from screens.
 func (s *Service) delete(ctx context.Context, stream string, args moderation, done *Action) error {
 	if !messageIDPattern.MatchString(args.ID) {
 		return &refusal{codeBadRequest, "invalid message id"}
@@ -109,10 +109,18 @@ func (s *Service) delete(ctx context.Context, stream string, args moderation, do
 		return &refusal{codeBadRequest, "invalid user id"}
 	}
 	done.ID = args.ID
+	// Out of the queue first, so that it can no longer be approved.
+	held, err := s.unhold(ctx, stream, args.ID)
+	if err != nil {
+		return err
+	}
 	// Found before the deletion is published, so the event can say whose message it was.
 	logged, msg, err := find(ctx, s.history, logSubject+stream, args.ID)
 	if err != nil {
 		return err
+	}
+	if msg == nil {
+		msg = held
 	}
 	owner := args.UserID
 	if msg != nil {
