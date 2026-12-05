@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type Emit, type Engine, Player, type PlayerOptions } from "./player.ts";
+
+/** A player over an engine that records what it is told. */
+function play(options: Partial<PlayerOptions> = {}) {
+  const calls: unknown[][] = [];
+  let emit: Emit | undefined;
+  const engine: Engine = {
+    tier: "live",
+    setPaused: (paused) => calls.push(["paused", paused]),
+    setAudio: (muted, volume) => calls.push(["audio", muted, volume]),
+    close: () => calls.push(["close"]),
+  };
+  let created: PlayerOptions | undefined;
+  const player = new Player(
+    (_container, engineOptions, engineEmit) => {
+      created = engineOptions;
+      emit = engineEmit;
+      return engine;
+    },
+    {} as HTMLElement,
+    { relayUrl: "http://127.0.0.1:1", broadcast: "a.hang", ...options },
+  );
+  assert.ok(emit);
+  return { player, calls, emit, created };
+}
+
+test("starts the engine unmuted at full volume unless told otherwise", () => {
+  assert.deepEqual(play().created, {
+    relayUrl: "http://127.0.0.1:1",
+    broadcast: "a.hang",
+    muted: false,
+    volume: 1,
+  });
+  assert.equal(play({ muted: true, volume: 7 }).created?.volume, 1);
+});
+
+test("passes play and pause on once per change", () => {
+  const { player, calls } = play();
+  player.play();
+  player.pause();
+  player.pause();
+  assert.equal(player.paused, true);
+  player.play();
+  assert.deepEqual(calls, [
+    ["paused", true],
+    ["paused", false],
+  ]);
+});
+
+test("keeps mute and volume apart and clamps the volume", () => {
+  const { player, calls } = play();
+  player.muted = true;
+  player.volume = 0.4;
+  player.volume = -1;
+  player.muted = false;
+  assert.deepEqual(calls, [
+    ["audio", true, 1],
+    ["audio", true, 0.4],
+    ["audio", true, 0],
+    ["audio", false, 0],
+  ]);
+});
+
+test("delivers events, repeating the latest one to a late listener", () => {
+  const { player, emit } = play();
+  emit("rung", { id: "low" });
+  const seen: string[] = [];
+  const stop = player.on("rung", (rung) => seen.push(rung.id));
+  emit("rung", { id: "high" });
+  stop();
+  emit("rung", { id: "unheard" });
+  assert.deepEqual(seen, ["low", "high"]);
+  assert.equal(player.rung?.id, "unheard");
+
+  const tiers: string[] = [];
+  player.on("tier", (tier) => tiers.push(tier));
+  assert.deepEqual(tiers, ["live"]);
+  assert.equal(player.latency, undefined);
+});
+
+test("closes the engine once and then stays quiet", () => {
+  const { player, calls, emit } = play();
+  const seen: number[] = [];
+  player.on("latency", ({ ms }) => seen.push(ms));
+  player.close();
+  player.close();
+  player.pause();
+  player.muted = true;
+  emit("latency", { ms: 1, targetMs: 1 });
+  assert.deepEqual(calls, [["close"]]);
+  assert.deepEqual(seen, []);
+});

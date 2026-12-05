@@ -136,6 +136,10 @@ Homelab MVP (decided in S3): MediaMTX produces LL-HLS from `moq export ts` copie
 - Latency control: keep a target buffer (for example 300 ms on MoQ, 2.5 s on LL-HLS), and speed playback up or down by up to 5% to hold it.
 - Report QoE (section 4.10) from both engines in the same format.
 
+Built so far, in [web/player](../web/player/README.md): the component and the MoQ
+engine. `@moq/watch` picks the rung; the player adds a way to finish a switch down
+over a link too slow for the current rung.
+
 ### 4.8 Chat and live events
 
 - **Transport:** WebSocket gateways in each region. Centrifugo is the first choice (off the shelf, handles history and presence). NATS JetStream underneath, sharded by channel.
