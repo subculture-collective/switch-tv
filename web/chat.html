@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>switch-tv chat</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        background: #000;
+        color: #ddd;
+        font-family: system-ui, sans-serif;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+        overflow-wrap: anywhere;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>switch-tv chat</h1>
+    <p id="status" role="status">connecting</p>
+    <ul id="log" aria-live="polite"></ul>
+    <form id="send">
+      <input id="text" aria-label="Message" autocomplete="off" maxlength="500" required />
+      <button type="submit">Send</button>
+    </form>
+    <script type="module" src="/src/chat.ts"></script>
+  </body>
+</html>

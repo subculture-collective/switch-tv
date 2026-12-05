@@ -12,7 +12,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@moq/watch": "0.6.6"
+    "@moq/watch": "0.6.6",
+    "centrifuge": "5.8.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

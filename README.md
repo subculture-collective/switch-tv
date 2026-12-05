@@ -2,13 +2,15 @@
 
 A live streaming platform built on Media over QUIC (MoQ). The design and delivery
 plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far a local
-relay plays a test pattern, or a WHIP or SRT stream, into a watch page.
+relay plays a test pattern, or a WHIP or SRT stream, into a watch page, and a
+chat page lets browsers talk in a stream's channel.
 
 | Directory | Contents |
 |---|---|
 | `services/` | Rust workspace for the media services, and the [ingest gateway](services/ingest/README.md) |
-| `control/` | Go module for the control plane |
-| `web/` | TypeScript web app (watch page) |
+| `control/` | Go module for the control plane and the chat service |
+| `web/` | TypeScript web app (watch and chat pages) |
+| `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
 | `spikes/` | Time-boxed experiments |
 
@@ -42,17 +44,21 @@ To go live from OBS or ffmpeg, run `make ingest` in a second terminal and open
 <http://127.0.0.1:5180/?broadcast=live.hang>. URLs and encoder settings are in
 [services/ingest](services/ingest/README.md).
 
+To chat, run `make chat` in another terminal and open
+<http://127.0.0.1:5180/chat.html>. Ports and the client protocol are in
+[deploy/chat](deploy/chat/README.md).
+
 ## Check
 
 ```sh
 make check   # format check, lint and tests: Rust, Go, TypeScript
-make e2e     # starts the stack and ingest; checks playback in headless Chromium
+make e2e     # starts the stack, ingest and chat; checks them in headless Chromium
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490, 5190 and 4491–4496 (`E2E_RELAY_PORT`,
-`E2E_WEB_PORT`, `E2E_INGEST_PORT`) and downloads Playwright's Chromium on first
-use. On a fresh machine its system libraries may need
+`make e2e` uses ports 4490, 5190, 4491–4496 and 4497–4499 (`E2E_RELAY_PORT`,
+`E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`) and downloads Playwright's
+Chromium on first use. On a fresh machine its system libraries may need
 `cd web && npx playwright install-deps chromium`.
 GitHub Actions runs both targets.
 
@@ -67,6 +73,8 @@ GitHub Actions runs both targets.
 
 Publisher, relay and player negotiate `moq-lite-06`. Upgrade these together and
 rerun `make e2e`.
+
+Chat versions are listed in [deploy/chat](deploy/chat/README.md#pinned-versions).
 
 The published npm packages install and run as they are. The Nix-built
 `@moq/libav` workaround from spike S1 is only needed in the upstream checkout.

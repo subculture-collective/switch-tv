@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: control/go.mod
-          cache: false # no third-party modules yet
+          cache-dependency-path: control/go.sum
       - uses: actions/setup-node@v7
         with:
           node-version-file: web/.node-version
@@ -33,6 +33,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: control/go.mod
+          cache-dependency-path: control/go.sum
       - uses: actions/setup-node@v7
         with:
           node-version-file: web/.node-version
