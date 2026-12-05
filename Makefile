@@ -1,5 +1,5 @@
-# Ingest streams as <name>.hang:<srt-port>:<whip-port>, separated by spaces.
-STREAMS ?= live.hang:4481:4482
+# Ingest streams as <name>.hang:<srt-port>:<whip-port>[:<rtmp-port>], separated by spaces.
+STREAMS ?= live.hang:4481:4482:4479
 # Streams to transcode. <name>.hang:source-only publishes no ladder for one.
 TRANSCODE_STREAMS ?= live.hang
 # Streams to serve as LL-HLS too, marked the same way.

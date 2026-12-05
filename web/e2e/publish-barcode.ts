@@ -9,7 +9,7 @@
 //   side of it, so it holds each frame until the next one. ffmpeg's default spacing adds about
 //   0.1 s.
 
-/** ffmpeg's arguments for an MPEG-TS stream with 1 s keyframes, ending at `output`. */
+/** ffmpeg's arguments for a stream with 1 s keyframes to `output`: FLV for RTMP, else MPEG-TS. */
 export function barcodeArgs(
   output: string,
   { width = 1280, height = 720, bitrate = "3M" } = {},
@@ -24,10 +24,13 @@ export function barcodeArgs(
     `[b]crop=32:2:0:0,format=gray,geq=lum='${lum}',scale=${width}:${strip}:flags=neighbor[code]`,
     `[a][code]overlay=0:${height - strip},settb=1/30,setpts=N[out]`,
   ].join(";");
+  const container = output.startsWith("rtmp:")
+    ? "-f flv"
+    : "-f mpegts -pes_payload_size 0 -muxdelay 0 -pcr_period 20";
   const args = `-nostdin -hide_banner -loglevel warning -re -readrate_initial_burst 0.001
     -f lavfi -i testsrc2=size=${width}x${height}:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000
     -filter_complex GRAPH -map [out] -map 1:a -r 30
     -c:v libx264 -preset ultrafast -tune zerolatency -g 30 -keyint_min 30 -bf 0 -b:v ${bitrate}
-    -c:a aac -b:a 128k -f mpegts -pes_payload_size 0 -muxdelay 0 -pcr_period 20`;
+    -c:a aac -b:a 128k ${container}`;
   return [...args.split(/\s+/).map((arg) => (arg === "GRAPH" ? graph : arg)), output];
 }

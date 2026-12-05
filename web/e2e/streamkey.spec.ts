@@ -1,11 +1,12 @@
 // Stream keys end to end: a streamer makes a key on the account page and replaces it,
-// then publishes over SRT and WHIP with no key, the replaced key and the current key.
-// Only the current key goes live.
+// then publishes over SRT, RTMP and WHIP with no key, the replaced key and the current
+// key. Only the current key goes live.
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { expectPlaying } from "./player.ts";
 import { keyed, subscribeUrl } from "./stack.ts";
-import { publishSrt, signUpStreamer } from "./streamer.ts";
+import { publishRtmp, publishSrt, signUpStreamer } from "./streamer.ts";
 
 const moq = process.env.MOQ_BIN ?? fileURLToPath(new URL("../../.tools/bin/moq", import.meta.url));
 const children: ChildProcess[] = [];
@@ -20,23 +21,46 @@ test.afterEach(() => {
   for (const child of children.splice(0)) child.kill("SIGINT");
 });
 
-test("only the current stream key publishes, over SRT and WHIP", async ({ context, page }) => {
-  test.setTimeout(120_000);
+test("only the current stream key publishes, over SRT, RTMP and WHIP", async ({
+  context,
+  page,
+}) => {
+  test.setTimeout(180_000);
   const [replaced, current] = await makeKeys(page);
   const watched = subscribe(keyed.name);
 
   // SRT: the gateway rejects the handshake, so ffmpeg gives up at once.
   for (const key of ["", replaced]) {
-    const ffmpeg = publish(keyed.srtUrl(key));
-    await expect.poll(() => ffmpeg.exitCode, { timeout: 10_000 }).not.toBeNull();
-    expect(ffmpeg.exitCode, `SRT with key "${key && "replaced"}"`).not.toBe(0);
+    await expectRefused(
+      publish(publishSrt(keyed.srtUrl(key))),
+      `SRT with key "${key && "replaced"}"`,
+    );
   }
   expect(watched.bytes()).toBe(0);
 
-  const ffmpeg = publish(keyed.srtUrl(current));
+  const ffmpeg = publish(publishSrt(keyed.srtUrl(current)));
   await expect.poll(watched.bytes).toBeGreaterThan(50_000);
   ffmpeg.kill("SIGINT");
   await expectEnded(watched.process);
+
+  // RTMP: the gateway answers the publish with an error status.
+  const rtmpWatched = subscribe(keyed.name);
+  for (const key of ["", replaced]) {
+    await expectRefused(
+      publish(publishRtmp(keyed.rtmpUrl(key))),
+      `RTMP with key "${key && "replaced"}"`,
+    );
+  }
+  expect(rtmpWatched.bytes()).toBe(0);
+
+  const rtmp = publish(publishRtmp(keyed.rtmpUrl(current)));
+  const viewer = await context.newPage();
+  await viewer.goto(`/?broadcast=${keyed.name}`);
+  await expectPlaying(viewer, 640, 360);
+  await expect.poll(rtmpWatched.bytes).toBeGreaterThan(50_000);
+  await viewer.close();
+  rtmp.kill("SIGINT");
+  await expectEnded(rtmpWatched.process);
 
   // WHIP: a refused offer gets 401 and no session.
   const streamer = await context.newPage();
@@ -126,8 +150,8 @@ function subscribe(broadcast: string) {
   return { process: child, bytes: () => bytes };
 }
 
-function publish(url: string): ChildProcess {
-  const ffmpeg = publishSrt(url);
+/** Has the test stop the publisher when it ends. */
+function publish(ffmpeg: ChildProcess): ChildProcess {
   children.push(ffmpeg);
   return ffmpeg;
 }
@@ -138,6 +162,12 @@ function run(command: string, args: string[]): ChildProcess {
   const child = spawn(command, args, { env, stdio: ["ignore", "pipe", "ignore"] });
   children.push(child);
   return child;
+}
+
+/** A refused ffmpeg gives up at once. */
+async function expectRefused(ffmpeg: ChildProcess, what: string): Promise<void> {
+  await expect.poll(() => ffmpeg.exitCode, { timeout: 10_000 }).not.toBeNull();
+  expect(ffmpeg.exitCode, what).not.toBe(0);
 }
 
 async function expectEnded(subscriber: ChildProcess): Promise<void> {

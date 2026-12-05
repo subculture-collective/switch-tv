@@ -175,6 +175,52 @@ func TestHoldForReview(t *testing.T) {
 	}
 }
 
+// TestDeleteHeld deletes a message that still waits for review.
+func TestDeleteHeld(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	s := startStack(ctx, t, unlimited)
+	const channel = "chat:deleteheld"
+	alice := join(ctx, t, s.gateways[0], viewer("alice"), channel)
+	mod := join(ctx, t, s.gateways[1], moderator("mod"), channel)
+	mod.rpc(ctx, t, "chat:links", map[string]any{"hold": true}, nil)
+	alice.nextEvent(ctx, t)
+	mod.nextEvent(ctx, t)
+	held := alice.send(ctx, t, "see example dot com")
+	kept := alice.send(ctx, t, "and example . net")
+	if !held.Pending || !kept.Pending {
+		t.Fatalf("%+v and %+v, want both held", held, kept)
+	}
+
+	// A deletion in another channel leaves it waiting.
+	mod.rpc(ctx, t, "chat:delete", map[string]any{"channel": channel + ".other", "id": held.ID}, nil)
+	var queue chat.Review
+	mod.rpc(ctx, t, "chat:pending", nil, &queue)
+	if len(queue.Messages) != 2 {
+		t.Fatalf("queue = %+v, want both messages", queue)
+	}
+
+	var done chat.Event
+	mod.rpc(ctx, t, "chat:delete", map[string]any{"id": held.ID}, &done)
+	if done.ID != held.ID || done.UserID != alice.id {
+		t.Fatalf("deletion = %+v, want alice's %s", done, held.ID)
+	}
+	for _, m := range []*member{alice, mod} {
+		if event := m.nextEvent(ctx, t); event != done {
+			t.Fatalf("%s got %+v, want %+v", m.name, event, done)
+		}
+	}
+	mod.rpc(ctx, t, "chat:pending", nil, &queue)
+	if len(queue.Messages) != 1 || queue.Messages[0].ID != kept.ID {
+		t.Fatalf("queue = %+v, want only %s", queue, kept.ID)
+	}
+	history := alice.history(ctx, t)
+	if !slices.Equal(history.Pending, []chat.Message{kept}) || !slices.Contains(history.Deleted, held.ID) {
+		t.Fatalf("history = %+v, want %s pending and %s deleted", history, kept.ID, held.ID)
+	}
+	mod.refused(ctx, t, "chat:approve", map[string]any{"id": held.ID}, 404, "no such message")
+}
+
 // classifier scores by the message's text.
 type classifier func(ctx context.Context, msg chat.Message) (float64, error)
 
