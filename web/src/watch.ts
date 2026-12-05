@@ -4,6 +4,7 @@ import { chatConfig, watchConfig } from "./config.ts";
 import { element } from "./dom.ts";
 import { frontRowSeats } from "./frontrow.ts";
 import { startHeartbeat } from "./heartbeat.ts";
+import { showPastBroadcasts } from "./past.ts";
 import { relaySession } from "./session.ts";
 
 const playButton = element<HTMLButtonElement>("play");
@@ -110,3 +111,6 @@ startHeartbeat({
   broadcast: watchConfig(import.meta.env, location.search).broadcast,
   watching: () => !player.paused,
 });
+
+// A ladder such as live.hang/transcode.hang is recorded under its stream, live.hang.
+void showPastBroadcasts(element("past"), element("past-list"), config.broadcast.split("/")[0]);

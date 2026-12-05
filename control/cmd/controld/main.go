@@ -25,6 +25,7 @@ import (
 	"github.com/subculture-collective/switch-tv/control/internal/metrics"
 	"github.com/subculture-collective/switch-tv/control/qoe"
 	"github.com/subculture-collective/switch-tv/control/session"
+	"github.com/subculture-collective/switch-tv/control/vod"
 )
 
 func main() {
@@ -105,6 +106,11 @@ func main() {
 	}
 	public.Handle("GET /api/session", sessions)
 	public.Handle("POST /api/qoe", qoe.New(service.ClientIP, qoeStore))
+	recordings, err := vodHandler(service.ClientIP)
+	if err != nil {
+		log.Fatal(err)
+	}
+	recordings.Routes(public)
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}
@@ -152,6 +158,22 @@ func sessionHandler() (*session.Handler, error) {
 			return nil, fmt.Errorf("RELAY_SIGNING_KEY: %w", err)
 		}
 		h.Signer = signer
+	}
+	return h, nil
+}
+
+// vodHandler serves past broadcasts from the bucket the recorder writes to,
+// with the recorder's variables (services/recorder/README.md). Without
+// RECORD_S3_ENDPOINT it answers 503.
+func vodHandler(clientIP func(*http.Request) string) (*vod.Handler, error) {
+	endpoint := os.Getenv("RECORD_S3_ENDPOINT")
+	if endpoint == "" {
+		return vod.New(nil, "", clientIP), nil
+	}
+	h, err := vod.NewS3(endpoint, os.Getenv("RECORD_S3_BUCKET"), cmp.Or(os.Getenv("RECORD_S3_REGION"), "auto"),
+		os.Getenv("AWS_ACCESS_KEY_ID"), os.Getenv("AWS_SECRET_ACCESS_KEY"), os.Getenv("RECORD_PREFIX"), clientIP)
+	if err != nil {
+		return nil, fmt.Errorf("RECORD_S3_*: %w", err)
 	}
 	return h, nil
 }

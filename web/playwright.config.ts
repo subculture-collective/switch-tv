@@ -8,6 +8,7 @@ import {
   listed,
   mixed,
   ports,
+  recordings,
   relayAuth,
   relayToken,
   relayUrl,
@@ -38,6 +39,7 @@ export default defineConfig({
         "stage.spec.ts",
         "frontrow.spec.ts",
         "mix.spec.ts",
+        "vod.spec.ts",
       ],
     },
     // Every copy publishes to the one clock stream, so `--repeat-each` must not run two at once.
@@ -64,6 +66,8 @@ export default defineConfig({
       dependencies: ["stage"],
       use: { launchOptions: { args: fakeMedia } },
     },
+    // It encodes and records a stream of its own, so it runs on its own, last.
+    { name: "vod", testMatch: "vod.spec.ts", dependencies: ["mix"] },
   ],
   webServer: [
     {
@@ -142,10 +146,25 @@ export default defineConfig({
         // The API key and secret are deploy/stage/dev.sh's defaults.
         LIVEKIT_URL: stage.url,
         STAGE_FRONT_ROW_SEATS: String(frontRowSeats),
+        // Past broadcasts, from the store vod.spec.ts records to.
+        ...recordings.env,
       },
       url: control.healthUrl,
       // The first run compiles controld and downloads Postgres.
       timeout: 180_000,
+      gracefulShutdown,
+      stdout: "pipe",
+    },
+    {
+      command: "../scripts/garage-dev.sh",
+      env: {
+        GARAGE_S3_PORT: String(recordings.port),
+        GARAGE_REGION: recordings.env.RECORD_S3_REGION,
+        GARAGE_DEFAULT_BUCKET: recordings.env.RECORD_S3_BUCKET,
+        GARAGE_DEFAULT_ACCESS_KEY: recordings.env.AWS_ACCESS_KEY_ID,
+        GARAGE_DEFAULT_SECRET_KEY: recordings.env.AWS_SECRET_ACCESS_KEY,
+      },
+      port: recordings.port,
       gracefulShutdown,
       stdout: "pipe",
     },

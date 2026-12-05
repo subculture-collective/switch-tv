@@ -102,7 +102,8 @@ e2e: $(web_deps)
 	scripts/install-mediamtx.sh
 	scripts/install-chat.sh
 	scripts/install-livekit.sh
-	cd services && cargo build --release --locked -p switch-tv-packager
+	scripts/install-garage.sh
+	cd services && cargo build --release --locked -p switch-tv-packager -p switch-tv-recorder
 	cd web && npx playwright install chromium
 	cd web && npm run e2e
 
