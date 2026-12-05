@@ -1,0 +1,38 @@
+diff --git i/rs/moq-webrtc/src/session.rs w/rs/moq-webrtc/src/session.rs
+index 70fca24..8e4e69a 100644
+--- i/rs/moq-webrtc/src/session.rs
++++ w/rs/moq-webrtc/src/session.rs
+@@ -334,6 +334,11 @@ impl Session {
+ 							return Ok(());
+ 						}
+ 					}
++					// A publisher that keys only when asked (a browser) would otherwise make one
++					// group that grows for the whole stream, which every late viewer downloads.
++					if self.ingest_order.group_stale(data.mid, media_us, Instant::now()) {
++						request_keyframe(&mut self.agent, data.mid, data.rid)?;
++					}
+ 					let opens_group = data.is_keyframe() || self.ingest_order.is_audio(data.mid);
+ 					let mapped = self.ingest_clock.normalize(data.mid, arrival, media_us, opens_group);
+ 					// A video step waits for a keyframe, which a publisher that sends one only
+@@ -590,6 +595,21 @@ impl IngestOrder {
+ 		}
+ 	}
+ 
++	/// Whether `mid`, a video line with PLI, has gone a request interval since its last keyframe,
++	/// at most once an interval.
++	fn group_stale(&mut self, mid: str0m::media::Mid, timestamp_us: u64, now: Instant) -> bool {
++		match self.lines.get_mut(&mid) {
++			Some(IngestLine::Video {
++				keyframe,
++				request_at: Some(at),
++			}) if now >= *at && timestamp_us.saturating_sub(*keyframe) >= KEYFRAME_REQUEST_INTERVAL.as_micros() as u64 => {
++				*at = now.saturating_add(KEYFRAME_REQUEST_INTERVAL);
++				true
++			}
++			_ => false,
++		}
++	}
++
+ 	/// Whether a frame on `mid` at its line's RTP time `timestamp_us` reaches the sink, and whether
+ 	/// to ask for a keyframe.
+ 	fn admit(&mut self, mid: str0m::media::Mid, keyframe: bool, timestamp_us: u64, now: Instant) -> Admit {
