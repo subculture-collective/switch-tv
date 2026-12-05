@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
+import { chat, ports, relayUrl, streams, webUrl } from "./e2e/stack.ts";
 
 // SIGTERM lets the scripts stop their children; the default SIGKILL would orphan them.
 const gracefulShutdown = { signal: "SIGTERM", timeout: 10_000 } as const;
@@ -12,7 +12,11 @@ export default defineConfig({
   webServer: [
     {
       command: "../scripts/dev.sh",
-      env: { RELAY_PORT: String(ports.relay), WEB_PORT: String(ports.web) },
+      env: {
+        RELAY_PORT: String(ports.relay),
+        WEB_PORT: String(ports.web),
+        VITE_CHAT_URL: chat.gatewayUrl,
+      },
       url: webUrl,
       gracefulShutdown,
       stdout: "pipe",
@@ -22,6 +26,20 @@ export default defineConfig({
       env: { RELAY_URL: relayUrl, INGEST_CORS_ORIGIN: webUrl },
       // The last WHIP listener's HTTP port.
       port: streams.whip.whipPort,
+      gracefulShutdown,
+      stdout: "pipe",
+    },
+    {
+      command: "../deploy/chat/dev.sh",
+      env: {
+        CHAT_NATS_PORT: String(chat.ports.nats),
+        CHAT_GATEWAY_PORT: String(chat.ports.gateway),
+        CHAT_SERVICE_PORT: String(chat.ports.service),
+        WEB_PORT: String(ports.web),
+      },
+      url: chat.healthUrl,
+      // The first run compiles the chat service.
+      timeout: 120_000,
       gracefulShutdown,
       stdout: "pipe",
     },

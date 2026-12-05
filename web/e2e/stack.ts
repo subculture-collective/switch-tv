@@ -5,10 +5,17 @@ const relayPort = port("E2E_RELAY_PORT", 4490);
 const webPort = port("E2E_WEB_PORT", 5190);
 // Six ports from here up: an SRT and a WHIP port for each of three ingest streams.
 const ingestPort = port("E2E_INGEST_PORT", 4491);
+// Three ports from here up: nats-server, the chat gateway and the chat service.
+const chatPort = port("E2E_CHAT_PORT", 4497);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
 export const ports = { relay: relayPort, web: webPort };
+export const chat = {
+  ports: { nats: chatPort, gateway: chatPort + 1, service: chatPort + 2 },
+  gatewayUrl: `ws://127.0.0.1:${chatPort + 1}/connection/websocket`,
+  healthUrl: `http://127.0.0.1:${chatPort + 1}/health`,
+};
 
 function stream(name: string, index: number) {
   const srtPort = ingestPort + 2 * index;

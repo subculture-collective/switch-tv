@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Runs the local chat stack: nats-server, the chat service and one Centrifugo
+# gateway, all on 127.0.0.1. Stops all three when any one exits or on Ctrl-C.
+#
+# Environment (all optional):
+#   CHAT_NATS_PORT     nats-server port                      default 4486
+#   CHAT_GATEWAY_PORT  Centrifugo port (WebSocket clients)   default 4487
+#   CHAT_SERVICE_PORT  chat service port (gateway only)      default 4488
+#   WEB_PORT           web app allowed to connect            default 5180
+#   CHAT_DATA_DIR      JetStream storage          default .tools/chat/<nats port>
+#   NATS_SERVER_BIN    nats-server binary         default .tools/bin/nats-server
+#   CENTRIFUGO_BIN     centrifugo binary          default .tools/bin/centrifugo
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+nats_port="${CHAT_NATS_PORT:-4486}"
+gateway_port="${CHAT_GATEWAY_PORT:-4487}"
+service_port="${CHAT_SERVICE_PORT:-4488}"
+web_port="${WEB_PORT:-5180}"
+data_dir="${CHAT_DATA_DIR:-$root/.tools/chat/$nats_port}"
+nats_bin="${NATS_SERVER_BIN:-$root/.tools/bin/nats-server}"
+centrifugo_bin="${CENTRIFUGO_BIN:-$root/.tools/bin/centrifugo}"
+chatd="$root/.tools/bin/chatd-$service_port"
+nats_url="nats://127.0.0.1:$nats_port"
+service_url="http://127.0.0.1:$service_port"
+gateway_url="http://127.0.0.1:$gateway_port"
+
+listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# Fail early, so the readiness checks below cannot answer for someone else's server.
+for port in "$nats_port" "$gateway_port" "$service_port"; do
+  if listening "$port"; then
+    echo "chat: port $port is already in use" >&2
+    exit 1
+  fi
+done
+
+(cd "$root/control" && go build -o "$chatd" ./chat/cmd/chatd)
+
+# Job control puts each background job in its own process group, so cleanup can
+# stop a whole job and nothing else.
+set -m
+pids=()
+cleanup() {
+  trap - EXIT INT TERM HUP
+  for pid in "${pids[@]}"; do
+    kill -TERM -- "-$pid" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+# wait_for <name> <pid> <command...>: waits until the command succeeds.
+wait_for() {
+  local name="$1" pid="$2"
+  shift 2
+  for _ in $(seq 100); do
+    kill -0 "$pid" 2>/dev/null || { echo "chat: $name exited" >&2; exit 1; }
+    "$@" && return
+    sleep 0.1
+  done
+  echo "chat: $name did not become ready" >&2
+  exit 1
+}
+
+"$nats_bin" --addr 127.0.0.1 --port "$nats_port" --jetstream --store_dir "$data_dir" &
+pids+=("$!")
+wait_for nats-server "$!" listening "$nats_port"
+
+CHAT_ADDR="127.0.0.1:$service_port" NATS_URL="$nats_url" "$chatd" &
+pids+=("$!")
+wait_for "the chat service" "$!" curl -fs -o /dev/null "$service_url/healthz"
+
+CENTRIFUGO_HTTP_SERVER_PORT="$gateway_port" \
+  CENTRIFUGO_CLIENT_ALLOWED_ORIGINS="http://127.0.0.1:$web_port" \
+  CENTRIFUGO_CLIENT_PROXY_CONNECT_ENDPOINT="$service_url/centrifugo/connect" \
+  CENTRIFUGO_RPC_PROXY_ENDPOINT="$service_url/centrifugo/rpc" \
+  CENTRIFUGO_BROKER_NATS_URL="$nats_url" \
+  "$centrifugo_bin" --config "$root/deploy/chat/centrifugo.json" &
+pids+=("$!")
+wait_for centrifugo "$!" curl -fs -o /dev/null "$gateway_url/health"
+
+echo "chat: gateway at ws://127.0.0.1:$gateway_port/connection/websocket (Ctrl-C stops everything)"
+wait -n || true
+echo "chat: a process exited; stopping the rest" >&2
+exit 1

@@ -1,0 +1,60 @@
+{
+  "http_server": {
+    "address": "127.0.0.1",
+    "port": "4487"
+  },
+  "health": {
+    "enabled": true
+  },
+  "http_api": {
+    "disabled": true
+  },
+  "usage_stats": {
+    "disabled": true
+  },
+  "client": {
+    "allowed_origins": ["http://127.0.0.1:5180"],
+    "proxy": {
+      "connect": {
+        "enabled": true,
+        "endpoint": "http://127.0.0.1:4488/centrifugo/connect",
+        "timeout": "3s"
+      }
+    }
+  },
+  "channel": {
+    "namespaces": [
+      {
+        "name": "chat",
+        "allow_subscribe_for_client": true,
+        "channel_regex": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+        "publication_data_format": "json_object"
+      }
+    ]
+  },
+  "rpc": {
+    "proxy": {
+      "endpoint": "http://127.0.0.1:4488/centrifugo/rpc",
+      "timeout": "3s"
+    },
+    "namespaces": [
+      {
+        "name": "chat",
+        "proxy_enabled": true
+      }
+    ]
+  },
+  "broker": {
+    "enabled": true,
+    "type": "nats",
+    "nats": {
+      "url": "nats://127.0.0.1:4486",
+      "raw_mode": {
+        "enabled": true,
+        "channel_replacements": {
+          ":": "."
+        }
+      }
+    }
+  }
+}
