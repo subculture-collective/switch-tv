@@ -98,7 +98,7 @@ Homelab MVP (decided in S3): MediaMTX produces LL-HLS from `moq export ts` copie
 - Cuts each rung into CMAF chunks. LL-HLS parts are about 333 ms; MoQ objects are one frame (LOC) or one chunk (CMAF), depending on the format chosen in spike S2.
 - Writes two outputs from the same chunks:
   - an LL-HLS playlist with `EXT-X-PROGRAM-DATE-TIME`, served from the origin;
-  - a MoQ catalog listing the tracks (video rungs, audio, captions, chat), published to the relays.
+  - a MoQ catalog listing the tracks (video rungs, audio, captions), published to the relays.
 - MoQ media format: choose in spike S2 between
   - **hang / moq-lite** (moq-dev project): most complete open-source stack today, with relay, player, OBS plugin and CLI. Its protocol is an individual IETF draft (`draft-lcurley-moq-lite`), not the working group draft.
   - **IETF MSF with LOC or CMSF packaging** (`draft-ietf-moq-msf`, `draft-ietf-moq-cmsf`): the working-group direction, which Cloudflare and other vendors will converge on. Fewer finished open-source parts.
@@ -150,7 +150,7 @@ over a link too slow for the current rung.
 - **Sync with video:** every message carries the server receive time. The player knows the capture time of the frame on screen (from section 4.1), and holds each message until that frame time passes. Viewers 3 s behind on LL-HLS and 0.5 s behind on MoQ both see chat line up with the video.
 - **IRC compatibility (later):** chat does not run on an IRC server, because IRC servers send every message to every member of a channel one by one, with no batching, sampling or moderation step before fan-out, and server linking does not hold up with 300k members in one channel. A thin IRC gateway (IRCv3 tags, `server-time`, SASL login with platform tokens) can translate to the chat service later, so bots and third-party chat clients can connect. Twitch uses this pattern: an IRC-style interface over its own backend.
 - **Built so far** ([deploy/chat](../deploy/chat/README.md)): Centrifugo gateways on NATS, a Go chat service that stamps the receive time and publishes, and 50 messages of history per channel from JetStream (Centrifugo's NATS broker keeps none). Batching, moderation, identity and sync with video are still to do.
-- **Experiment (cutting-edge):** publish chat and reactions as a MoQ track alongside the video, so MoQ viewers get chat through the same relays with no WebSocket connection. Keep WebSocket as the write path and the fallback read path. Run this only after the main chat system works; spike S5.
+- **Chat as a MoQ track: not adopted (spike S5, 2026-12-04).** On emulated links a MoQ chat track was no faster than the WebSocket without loss, and had a shorter delay tail with 1–5% loss, but the video frame it syncs to was later still on both paths. A delete cannot make relays forget a message they hold. Revisit if gateway connections become a significant cost at scale, or if a feature needs messages ahead of the video. Reactions were not measured. See [spikes/s5-chat-moq](../spikes/s5-chat-moq/README.md).
 
 ### 4.9 Control plane
 
@@ -214,7 +214,7 @@ Each phase ends with a gate: measured results checked against its exit criteria 
 | S2 | Which MoQ format: hang/moq-lite or MSF with LOC/CMSF? | Written decision with interop results against Cloudflare's relay. **Done 2026-12-04:** moq-lite + hang; interop tested against MediaMTX (failed both ways); Cloudflare left to S6. See [spikes/s2-format](../spikes/s2-format/README.md) |
 | S3 | Can one encode feed both LL-HLS and MoQ? | One FFmpeg/GStreamer pipeline drives both players from the same chunks. **Done 2026-12-04:** moq CLI for ingest and transcode, MediaMTX for LL-HLS (about 1.8 s). See [spikes/s3-pipeline](../spikes/s3-pipeline/README.md) |
 | S4 | How many test viewers fail MoQ and need LL-HLS? | Fallback rate measured from home, mobile and corporate networks |
-| S5 | Does chat as a MoQ track work? | Prototype with timing compared against WebSocket |
+| S5 | Does chat as a MoQ track work? | Prototype with timing compared against WebSocket. **Done 2026-12-04:** it works, but chat stays on the WebSocket. See [spikes/s5-chat-moq](../spikes/s5-chat-moq/README.md) |
 | S6 | Does Cloudflare's provisioned relay support token auth and our draft version? | Written answer, plus pricing if published |
 
 ### Phase 1: single-region MVP (6–8 weeks)

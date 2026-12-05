@@ -1,0 +1,21 @@
+[package]
+name = "s5-chat-bridge"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Not part of services/: this is a spike.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+async-nats = "0.46"
+futures-util = "0.3"
+# The revision scripts/install-moq.sh builds the relay from.
+moq-json = { git = "https://github.com/moq-dev/moq.git", rev = "650aae78153aace7a8d13f2a297ea02b9cdb9ffa" }
+moq-net = { git = "https://github.com/moq-dev/moq.git", rev = "650aae78153aace7a8d13f2a297ea02b9cdb9ffa" }
+moq-tokio = { git = "https://github.com/moq-dev/moq.git", rev = "650aae78153aace7a8d13f2a297ea02b9cdb9ffa" }
+bytes = "1"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+url = "2"

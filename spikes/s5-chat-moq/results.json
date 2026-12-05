@@ -1,0 +1,6614 @@
+{
+ "pooled": [
+  {
+   "cell": "base",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1815,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1815,
+    "min": 0,
+    "p50": 0,
+    "p95": 2,
+    "p99": 5,
+    "max": 15
+   },
+   "moq": {
+    "n": 1815,
+    "min": 0,
+    "p50": 1,
+    "p95": 4,
+    "p99": 10,
+    "max": 36
+   },
+   "moqMinusWs": {
+    "n": 1815,
+    "min": 0,
+    "p50": 1,
+    "p95": 3,
+    "p99": 7,
+    "max": 31
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 1815,
+    "min": 129,
+    "p50": 151,
+    "p95": 168,
+    "p99": 171,
+    "max": 184
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1799,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1799,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 54,
+    "max": 83
+   },
+   "moq": {
+    "n": 1799,
+    "min": 50,
+    "p50": 52,
+    "p95": 54,
+    "p99": 58,
+    "max": 126
+   },
+   "moqMinusWs": {
+    "n": 1799,
+    "min": 0,
+    "p50": 1,
+    "p95": 2,
+    "p99": 5,
+    "max": 71
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 1799,
+    "min": 281,
+    "p50": 303,
+    "p95": 322,
+    "p99": 328,
+    "max": 344
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d150",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1787,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1787,
+    "min": 150,
+    "p50": 151,
+    "p95": 154,
+    "p99": 165,
+    "max": 194
+   },
+   "moq": {
+    "n": 1787,
+    "min": 150,
+    "p50": 152,
+    "p95": 160,
+    "p99": 179,
+    "max": 240
+   },
+   "moqMinusWs": {
+    "n": 1787,
+    "min": -8,
+    "p50": 1,
+    "p95": 5,
+    "p99": 20,
+    "max": 86
+   },
+   "moqFirstPct": 0.3,
+   "videoDelay": {
+    "n": 1787,
+    "min": 631,
+    "p50": 657,
+    "p95": 674,
+    "p99": 678,
+    "max": 731
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l1",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1797,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1797,
+    "min": 50,
+    "p50": 51,
+    "p95": 57,
+    "p99": 241,
+    "max": 540
+   },
+   "moq": {
+    "n": 1797,
+    "min": 51,
+    "p50": 51,
+    "p95": 57,
+    "p99": 113,
+    "max": 181
+   },
+   "moqMinusWs": {
+    "n": 1797,
+    "min": -489,
+    "p50": 1,
+    "p95": 3,
+    "p99": 42,
+    "max": 128
+   },
+   "moqFirstPct": 3.2,
+   "videoDelay": {
+    "n": 1797,
+    "min": 266,
+    "p50": 308,
+    "p95": 324,
+    "p99": 340,
+    "max": 419
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.2,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l3",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1803,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1803,
+    "min": 50,
+    "p50": 50,
+    "p95": 151,
+    "p99": 352,
+    "max": 879
+   },
+   "moq": {
+    "n": 1803,
+    "min": 50,
+    "p50": 55,
+    "p95": 90,
+    "p99": 187,
+    "max": 283
+   },
+   "moqMinusWs": {
+    "n": 1803,
+    "min": -826,
+    "p50": 3,
+    "p95": 37,
+    "p99": 134,
+    "max": 233
+   },
+   "moqFirstPct": 10.3,
+   "videoDelay": {
+    "n": 1803,
+    "min": 288,
+    "p50": 774,
+    "p95": 1981,
+    "p99": 3551,
+    "max": 4858
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.4,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l5",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1799,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1799,
+    "min": 50,
+    "p50": 51,
+    "p95": 224,
+    "p99": 372,
+    "max": 624
+   },
+   "moq": {
+    "n": 1799,
+    "min": 51,
+    "p50": 62,
+    "p95": 174,
+    "p99": 226,
+    "max": 441
+   },
+   "moqMinusWs": {
+    "n": 1799,
+    "min": -556,
+    "p50": 9,
+    "p95": 114,
+    "p99": 171,
+    "max": 307
+   },
+   "moqFirstPct": 13.8,
+   "videoDelay": {
+    "n": 1778,
+    "min": 291,
+    "p50": 1520,
+    "p95": 9003,
+    "p99": 11770,
+    "max": 13152
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-j20o",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1819,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1819,
+    "min": 31,
+    "p50": 58,
+    "p95": 69,
+    "p99": 70,
+    "max": 404
+   },
+   "moq": {
+    "n": 1819,
+    "min": 35,
+    "p50": 62,
+    "p95": 70,
+    "p99": 71,
+    "max": 407
+   },
+   "moqMinusWs": {
+    "n": 1819,
+    "min": -10,
+    "p50": 1,
+    "p95": 20,
+    "p99": 29,
+    "max": 37
+   },
+   "moqFirstPct": 0.3,
+   "videoDelay": {
+    "n": 1819,
+    "min": 282,
+    "p50": 307,
+    "p95": 328,
+    "p99": 335,
+    "max": 787
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-bw4",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1797,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1797,
+    "min": 50,
+    "p50": 63,
+    "p95": 96,
+    "p99": 110,
+    "max": 118
+   },
+   "moq": {
+    "n": 1797,
+    "min": 51,
+    "p50": 64,
+    "p95": 98,
+    "p99": 112,
+    "max": 119
+   },
+   "moqMinusWs": {
+    "n": 1797,
+    "min": -1,
+    "p50": 1,
+    "p95": 4,
+    "p99": 27,
+    "max": 31
+   },
+   "moqFirstPct": 0.1,
+   "videoDelay": {
+    "n": 1797,
+    "min": 315,
+    "p50": 333,
+    "p95": 348,
+    "p99": 350,
+    "max": 352
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-bw2.5",
+   "layout": "log",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1802,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1802,
+    "min": 51,
+    "p50": 61,
+    "p95": 157,
+    "p99": 172,
+    "max": 209
+   },
+   "moq": {
+    "n": 1802,
+    "min": 57,
+    "p50": 67,
+    "p95": 162,
+    "p99": 177,
+    "max": 213
+   },
+   "moqMinusWs": {
+    "n": 1802,
+    "min": 1,
+    "p50": 4,
+    "p95": 9,
+    "p99": 11,
+    "max": 88
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 1802,
+    "min": 409,
+    "p50": 475,
+    "p95": 702,
+    "p99": 784,
+    "max": 992
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l1",
+   "layout": "logdefault",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1825,
+   "missing": {
+    "ws": 0,
+    "moq": 18
+   },
+   "ws": {
+    "n": 1825,
+    "min": 50,
+    "p50": 50,
+    "p95": 52,
+    "p99": 151,
+    "max": 370
+   },
+   "moq": {
+    "n": 1807,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 54,
+    "max": 184
+   },
+   "moqMinusWs": {
+    "n": 1807,
+    "min": -319,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 133
+   },
+   "moqFirstPct": 2.6,
+   "videoDelay": {
+    "n": 1825,
+    "min": 279,
+    "p50": 303,
+    "p95": 320,
+    "p99": 322,
+    "max": 354
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.1,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 1,
+     "over500Pct": 1
+    }
+   }
+  },
+  {
+   "cell": "d50-l3",
+   "layout": "logdefault",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1819,
+   "missing": {
+    "ws": 0,
+    "moq": 36
+   },
+   "ws": {
+    "n": 1819,
+    "min": 50,
+    "p50": 50,
+    "p95": 150,
+    "p99": 293,
+    "max": 605
+   },
+   "moq": {
+    "n": 1783,
+    "min": 50,
+    "p50": 52,
+    "p95": 74,
+    "p99": 161,
+    "max": 181
+   },
+   "moqMinusWs": {
+    "n": 1783,
+    "min": -554,
+    "p50": 1,
+    "p95": 22,
+    "p99": 111,
+    "max": 130
+   },
+   "moqFirstPct": 8.6,
+   "videoDelay": {
+    "n": 1819,
+    "min": 283,
+    "p50": 316,
+    "p95": 1457,
+    "p99": 2252,
+    "max": 4143
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.4,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 2,
+     "over500Pct": 2
+    }
+   }
+  },
+  {
+   "cell": "d50-l5",
+   "layout": "logdefault",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1814,
+   "missing": {
+    "ws": 0,
+    "moq": 92
+   },
+   "ws": {
+    "n": 1814,
+    "min": 50,
+    "p50": 50,
+    "p95": 250,
+    "p99": 809,
+    "max": 2231
+   },
+   "moq": {
+    "n": 1722,
+    "min": 51,
+    "p50": 61,
+    "p95": 90,
+    "p99": 113,
+    "max": 186
+   },
+   "moqMinusWs": {
+    "n": 1722,
+    "min": -2172,
+    "p50": 8,
+    "p95": 37,
+    "p99": 62,
+    "max": 135
+   },
+   "moqFirstPct": 17.6,
+   "videoDelay": {
+    "n": 1814,
+    "min": 436,
+    "p50": 1588,
+    "p95": 10763,
+    "p99": 17429,
+    "max": 19057
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.9,
+     "over500Pct": 0.3
+    },
+    "moq": {
+     "afterFramePct": 5.1,
+     "over500Pct": 5.1
+    }
+   }
+  },
+  {
+   "cell": "d50-bw4",
+   "layout": "loglow",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1801,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1801,
+    "min": 50,
+    "p50": 61,
+    "p95": 77,
+    "p99": 82,
+    "max": 89
+   },
+   "moq": {
+    "n": 1801,
+    "min": 51,
+    "p50": 64,
+    "p95": 120,
+    "p99": 162,
+    "max": 173
+   },
+   "moqMinusWs": {
+    "n": 1801,
+    "min": -1,
+    "p50": 1,
+    "p95": 47,
+    "p99": 99,
+    "max": 112
+   },
+   "moqFirstPct": 0.1,
+   "videoDelay": {
+    "n": 1801,
+    "min": 311,
+    "p50": 330,
+    "p95": 345,
+    "p99": 347,
+    "max": 349
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-bw2.5",
+   "layout": "loglow",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1816,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1816,
+    "min": 51,
+    "p50": 62,
+    "p95": 159,
+    "p99": 183,
+    "max": 201
+   },
+   "moq": {
+    "n": 1816,
+    "min": 297,
+    "p50": 5791,
+    "p95": 10376,
+    "p99": 11127,
+    "max": 11574
+   },
+   "moqMinusWs": {
+    "n": 1816,
+    "min": 245,
+    "p50": 5724,
+    "p95": 10286,
+    "p99": 11067,
+    "max": 11509
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 1816,
+    "min": 421,
+    "p50": 489,
+    "p95": 768,
+    "p99": 903,
+    "max": 1033
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 99.4,
+     "over500Pct": 97.2
+    }
+   }
+  },
+  {
+   "cell": "d50",
+   "layout": "window",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1800,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1800,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 53,
+    "max": 56
+   },
+   "moq": {
+    "n": 1800,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 53,
+    "max": 56
+   },
+   "moqMinusWs": {
+    "n": 1800,
+    "min": 0,
+    "p50": 0,
+    "p95": 1,
+    "p99": 2,
+    "max": 4
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 1800,
+    "min": 279,
+    "p50": 306,
+    "p95": 324,
+    "p99": 327,
+    "max": 329
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l1",
+   "layout": "window",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1809,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1809,
+    "min": 50,
+    "p50": 51,
+    "p95": 54,
+    "p99": 152,
+    "max": 294
+   },
+   "moq": {
+    "n": 1809,
+    "min": 50,
+    "p50": 51,
+    "p95": 54,
+    "p99": 109,
+    "max": 266
+   },
+   "moqMinusWs": {
+    "n": 1809,
+    "min": -243,
+    "p50": 1,
+    "p95": 2,
+    "p99": 59,
+    "max": 215
+   },
+   "moqFirstPct": 3.2,
+   "videoDelay": {
+    "n": 1809,
+    "min": 279,
+    "p50": 306,
+    "p95": 324,
+    "p99": 328,
+    "max": 355
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.1,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l3",
+   "layout": "window",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1771,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1771,
+    "min": 50,
+    "p50": 51,
+    "p95": 151,
+    "p99": 296,
+    "max": 614
+   },
+   "moq": {
+    "n": 1771,
+    "min": 50,
+    "p50": 51,
+    "p95": 82,
+    "p99": 174,
+    "max": 270
+   },
+   "moqMinusWs": {
+    "n": 1771,
+    "min": -561,
+    "p50": 1,
+    "p95": 28,
+    "p99": 122,
+    "max": 219
+   },
+   "moqFirstPct": 10.4,
+   "videoDelay": {
+    "n": 1771,
+    "min": 253,
+    "p50": 310,
+    "p95": 1008,
+    "p99": 1501,
+    "max": 2020
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.5,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l5",
+   "layout": "window",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1814,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1814,
+    "min": 50,
+    "p50": 50,
+    "p95": 233,
+    "p99": 367,
+    "max": 594
+   },
+   "moq": {
+    "n": 1814,
+    "min": 50,
+    "p50": 62,
+    "p95": 191,
+    "p99": 283,
+    "max": 434
+   },
+   "moqMinusWs": {
+    "n": 1814,
+    "min": -539,
+    "p50": 8,
+    "p95": 137,
+    "p99": 232,
+    "max": 384
+   },
+   "moqFirstPct": 15.5,
+   "videoDelay": {
+    "n": 1763,
+    "min": 286,
+    "p50": 1424,
+    "p95": 5005,
+    "p99": 6891,
+    "max": 8115
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.1,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-bw4",
+   "layout": "window",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1779,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1779,
+    "min": 51,
+    "p50": 62,
+    "p95": 88,
+    "p99": 105,
+    "max": 115
+   },
+   "moq": {
+    "n": 1779,
+    "min": 51,
+    "p50": 64,
+    "p95": 91,
+    "p99": 109,
+    "max": 127
+   },
+   "moqMinusWs": {
+    "n": 1779,
+    "min": 0,
+    "p50": 1,
+    "p95": 6,
+    "p99": 26,
+    "max": 42
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 1779,
+    "min": 309,
+    "p50": 327,
+    "p95": 343,
+    "p99": 344,
+    "max": 346
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-bw2.5",
+   "layout": "window",
+   "video": true,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1834,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1834,
+    "min": 51,
+    "p50": 61,
+    "p95": 157,
+    "p99": 176,
+    "max": 204
+   },
+   "moq": {
+    "n": 1834,
+    "min": 55,
+    "p50": 67,
+    "p95": 163,
+    "p99": 184,
+    "max": 210
+   },
+   "moqMinusWs": {
+    "n": 1834,
+    "min": -1,
+    "p50": 4,
+    "p95": 8,
+    "p99": 40,
+    "max": 112
+   },
+   "moqFirstPct": 0.1,
+   "videoDelay": {
+    "n": 1834,
+    "min": 419,
+    "p50": 482,
+    "p95": 719,
+    "p99": 823,
+    "max": 998
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d150",
+   "layout": "log",
+   "video": true,
+   "tcp": "cubic",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1829,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1829,
+    "min": 150,
+    "p50": 150,
+    "p95": 152,
+    "p99": 153,
+    "max": 156
+   },
+   "moq": {
+    "n": 1829,
+    "min": 150,
+    "p50": 151,
+    "p95": 153,
+    "p99": 155,
+    "max": 162
+   },
+   "moqMinusWs": {
+    "n": 1829,
+    "min": 0,
+    "p50": 1,
+    "p95": 2,
+    "p99": 4,
+    "max": 9
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 1829,
+    "min": 634,
+    "p50": 656,
+    "p95": 673,
+    "p99": 676,
+    "max": 679
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l1",
+   "layout": "log",
+   "video": true,
+   "tcp": "cubic",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1818,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1818,
+    "min": 50,
+    "p50": 50,
+    "p95": 53,
+    "p99": 151,
+    "max": 352
+   },
+   "moq": {
+    "n": 1818,
+    "min": 51,
+    "p50": 51,
+    "p95": 53,
+    "p99": 69,
+    "max": 185
+   },
+   "moqMinusWs": {
+    "n": 1818,
+    "min": -301,
+    "p50": 1,
+    "p95": 2,
+    "p99": 10,
+    "max": 134
+   },
+   "moqFirstPct": 2.7,
+   "videoDelay": {
+    "n": 1818,
+    "min": 279,
+    "p50": 303,
+    "p95": 320,
+    "p99": 324,
+    "max": 334
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.1,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l3",
+   "layout": "log",
+   "video": true,
+   "tcp": "cubic",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1809,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1809,
+    "min": 50,
+    "p50": 50,
+    "p95": 150,
+    "p99": 267,
+    "max": 357
+   },
+   "moq": {
+    "n": 1809,
+    "min": 51,
+    "p50": 56,
+    "p95": 91,
+    "p99": 184,
+    "max": 329
+   },
+   "moqMinusWs": {
+    "n": 1809,
+    "min": -304,
+    "p50": 5,
+    "p95": 37,
+    "p99": 132,
+    "max": 279
+   },
+   "moqFirstPct": 8.8,
+   "videoDelay": {
+    "n": 1809,
+    "min": 289,
+    "p50": 876,
+    "p95": 1821,
+    "p99": 3215,
+    "max": 5123
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50-l5",
+   "layout": "log",
+   "video": true,
+   "tcp": "cubic",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1816,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1816,
+    "min": 50,
+    "p50": 50,
+    "p95": 220,
+    "p99": 349,
+    "max": 618
+   },
+   "moq": {
+    "n": 1816,
+    "min": 51,
+    "p50": 62,
+    "p95": 120,
+    "p99": 220,
+    "max": 360
+   },
+   "moqMinusWs": {
+    "n": 1816,
+    "min": -544,
+    "p50": 10,
+    "p95": 57,
+    "p99": 164,
+    "max": 310
+   },
+   "moqFirstPct": 14.9,
+   "videoDelay": {
+    "n": 1816,
+    "min": 412,
+    "p50": 1619,
+    "p95": 5904,
+    "p99": 9458,
+    "max": 11013
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "cell": "d50",
+   "layout": "log",
+   "video": false,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1804,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1804,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 53,
+    "max": 73
+   },
+   "moq": {
+    "n": 1804,
+    "min": 51,
+    "p50": 51,
+    "p95": 53,
+    "p99": 57,
+    "max": 86
+   },
+   "moqMinusWs": {
+    "n": 1804,
+    "min": -7,
+    "p50": 1,
+    "p95": 2,
+    "p99": 4,
+    "max": 33
+   },
+   "moqFirstPct": 0.2,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "cell": "d50-l1",
+   "layout": "log",
+   "video": false,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1790,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1790,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 233,
+    "max": 441
+   },
+   "moq": {
+    "n": 1790,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 179,
+    "max": 274
+   },
+   "moqMinusWs": {
+    "n": 1790,
+    "min": -385,
+    "p50": 1,
+    "p95": 2,
+    "p99": 128,
+    "max": 223
+   },
+   "moqFirstPct": 4,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "cell": "d50-l3",
+   "layout": "log",
+   "video": false,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1780,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1780,
+    "min": 50,
+    "p50": 51,
+    "p95": 151,
+    "p99": 328,
+    "max": 626
+   },
+   "moq": {
+    "n": 1780,
+    "min": 51,
+    "p50": 51,
+    "p95": 60,
+    "p99": 246,
+    "max": 374
+   },
+   "moqMinusWs": {
+    "n": 1780,
+    "min": -574,
+    "p50": 1,
+    "p95": 6,
+    "p99": 193,
+    "max": 317
+   },
+   "moqFirstPct": 9.9,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "cell": "d50-l5",
+   "layout": "log",
+   "video": false,
+   "tcp": "bbr",
+   "runs": 3,
+   "notReady": 0,
+   "messages": 1809,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 1809,
+    "min": 50,
+    "p50": 51,
+    "p95": 206,
+    "p99": 308,
+    "max": 626
+   },
+   "moq": {
+    "n": 1809,
+    "min": 50,
+    "p50": 51,
+    "p95": 56,
+    "p99": 267,
+    "max": 449
+   },
+   "moqMinusWs": {
+    "n": 1809,
+    "min": -503,
+    "p50": 1,
+    "p95": 3,
+    "p99": 210,
+    "max": 366
+   },
+   "moqFirstPct": 13.4,
+   "videoDelay": null,
+   "sync": null
+  }
+ ],
+ "join": [
+  {
+   "cell": "base",
+   "path": "ws",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 3,
+    "p50": 3,
+    "p95": 4,
+    "p99": 4,
+    "max": 4
+   },
+   "broadcast": {
+    "n": 0,
+    "min": null,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "max": null
+   },
+   "history": {
+    "n": 10,
+    "min": 5,
+    "p50": 6,
+    "p95": 11,
+    "p99": 11,
+    "max": 11
+   }
+  },
+  {
+   "cell": "base",
+   "path": "window",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 6,
+    "p50": 7,
+    "p95": 10,
+    "p99": 10,
+    "max": 10
+   },
+   "broadcast": {
+    "n": 10,
+    "min": 13,
+    "p50": 14,
+    "p95": 17,
+    "p99": 17,
+    "max": 17
+   },
+   "history": {
+    "n": 10,
+    "min": 18,
+    "p50": 19,
+    "p95": 22,
+    "p99": 22,
+    "max": 22
+   }
+  },
+  {
+   "cell": "base",
+   "path": "state",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 6,
+    "p50": 7,
+    "p95": 9,
+    "p99": 9,
+    "max": 9
+   },
+   "broadcast": {
+    "n": 10,
+    "min": 13,
+    "p50": 13,
+    "p95": 17,
+    "p99": 17,
+    "max": 17
+   },
+   "history": {
+    "n": 10,
+    "min": 17,
+    "p50": 18,
+    "p95": 21,
+    "p99": 21,
+    "max": 21
+   }
+  },
+  {
+   "cell": "d50",
+   "path": "ws",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 304,
+    "p50": 304,
+    "p95": 305,
+    "p99": 305,
+    "max": 305
+   },
+   "broadcast": {
+    "n": 0,
+    "min": null,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "max": null
+   },
+   "history": {
+    "n": 10,
+    "min": 406,
+    "p50": 407,
+    "p95": 410,
+    "p99": 410,
+    "max": 410
+   }
+  },
+  {
+   "cell": "d50",
+   "path": "window",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 307,
+    "p50": 307,
+    "p95": 308,
+    "p99": 308,
+    "max": 308
+   },
+   "broadcast": {
+    "n": 10,
+    "min": 411,
+    "p50": 411,
+    "p95": 412,
+    "p99": 412,
+    "max": 412
+   },
+   "history": {
+    "n": 10,
+    "min": 638,
+    "p50": 639,
+    "p95": 639,
+    "p99": 639,
+    "max": 639
+   }
+  },
+  {
+   "cell": "d50",
+   "path": "state",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 307,
+    "p50": 307,
+    "p95": 308,
+    "p99": 308,
+    "max": 308
+   },
+   "broadcast": {
+    "n": 10,
+    "min": 410,
+    "p50": 411,
+    "p95": 411,
+    "p99": 411,
+    "max": 411
+   },
+   "history": {
+    "n": 10,
+    "min": 640,
+    "p50": 641,
+    "p95": 644,
+    "p99": 644,
+    "max": 644
+   }
+  },
+  {
+   "cell": "d150",
+   "path": "ws",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 904,
+    "p50": 904,
+    "p95": 905,
+    "p99": 905,
+    "max": 905
+   },
+   "broadcast": {
+    "n": 0,
+    "min": null,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "max": null
+   },
+   "history": {
+    "n": 10,
+    "min": 1216,
+    "p50": 1227,
+    "p95": 1238,
+    "p99": 1238,
+    "max": 1238
+   }
+  },
+  {
+   "cell": "d150",
+   "path": "window",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 910,
+    "p50": 911,
+    "p95": 914,
+    "p99": 914,
+    "max": 914
+   },
+   "broadcast": {
+    "n": 10,
+    "min": 1215,
+    "p50": 1216,
+    "p95": 1218,
+    "p99": 1218,
+    "max": 1218
+   },
+   "history": {
+    "n": 10,
+    "min": 1914,
+    "p50": 1915,
+    "p95": 1917,
+    "p99": 1917,
+    "max": 1917
+   }
+  },
+  {
+   "cell": "d150",
+   "path": "state",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 910,
+    "p50": 911,
+    "p95": 912,
+    "p99": 912,
+    "max": 912
+   },
+   "broadcast": {
+    "n": 10,
+    "min": 1215,
+    "p50": 1216,
+    "p95": 1216,
+    "p99": 1216,
+    "max": 1216
+   },
+   "history": {
+    "n": 10,
+    "min": 1926,
+    "p50": 1928,
+    "p95": 1930,
+    "p99": 1930,
+    "max": 1930
+   }
+  },
+  {
+   "cell": "d50-l3",
+   "path": "ws",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 304,
+    "p50": 305,
+    "p95": 643,
+    "p99": 643,
+    "max": 643
+   },
+   "broadcast": {
+    "n": 0,
+    "min": null,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "max": null
+   },
+   "history": {
+    "n": 10,
+    "min": 407,
+    "p50": 410,
+    "p95": 749,
+    "p99": 749,
+    "max": 749
+   }
+  },
+  {
+   "cell": "d50-l3",
+   "path": "window",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 307,
+    "p50": 308,
+    "p95": 434,
+    "p99": 434,
+    "max": 434
+   },
+   "broadcast": {
+    "n": 10,
+    "min": 411,
+    "p50": 511,
+    "p95": 538,
+    "p99": 538,
+    "max": 538
+   },
+   "history": {
+    "n": 10,
+    "min": 639,
+    "p50": 847,
+    "p95": 989,
+    "p99": 989,
+    "max": 989
+   }
+  },
+  {
+   "cell": "d50-l3",
+   "path": "state",
+   "starts": 10,
+   "session": {
+    "n": 10,
+    "min": 307,
+    "p50": 308,
+    "p95": 721,
+    "p99": 721,
+    "max": 721
+   },
+   "broadcast": {
+    "n": 10,
+    "min": 410,
+    "p50": 417,
+    "p95": 824,
+    "p99": 824,
+    "max": 824
+   },
+   "history": {
+    "n": 10,
+    "min": 641,
+    "p50": 776,
+    "p95": 1180,
+    "p99": 1180,
+    "max": 1180
+   }
+  }
+ ],
+ "deletes": [
+  {
+   "noKeeper": {
+    "shownBeforeDelete": {
+     "log": true,
+     "window": true,
+     "state": true,
+     "statenow": true
+    },
+    "shownAfterDelete": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "shownToLateJoiner": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "retainedFrames": {
+     "log": {
+      "frames": 7,
+      "holdSecret": 1
+     },
+     "window": {
+      "frames": 7,
+      "holdSecret": 1
+     },
+     "state": {
+      "frames": 2,
+      "holdSecret": 0
+     },
+     "statenow": {
+      "frames": 2,
+      "holdSecret": 0
+     }
+    },
+    "errors": []
+   },
+   "keeper": {
+    "shownBeforeDelete": {
+     "log": true,
+     "window": true,
+     "state": true,
+     "statenow": true
+    },
+    "shownAfterDelete": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "shownToLateJoiner": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "retainedFrames": {
+     "log": {
+      "frames": 14,
+      "holdSecret": 1
+     },
+     "window": {
+      "frames": 14,
+      "holdSecret": 1
+     },
+     "state": {
+      "frames": 9,
+      "holdSecret": 1
+     },
+     "statenow": {
+      "frames": 2,
+      "holdSecret": 0
+     }
+    },
+    "errors": []
+   }
+  },
+  {
+   "noKeeper": {
+    "shownBeforeDelete": {
+     "log": true,
+     "window": true,
+     "state": true,
+     "statenow": true
+    },
+    "shownAfterDelete": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "shownToLateJoiner": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "retainedFrames": {
+     "log": {
+      "frames": 7,
+      "holdSecret": 1
+     },
+     "window": {
+      "frames": 7,
+      "holdSecret": 1
+     },
+     "state": {
+      "frames": 2,
+      "holdSecret": 0
+     },
+     "statenow": {
+      "frames": 2,
+      "holdSecret": 0
+     }
+    },
+    "errors": []
+   },
+   "keeper": {
+    "shownBeforeDelete": {
+     "log": true,
+     "window": true,
+     "state": true,
+     "statenow": true
+    },
+    "shownAfterDelete": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "shownToLateJoiner": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "retainedFrames": {
+     "log": {
+      "frames": 14,
+      "holdSecret": 1
+     },
+     "window": {
+      "frames": 14,
+      "holdSecret": 1
+     },
+     "state": {
+      "frames": 9,
+      "holdSecret": 1
+     },
+     "statenow": {
+      "frames": 2,
+      "holdSecret": 0
+     }
+    },
+    "errors": []
+   }
+  },
+  {
+   "noKeeper": {
+    "shownBeforeDelete": {
+     "log": true,
+     "window": true,
+     "state": true,
+     "statenow": true
+    },
+    "shownAfterDelete": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "shownToLateJoiner": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "retainedFrames": {
+     "log": {
+      "frames": 7,
+      "holdSecret": 1
+     },
+     "window": {
+      "frames": 7,
+      "holdSecret": 1
+     },
+     "state": {
+      "frames": 2,
+      "holdSecret": 0
+     },
+     "statenow": {
+      "frames": 2,
+      "holdSecret": 0
+     }
+    },
+    "errors": []
+   },
+   "keeper": {
+    "shownBeforeDelete": {
+     "log": true,
+     "window": true,
+     "state": true,
+     "statenow": true
+    },
+    "shownAfterDelete": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "shownToLateJoiner": {
+     "log": false,
+     "window": false,
+     "state": false,
+     "statenow": false
+    },
+    "retainedFrames": {
+     "log": {
+      "frames": 14,
+      "holdSecret": 1
+     },
+     "window": {
+      "frames": 14,
+      "holdSecret": 1
+     },
+     "state": {
+      "frames": 9,
+      "holdSecret": 1
+     },
+     "statenow": {
+      "frames": 2,
+      "holdSecret": 0
+     }
+    },
+    "errors": []
+   }
+  }
+ ],
+ "runs": [
+  {
+   "run": "live-base-log-v1-bbr-1",
+   "date": "2026-12-05T04:11:09.861Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.59,
+   "netem": "",
+   "ready": true,
+   "messages": 616,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 616,
+    "min": 0,
+    "p50": 1,
+    "p95": 3,
+    "p99": 7,
+    "max": 15
+   },
+   "moq": {
+    "n": 616,
+    "min": 0,
+    "p50": 2,
+    "p95": 8,
+    "p99": 15,
+    "max": 36
+   },
+   "moqMinusWs": {
+    "n": 616,
+    "min": 0,
+    "p50": 1,
+    "p95": 5,
+    "p99": 10,
+    "max": 31
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 616,
+    "min": 138,
+    "p50": 155,
+    "p95": 170,
+    "p99": 174,
+    "max": 184
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-base-log-v1-bbr-2",
+   "date": "2026-12-05T04:19:36.325Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 8.64,
+   "netem": "",
+   "ready": true,
+   "messages": 606,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 606,
+    "min": 0,
+    "p50": 0,
+    "p95": 2,
+    "p99": 3,
+    "max": 6
+   },
+   "moq": {
+    "n": 606,
+    "min": 1,
+    "p50": 1,
+    "p95": 4,
+    "p99": 7,
+    "max": 12
+   },
+   "moqMinusWs": {
+    "n": 606,
+    "min": 0,
+    "p50": 1,
+    "p95": 3,
+    "p99": 4,
+    "max": 9
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 606,
+    "min": 132,
+    "p50": 150,
+    "p95": 166,
+    "p99": 168,
+    "max": 169
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-base-log-v1-bbr-3",
+   "date": "2026-12-05T04:28:01.274Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 6.74,
+   "netem": "",
+   "ready": true,
+   "messages": 593,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 593,
+    "min": 0,
+    "p50": 0,
+    "p95": 1,
+    "p99": 3,
+    "max": 4
+   },
+   "moq": {
+    "n": 593,
+    "min": 1,
+    "p50": 1,
+    "p95": 3,
+    "p99": 4,
+    "max": 5
+   },
+   "moqMinusWs": {
+    "n": 593,
+    "min": 0,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 4
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 593,
+    "min": 129,
+    "p50": 147,
+    "p95": 162,
+    "p99": 163,
+    "max": 165
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d150-log-v1-bbr-1",
+   "date": "2026-12-05T04:13:33.370Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.75,
+   "netem": "delay 150ms",
+   "ready": true,
+   "messages": 596,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 596,
+    "min": 150,
+    "p50": 151,
+    "p95": 160,
+    "p99": 172,
+    "max": 194
+   },
+   "moq": {
+    "n": 596,
+    "min": 151,
+    "p50": 152,
+    "p95": 172,
+    "p99": 194,
+    "max": 240
+   },
+   "moqMinusWs": {
+    "n": 596,
+    "min": -8,
+    "p50": 1,
+    "p95": 14,
+    "p99": 34,
+    "max": 86
+   },
+   "moqFirstPct": 0.7,
+   "videoDelay": {
+    "n": 596,
+    "min": 631,
+    "p50": 651,
+    "p95": 670,
+    "p99": 707,
+    "max": 731
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d150-log-v1-bbr-2",
+   "date": "2026-12-05T04:21:59.389Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.53,
+   "netem": "delay 150ms",
+   "ready": true,
+   "messages": 587,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 587,
+    "min": 150,
+    "p50": 150,
+    "p95": 152,
+    "p99": 154,
+    "max": 178
+   },
+   "moq": {
+    "n": 587,
+    "min": 150,
+    "p50": 151,
+    "p95": 153,
+    "p99": 155,
+    "max": 178
+   },
+   "moqMinusWs": {
+    "n": 587,
+    "min": -1,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 5
+   },
+   "moqFirstPct": 0.2,
+   "videoDelay": {
+    "n": 587,
+    "min": 632,
+    "p50": 661,
+    "p95": 676,
+    "p99": 678,
+    "max": 679
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d150-log-v1-bbr-3",
+   "date": "2026-12-05T04:30:24.371Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 17.23,
+   "netem": "delay 150ms",
+   "ready": true,
+   "messages": 604,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 604,
+    "min": 150,
+    "p50": 150,
+    "p95": 152,
+    "p99": 153,
+    "max": 154
+   },
+   "moq": {
+    "n": 604,
+    "min": 151,
+    "p50": 152,
+    "p95": 153,
+    "p99": 154,
+    "max": 154
+   },
+   "moqMinusWs": {
+    "n": 604,
+    "min": -2,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 4
+   },
+   "moqFirstPct": 0.2,
+   "videoDelay": {
+    "n": 604,
+    "min": 641,
+    "p50": 657,
+    "p95": 674,
+    "p99": 675,
+    "max": 676
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-j20o-log-v1-bbr-1",
+   "date": "2026-12-05T04:18:24.414Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.62,
+   "netem": "delay 50ms 20ms rate 100mbit",
+   "ready": true,
+   "messages": 610,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 610,
+    "min": 31,
+    "p50": 58,
+    "p95": 69,
+    "p99": 70,
+    "max": 71
+   },
+   "moq": {
+    "n": 610,
+    "min": 35,
+    "p50": 62,
+    "p95": 70,
+    "p99": 71,
+    "max": 73
+   },
+   "moqMinusWs": {
+    "n": 610,
+    "min": -10,
+    "p50": 0,
+    "p95": 20,
+    "p99": 28,
+    "max": 34
+   },
+   "moqFirstPct": 0.3,
+   "videoDelay": {
+    "n": 610,
+    "min": 286,
+    "p50": 309,
+    "p95": 332,
+    "p99": 337,
+    "max": 338
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-j20o-log-v1-bbr-2",
+   "date": "2026-12-05T04:26:49.265Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 8.41,
+   "netem": "delay 50ms 20ms rate 100mbit",
+   "ready": true,
+   "messages": 606,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 606,
+    "min": 34,
+    "p50": 59,
+    "p95": 69,
+    "p99": 71,
+    "max": 404
+   },
+   "moq": {
+    "n": 606,
+    "min": 37,
+    "p50": 62,
+    "p95": 70,
+    "p99": 71,
+    "max": 407
+   },
+   "moqMinusWs": {
+    "n": 606,
+    "min": 0,
+    "p50": 1,
+    "p95": 19,
+    "p99": 26,
+    "max": 35
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 606,
+    "min": 282,
+    "p50": 300,
+    "p95": 315,
+    "p99": 317,
+    "max": 787
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-j20o-log-v1-bbr-3",
+   "date": "2026-12-05T04:35:15.342Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 15.59,
+   "netem": "delay 50ms 20ms rate 100mbit",
+   "ready": true,
+   "messages": 603,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 603,
+    "min": 31,
+    "p50": 58,
+    "p95": 69,
+    "p99": 70,
+    "max": 71
+   },
+   "moq": {
+    "n": 603,
+    "min": 37,
+    "p50": 62,
+    "p95": 70,
+    "p99": 71,
+    "max": 73
+   },
+   "moqMinusWs": {
+    "n": 603,
+    "min": -1,
+    "p50": 1,
+    "p95": 22,
+    "p99": 30,
+    "max": 37
+   },
+   "moqFirstPct": 0.7,
+   "videoDelay": {
+    "n": 603,
+    "min": 295,
+    "p50": 312,
+    "p95": 328,
+    "p99": 329,
+    "max": 330
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-log-v1-bbr-1",
+   "date": "2026-12-05T04:14:48.424Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 18.07,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 589,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 589,
+    "min": 50,
+    "p50": 51,
+    "p95": 100,
+    "p99": 241,
+    "max": 300
+   },
+   "moq": {
+    "n": 589,
+    "min": 51,
+    "p50": 52,
+    "p95": 77,
+    "p99": 116,
+    "max": 181
+   },
+   "moqMinusWs": {
+    "n": 589,
+    "min": -249,
+    "p50": 1,
+    "p95": 10,
+    "p99": 43,
+    "max": 113
+   },
+   "moqFirstPct": 4.2,
+   "videoDelay": {
+    "n": 589,
+    "min": 266,
+    "p50": 308,
+    "p95": 329,
+    "p99": 365,
+    "max": 419
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-log-v1-bbr-2",
+   "date": "2026-12-05T04:23:13.617Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.73,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 598,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 598,
+    "min": 50,
+    "p50": 50,
+    "p95": 52,
+    "p99": 276,
+    "max": 540
+   },
+   "moq": {
+    "n": 598,
+    "min": 51,
+    "p50": 51,
+    "p95": 53,
+    "p99": 53,
+    "max": 177
+   },
+   "moqMinusWs": {
+    "n": 598,
+    "min": -489,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 126
+   },
+   "moqFirstPct": 3.7,
+   "videoDelay": {
+    "n": 598,
+    "min": 291,
+    "p50": 309,
+    "p95": 324,
+    "p99": 325,
+    "max": 367
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.3,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-log-v1-bbr-3",
+   "date": "2026-12-05T04:31:38.782Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 15.26,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 610,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 610,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 134,
+    "max": 321
+   },
+   "moq": {
+    "n": 610,
+    "min": 51,
+    "p50": 52,
+    "p95": 53,
+    "p99": 157,
+    "max": 179
+   },
+   "moqMinusWs": {
+    "n": 610,
+    "min": -268,
+    "p50": 1,
+    "p95": 2,
+    "p99": 107,
+    "max": 128
+   },
+   "moqFirstPct": 1.8,
+   "videoDelay": {
+    "n": 610,
+    "min": 288,
+    "p50": 305,
+    "p95": 320,
+    "p99": 322,
+    "max": 398
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.2,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-log-v1-bbr-1",
+   "date": "2026-12-05T04:16:00.576Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 24.81,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 608,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 608,
+    "min": 50,
+    "p50": 50,
+    "p95": 151,
+    "p99": 337,
+    "max": 665
+   },
+   "moq": {
+    "n": 608,
+    "min": 51,
+    "p50": 58,
+    "p95": 96,
+    "p99": 198,
+    "max": 268
+   },
+   "moqMinusWs": {
+    "n": 608,
+    "min": -612,
+    "p50": 6,
+    "p95": 42,
+    "p99": 142,
+    "max": 200
+   },
+   "moqFirstPct": 9.4,
+   "videoDelay": {
+    "n": 608,
+    "min": 294,
+    "p50": 1143,
+    "p95": 3071,
+    "p99": 4333,
+    "max": 4858
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-log-v1-bbr-2",
+   "date": "2026-12-05T04:24:25.357Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.65,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 598,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 598,
+    "min": 50,
+    "p50": 50,
+    "p95": 151,
+    "p99": 352,
+    "max": 591
+   },
+   "moq": {
+    "n": 598,
+    "min": 50,
+    "p50": 51,
+    "p95": 71,
+    "p99": 180,
+    "max": 283
+   },
+   "moqMinusWs": {
+    "n": 598,
+    "min": -421,
+    "p50": 1,
+    "p95": 14,
+    "p99": 126,
+    "max": 233
+   },
+   "moqFirstPct": 10,
+   "videoDelay": {
+    "n": 598,
+    "min": 288,
+    "p50": 310,
+    "p95": 476,
+    "p99": 751,
+    "max": 909
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 1.3,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-log-v1-bbr-3",
+   "date": "2026-12-05T04:32:51.434Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 14.55,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 597,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 597,
+    "min": 50,
+    "p50": 51,
+    "p95": 204,
+    "p99": 448,
+    "max": 879
+   },
+   "moq": {
+    "n": 597,
+    "min": 51,
+    "p50": 59,
+    "p95": 89,
+    "p99": 190,
+    "max": 213
+   },
+   "moqMinusWs": {
+    "n": 597,
+    "min": -826,
+    "p50": 7,
+    "p95": 38,
+    "p99": 139,
+    "max": 162
+   },
+   "moqFirstPct": 11.6,
+   "videoDelay": {
+    "n": 597,
+    "min": 426,
+    "p50": 1122,
+    "p95": 1860,
+    "p99": 2714,
+    "max": 3161
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-log-v1-bbr-1",
+   "date": "2026-12-05T04:17:12.385Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 14.91,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 596,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 596,
+    "min": 50,
+    "p50": 50,
+    "p95": 245,
+    "p99": 471,
+    "max": 624
+   },
+   "moq": {
+    "n": 596,
+    "min": 51,
+    "p50": 62,
+    "p95": 176,
+    "p99": 222,
+    "max": 316
+   },
+   "moqMinusWs": {
+    "n": 596,
+    "min": -544,
+    "p50": 10,
+    "p95": 125,
+    "p99": 171,
+    "max": 266
+   },
+   "moqFirstPct": 13.1,
+   "videoDelay": {
+    "n": 596,
+    "min": 491,
+    "p50": 1520,
+    "p95": 8334,
+    "p99": 9513,
+    "max": 10018
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-log-v1-bbr-2",
+   "date": "2026-12-05T04:25:37.384Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 9.58,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 594,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 594,
+    "min": 50,
+    "p50": 50,
+    "p95": 219,
+    "p99": 302,
+    "max": 521
+   },
+   "moq": {
+    "n": 594,
+    "min": 51,
+    "p50": 60,
+    "p95": 169,
+    "p99": 211,
+    "max": 357
+   },
+   "moqMinusWs": {
+    "n": 594,
+    "min": -467,
+    "p50": 7,
+    "p95": 82,
+    "p99": 154,
+    "max": 307
+   },
+   "moqFirstPct": 13.3,
+   "videoDelay": {
+    "n": 594,
+    "min": 291,
+    "p50": 1438,
+    "p95": 10227,
+    "p99": 12595,
+    "max": 13152
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-log-v1-bbr-3",
+   "date": "2026-12-05T04:34:03.523Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 14.8,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 609,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 609,
+    "min": 50,
+    "p50": 51,
+    "p95": 223,
+    "p99": 358,
+    "max": 618
+   },
+   "moq": {
+    "n": 609,
+    "min": 51,
+    "p50": 63,
+    "p95": 173,
+    "p99": 246,
+    "max": 441
+   },
+   "moqMinusWs": {
+    "n": 609,
+    "min": -556,
+    "p50": 10,
+    "p95": 82,
+    "p99": 177,
+    "max": 302
+   },
+   "moqFirstPct": 14.9,
+   "videoDelay": {
+    "n": 588,
+    "min": 390,
+    "p50": 1596,
+    "p95": 9135,
+    "p99": 11441,
+    "max": 11998
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-log-v1-bbr-1",
+   "date": "2026-12-05T04:12:21.284Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.32,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 598,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 598,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 53,
+    "max": 55
+   },
+   "moq": {
+    "n": 598,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 54,
+    "max": 57
+   },
+   "moqMinusWs": {
+    "n": 598,
+    "min": 0,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 7
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 598,
+    "min": 284,
+    "p50": 301,
+    "p95": 317,
+    "p99": 319,
+    "max": 325
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-log-v1-bbr-2",
+   "date": "2026-12-05T04:20:47.262Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 13.51,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 597,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 597,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 53,
+    "max": 55
+   },
+   "moq": {
+    "n": 597,
+    "min": 51,
+    "p50": 52,
+    "p95": 53,
+    "p99": 55,
+    "max": 56
+   },
+   "moqMinusWs": {
+    "n": 597,
+    "min": 0,
+    "p50": 1,
+    "p95": 2,
+    "p99": 4,
+    "max": 5
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 597,
+    "min": 281,
+    "p50": 298,
+    "p95": 313,
+    "p99": 314,
+    "max": 315
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-log-v1-bbr-3",
+   "date": "2026-12-05T04:29:12.185Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 8.78,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 604,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 604,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 56,
+    "max": 83
+   },
+   "moq": {
+    "n": 604,
+    "min": 50,
+    "p50": 52,
+    "p95": 56,
+    "p99": 71,
+    "max": 126
+   },
+   "moqMinusWs": {
+    "n": 604,
+    "min": 0,
+    "p50": 1,
+    "p95": 3,
+    "p99": 12,
+    "max": 71
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 604,
+    "min": 283,
+    "p50": 309,
+    "p95": 327,
+    "p99": 328,
+    "max": 344
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-log-v0-bbr-1",
+   "date": "2026-12-05T04:12:46.235Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.5,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 588,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 588,
+    "min": 50,
+    "p50": 51,
+    "p95": 63,
+    "p99": 250,
+    "max": 441
+   },
+   "moq": {
+    "n": 588,
+    "min": 51,
+    "p50": 51,
+    "p95": 57,
+    "p99": 179,
+    "max": 272
+   },
+   "moqMinusWs": {
+    "n": 588,
+    "min": -385,
+    "p50": 1,
+    "p95": 4,
+    "p99": 128,
+    "max": 222
+   },
+   "moqFirstPct": 5.3,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l1-log-v0-bbr-2",
+   "date": "2026-12-05T04:22:18.230Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 11.96,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 600,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 600,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 151,
+    "max": 296
+   },
+   "moq": {
+    "n": 600,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 182,
+    "max": 254
+   },
+   "moqMinusWs": {
+    "n": 600,
+    "min": -245,
+    "p50": 1,
+    "p95": 2,
+    "p99": 131,
+    "max": 204
+   },
+   "moqFirstPct": 2.7,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l1-log-v0-bbr-3",
+   "date": "2026-12-05T04:31:49.480Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 14.81,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 602,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 602,
+    "min": 50,
+    "p50": 51,
+    "p95": 51,
+    "p99": 211,
+    "max": 278
+   },
+   "moq": {
+    "n": 602,
+    "min": 51,
+    "p50": 51,
+    "p95": 52,
+    "p99": 54,
+    "max": 274
+   },
+   "moqMinusWs": {
+    "n": 602,
+    "min": -227,
+    "p50": 1,
+    "p95": 2,
+    "p99": 2,
+    "max": 223
+   },
+   "moqFirstPct": 4,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l1-window-v1-bbr-1",
+   "date": "2026-12-05T04:11:33.906Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.5,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 606,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 606,
+    "min": 50,
+    "p50": 51,
+    "p95": 57,
+    "p99": 154,
+    "max": 294
+   },
+   "moq": {
+    "n": 606,
+    "min": 50,
+    "p50": 51,
+    "p95": 59,
+    "p99": 160,
+    "max": 266
+   },
+   "moqMinusWs": {
+    "n": 606,
+    "min": -243,
+    "p50": 1,
+    "p95": 5,
+    "p99": 103,
+    "max": 215
+   },
+   "moqFirstPct": 3.6,
+   "videoDelay": {
+    "n": 606,
+    "min": 281,
+    "p50": 303,
+    "p95": 318,
+    "p99": 320,
+    "max": 354
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.2,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-window-v1-bbr-2",
+   "date": "2026-12-05T04:21:05.873Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.01,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 602,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 602,
+    "min": 50,
+    "p50": 50,
+    "p95": 53,
+    "p99": 146,
+    "max": 262
+   },
+   "moq": {
+    "n": 602,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 100,
+    "max": 182
+   },
+   "moqMinusWs": {
+    "n": 602,
+    "min": -211,
+    "p50": 1,
+    "p95": 2,
+    "p99": 50,
+    "max": 132
+   },
+   "moqFirstPct": 1.5,
+   "videoDelay": {
+    "n": 602,
+    "min": 279,
+    "p50": 310,
+    "p95": 327,
+    "p99": 329,
+    "max": 331
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-window-v1-bbr-3",
+   "date": "2026-12-05T04:30:38.011Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 16.65,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 601,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 601,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 202,
+    "max": 293
+   },
+   "moq": {
+    "n": 601,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 54,
+    "max": 162
+   },
+   "moqMinusWs": {
+    "n": 601,
+    "min": -242,
+    "p50": 0,
+    "p95": 1,
+    "p99": 4,
+    "max": 112
+   },
+   "moqFirstPct": 4.3,
+   "videoDelay": {
+    "n": 601,
+    "min": 289,
+    "p50": 305,
+    "p95": 322,
+    "p99": 323,
+    "max": 355
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-log-v0-bbr-1",
+   "date": "2026-12-05T04:15:08.943Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 17.26,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 593,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 593,
+    "min": 50,
+    "p50": 51,
+    "p95": 151,
+    "p99": 328,
+    "max": 572
+   },
+   "moq": {
+    "n": 593,
+    "min": 51,
+    "p50": 52,
+    "p95": 81,
+    "p99": 268,
+    "max": 374
+   },
+   "moqMinusWs": {
+    "n": 593,
+    "min": -513,
+    "p50": 1,
+    "p95": 15,
+    "p99": 203,
+    "max": 292
+   },
+   "moqFirstPct": 9.9,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l3-log-v0-bbr-2",
+   "date": "2026-12-05T04:24:40.985Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.72,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 586,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 586,
+    "min": 50,
+    "p50": 51,
+    "p95": 159,
+    "p99": 410,
+    "max": 626
+   },
+   "moq": {
+    "n": 586,
+    "min": 51,
+    "p50": 51,
+    "p95": 52,
+    "p99": 232,
+    "max": 368
+   },
+   "moqMinusWs": {
+    "n": 586,
+    "min": -574,
+    "p50": 1,
+    "p95": 1,
+    "p99": 181,
+    "max": 317
+   },
+   "moqFirstPct": 10.8,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l3-log-v0-bbr-3",
+   "date": "2026-12-05T04:34:13.428Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 15.06,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 601,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 601,
+    "min": 50,
+    "p50": 51,
+    "p95": 150,
+    "p99": 277,
+    "max": 368
+   },
+   "moq": {
+    "n": 601,
+    "min": 51,
+    "p50": 51,
+    "p95": 52,
+    "p99": 226,
+    "max": 319
+   },
+   "moqMinusWs": {
+    "n": 601,
+    "min": -277,
+    "p50": 1,
+    "p95": 2,
+    "p99": 176,
+    "max": 269
+   },
+   "moqFirstPct": 9.2,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l3-window-v1-bbr-1",
+   "date": "2026-12-05T04:13:57.304Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 15.59,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 586,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 586,
+    "min": 50,
+    "p50": 51,
+    "p95": 150,
+    "p99": 281,
+    "max": 300
+   },
+   "moq": {
+    "n": 586,
+    "min": 50,
+    "p50": 54,
+    "p95": 83,
+    "p99": 174,
+    "max": 206
+   },
+   "moqMinusWs": {
+    "n": 586,
+    "min": -245,
+    "p50": 2,
+    "p95": 29,
+    "p99": 122,
+    "max": 155
+   },
+   "moqFirstPct": 8.4,
+   "videoDelay": {
+    "n": 586,
+    "min": 253,
+    "p50": 320,
+    "p95": 1021,
+    "p99": 1338,
+    "max": 1493
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-window-v1-bbr-2",
+   "date": "2026-12-05T04:23:29.272Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.83,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 590,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 590,
+    "min": 50,
+    "p50": 50,
+    "p95": 151,
+    "p99": 314,
+    "max": 602
+   },
+   "moq": {
+    "n": 590,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 166,
+    "max": 177
+   },
+   "moqMinusWs": {
+    "n": 590,
+    "min": -429,
+    "p50": 0,
+    "p95": 2,
+    "p99": 115,
+    "max": 127
+   },
+   "moqFirstPct": 10.8,
+   "videoDelay": {
+    "n": 590,
+    "min": 289,
+    "p50": 307,
+    "p95": 322,
+    "p99": 323,
+    "max": 416
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 1,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-window-v1-bbr-3",
+   "date": "2026-12-05T04:33:00.572Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 14.1,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 595,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 595,
+    "min": 50,
+    "p50": 51,
+    "p95": 152,
+    "p99": 350,
+    "max": 614
+   },
+   "moq": {
+    "n": 595,
+    "min": 50,
+    "p50": 51,
+    "p95": 97,
+    "p99": 180,
+    "max": 270
+   },
+   "moqMinusWs": {
+    "n": 595,
+    "min": -561,
+    "p50": 1,
+    "p95": 47,
+    "p99": 130,
+    "max": 219
+   },
+   "moqFirstPct": 12.1,
+   "videoDelay": {
+    "n": 595,
+    "min": 284,
+    "p50": 309,
+    "p95": 1318,
+    "p99": 1692,
+    "max": 2020
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.5,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-log-v0-bbr-1",
+   "date": "2026-12-05T04:17:32.047Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.7,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 603,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 603,
+    "min": 50,
+    "p50": 51,
+    "p95": 222,
+    "p99": 294,
+    "max": 461
+   },
+   "moq": {
+    "n": 603,
+    "min": 51,
+    "p50": 51,
+    "p95": 53,
+    "p99": 256,
+    "max": 449
+   },
+   "moqMinusWs": {
+    "n": 603,
+    "min": -410,
+    "p50": 1,
+    "p95": 2,
+    "p99": 191,
+    "max": 298
+   },
+   "moqFirstPct": 15.6,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l5-log-v0-bbr-2",
+   "date": "2026-12-05T04:27:04.305Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 8.18,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 600,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 600,
+    "min": 50,
+    "p50": 50,
+    "p95": 225,
+    "p99": 370,
+    "max": 555
+   },
+   "moq": {
+    "n": 600,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 269,
+    "max": 400
+   },
+   "moqMinusWs": {
+    "n": 600,
+    "min": -503,
+    "p50": 1,
+    "p95": 1,
+    "p99": 216,
+    "max": 350
+   },
+   "moqFirstPct": 12.2,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l5-log-v0-bbr-3",
+   "date": "2026-12-05T04:36:36.092Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 15.93,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 606,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 606,
+    "min": 50,
+    "p50": 51,
+    "p95": 151,
+    "p99": 291,
+    "max": 626
+   },
+   "moq": {
+    "n": 606,
+    "min": 51,
+    "p50": 52,
+    "p95": 179,
+    "p99": 279,
+    "max": 416
+   },
+   "moqMinusWs": {
+    "n": 606,
+    "min": -444,
+    "p50": 1,
+    "p95": 129,
+    "p99": 228,
+    "max": 366
+   },
+   "moqFirstPct": 12.4,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-l5-window-v1-bbr-1",
+   "date": "2026-12-05T04:16:20.280Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 23.57,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 598,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 598,
+    "min": 50,
+    "p50": 50,
+    "p95": 263,
+    "p99": 406,
+    "max": 594
+   },
+   "moq": {
+    "n": 598,
+    "min": 50,
+    "p50": 61,
+    "p95": 184,
+    "p99": 256,
+    "max": 392
+   },
+   "moqMinusWs": {
+    "n": 598,
+    "min": -539,
+    "p50": 7,
+    "p95": 133,
+    "p99": 206,
+    "max": 342
+   },
+   "moqFirstPct": 17.7,
+   "videoDelay": {
+    "n": 598,
+    "min": 414,
+    "p50": 1393,
+    "p95": 3100,
+    "p99": 5589,
+    "max": 6093
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-window-v1-bbr-2",
+   "date": "2026-12-05T04:25:52.141Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 9.64,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 611,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 611,
+    "min": 50,
+    "p50": 50,
+    "p95": 233,
+    "p99": 376,
+    "max": 593
+   },
+   "moq": {
+    "n": 611,
+    "min": 50,
+    "p50": 64,
+    "p95": 193,
+    "p99": 312,
+    "max": 434
+   },
+   "moqMinusWs": {
+    "n": 611,
+    "min": -537,
+    "p50": 10,
+    "p95": 141,
+    "p99": 262,
+    "max": 384
+   },
+   "moqFirstPct": 15.5,
+   "videoDelay": {
+    "n": 611,
+    "min": 286,
+    "p50": 1688,
+    "p95": 6491,
+    "p99": 7596,
+    "max": 8115
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.3,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-window-v1-bbr-3",
+   "date": "2026-12-05T04:35:24.642Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 15.59,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 605,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 605,
+    "min": 50,
+    "p50": 51,
+    "p95": 219,
+    "p99": 315,
+    "max": 472
+   },
+   "moq": {
+    "n": 605,
+    "min": 51,
+    "p50": 61,
+    "p95": 187,
+    "p99": 258,
+    "max": 403
+   },
+   "moqMinusWs": {
+    "n": 605,
+    "min": -348,
+    "p50": 9,
+    "p95": 133,
+    "p99": 208,
+    "max": 352
+   },
+   "moqFirstPct": 13.2,
+   "videoDelay": {
+    "n": 554,
+    "min": 427,
+    "p50": 1315,
+    "p95": 3788,
+    "p99": 4766,
+    "max": 5138
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-log-v0-bbr-1",
+   "date": "2026-12-05T04:10:22.816Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.52,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 595,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 595,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 51,
+    "max": 52
+   },
+   "moq": {
+    "n": 595,
+    "min": 51,
+    "p50": 51,
+    "p95": 52,
+    "p99": 52,
+    "max": 54
+   },
+   "moqMinusWs": {
+    "n": 595,
+    "min": 0,
+    "p50": 1,
+    "p95": 1,
+    "p99": 2,
+    "max": 3
+   },
+   "moqFirstPct": 0,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-log-v0-bbr-2",
+   "date": "2026-12-05T04:19:54.790Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.96,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 606,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 606,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 52,
+    "max": 54
+   },
+   "moq": {
+    "n": 606,
+    "min": 51,
+    "p50": 51,
+    "p95": 53,
+    "p99": 55,
+    "max": 62
+   },
+   "moqMinusWs": {
+    "n": 606,
+    "min": 0,
+    "p50": 1,
+    "p95": 2,
+    "p99": 4,
+    "max": 11
+   },
+   "moqFirstPct": 0,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-log-v0-bbr-3",
+   "date": "2026-12-05T04:29:26.947Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.08,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 603,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 603,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 56,
+    "max": 73
+   },
+   "moq": {
+    "n": 603,
+    "min": 51,
+    "p50": 52,
+    "p95": 54,
+    "p99": 64,
+    "max": 86
+   },
+   "moqMinusWs": {
+    "n": 603,
+    "min": -7,
+    "p50": 1,
+    "p95": 3,
+    "p99": 6,
+    "max": 33
+   },
+   "moqFirstPct": 0.5,
+   "videoDelay": null,
+   "sync": null
+  },
+  {
+   "run": "live-d50-window-v1-bbr-1",
+   "date": "2026-12-05T04:09:11.281Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 9.14,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 601,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 601,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 52,
+    "max": 54
+   },
+   "moq": {
+    "n": 601,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 53,
+    "max": 55
+   },
+   "moqMinusWs": {
+    "n": 601,
+    "min": 0,
+    "p50": 0,
+    "p95": 1,
+    "p99": 2,
+    "max": 4
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 601,
+    "min": 290,
+    "p50": 307,
+    "p95": 322,
+    "p99": 324,
+    "max": 325
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-window-v1-bbr-2",
+   "date": "2026-12-05T04:18:43.398Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 9.76,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 607,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 607,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 53,
+    "max": 53
+   },
+   "moq": {
+    "n": 607,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 53,
+    "max": 55
+   },
+   "moqMinusWs": {
+    "n": 607,
+    "min": 0,
+    "p50": 0,
+    "p95": 1,
+    "p99": 2,
+    "max": 4
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 607,
+    "min": 284,
+    "p50": 301,
+    "p95": 316,
+    "p99": 318,
+    "max": 319
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-window-v1-bbr-3",
+   "date": "2026-12-05T04:28:15.538Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.35,
+   "netem": "delay 50ms",
+   "ready": true,
+   "messages": 592,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 592,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 53,
+    "max": 56
+   },
+   "moq": {
+    "n": 592,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 53,
+    "max": 56
+   },
+   "moqMinusWs": {
+    "n": 592,
+    "min": 0,
+    "p50": 1,
+    "p95": 1,
+    "p99": 2,
+    "max": 3
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 592,
+    "min": 279,
+    "p50": 309,
+    "p95": 327,
+    "p99": 328,
+    "max": 329
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-log-v1-bbr-1",
+   "date": "2026-12-05T04:41:35.679Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 595,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 595,
+    "min": 51,
+    "p50": 61,
+    "p95": 156,
+    "p99": 173,
+    "max": 189
+   },
+   "moq": {
+    "n": 595,
+    "min": 57,
+    "p50": 67,
+    "p95": 161,
+    "p99": 177,
+    "max": 194
+   },
+   "moqMinusWs": {
+    "n": 595,
+    "min": 2,
+    "p50": 4,
+    "p95": 9,
+    "p99": 22,
+    "max": 88
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 595,
+    "min": 418,
+    "p50": 474,
+    "p95": 698,
+    "p99": 783,
+    "max": 832
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-log-v1-bbr-2",
+   "date": "2026-12-05T04:48:46.196Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.13,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 599,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 599,
+    "min": 51,
+    "p50": 61,
+    "p95": 159,
+    "p99": 170,
+    "max": 196
+   },
+   "moq": {
+    "n": 599,
+    "min": 58,
+    "p50": 67,
+    "p95": 164,
+    "p99": 178,
+    "max": 200
+   },
+   "moqMinusWs": {
+    "n": 599,
+    "min": 1,
+    "p50": 4,
+    "p95": 9,
+    "p99": 56,
+    "max": 75
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 599,
+    "min": 409,
+    "p50": 480,
+    "p95": 710,
+    "p99": 839,
+    "max": 992
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-log-v1-bbr-3",
+   "date": "2026-12-05T04:55:57.298Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 4.22,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 608,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 608,
+    "min": 51,
+    "p50": 61,
+    "p95": 157,
+    "p99": 172,
+    "max": 209
+   },
+   "moq": {
+    "n": 608,
+    "min": 57,
+    "p50": 67,
+    "p95": 161,
+    "p99": 176,
+    "max": 213
+   },
+   "moqMinusWs": {
+    "n": 608,
+    "min": 2,
+    "p50": 4,
+    "p95": 9,
+    "p99": 9,
+    "max": 61
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 608,
+    "min": 424,
+    "p50": 473,
+    "p95": 702,
+    "p99": 756,
+    "max": 857
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-loglow-v1-bbr-1",
+   "date": "2026-12-05T04:42:48.399Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 11.7,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 609,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 609,
+    "min": 52,
+    "p50": 63,
+    "p95": 159,
+    "p99": 179,
+    "max": 195
+   },
+   "moq": {
+    "n": 609,
+    "min": 317,
+    "p50": 5786,
+    "p95": 10341,
+    "p99": 10874,
+    "max": 11348
+   },
+   "moqMinusWs": {
+    "n": 609,
+    "min": 261,
+    "p50": 5729,
+    "p95": 10278,
+    "p99": 10778,
+    "max": 11288
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 609,
+    "min": 423,
+    "p50": 486,
+    "p95": 779,
+    "p99": 936,
+    "max": 1033
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 99.5,
+     "over500Pct": 97.5
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-loglow-v1-bbr-2",
+   "date": "2026-12-05T04:49:58.446Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.18,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 601,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 601,
+    "min": 51,
+    "p50": 63,
+    "p95": 159,
+    "p99": 183,
+    "max": 199
+   },
+   "moq": {
+    "n": 601,
+    "min": 365,
+    "p50": 5792,
+    "p95": 10354,
+    "p99": 11100,
+    "max": 11508
+   },
+   "moqMinusWs": {
+    "n": 601,
+    "min": 274,
+    "p50": 5718,
+    "p95": 10267,
+    "p99": 11044,
+    "max": 11449
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 601,
+    "min": 421,
+    "p50": 499,
+    "p95": 769,
+    "p99": 871,
+    "max": 967
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 99.7,
+     "over500Pct": 97.8
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-loglow-v1-bbr-3",
+   "date": "2026-12-05T04:57:09.390Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 5.52,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 606,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 606,
+    "min": 51,
+    "p50": 61,
+    "p95": 160,
+    "p99": 181,
+    "max": 201
+   },
+   "moq": {
+    "n": 606,
+    "min": 297,
+    "p50": 5806,
+    "p95": 10489,
+    "p99": 11303,
+    "max": 11574
+   },
+   "moqMinusWs": {
+    "n": 606,
+    "min": 245,
+    "p50": 5726,
+    "p95": 10349,
+    "p99": 11248,
+    "max": 11509
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 606,
+    "min": 421,
+    "p50": 483,
+    "p95": 759,
+    "p99": 874,
+    "max": 979
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 99,
+     "over500Pct": 96.2
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-window-v1-bbr-1",
+   "date": "2026-12-05T04:44:00.033Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.5,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 603,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 603,
+    "min": 51,
+    "p50": 67,
+    "p95": 163,
+    "p99": 182,
+    "max": 204
+   },
+   "moq": {
+    "n": 603,
+    "min": 56,
+    "p50": 73,
+    "p95": 170,
+    "p99": 190,
+    "max": 208
+   },
+   "moqMinusWs": {
+    "n": 603,
+    "min": 0,
+    "p50": 4,
+    "p95": 8,
+    "p99": 40,
+    "max": 112
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 603,
+    "min": 419,
+    "p50": 481,
+    "p95": 711,
+    "p99": 839,
+    "max": 998
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-window-v1-bbr-2",
+   "date": "2026-12-05T04:51:10.003Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 11.2,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 609,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 609,
+    "min": 52,
+    "p50": 61,
+    "p95": 158,
+    "p99": 173,
+    "max": 193
+   },
+   "moq": {
+    "n": 609,
+    "min": 56,
+    "p50": 66,
+    "p95": 164,
+    "p99": 184,
+    "max": 210
+   },
+   "moqMinusWs": {
+    "n": 609,
+    "min": -1,
+    "p50": 4,
+    "p95": 8,
+    "p99": 40,
+    "max": 82
+   },
+   "moqFirstPct": 0.2,
+   "videoDelay": {
+    "n": 609,
+    "min": 419,
+    "p50": 484,
+    "p95": 712,
+    "p99": 800,
+    "max": 926
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw2.5-window-v1-bbr-3",
+   "date": "2026-12-05T04:58:20.974Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 6.54,
+   "netem": "delay 50ms rate 2.5mbit limit 200",
+   "ready": true,
+   "messages": 622,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 622,
+    "min": 51,
+    "p50": 57,
+    "p95": 151,
+    "p99": 164,
+    "max": 166
+   },
+   "moq": {
+    "n": 622,
+    "min": 55,
+    "p50": 62,
+    "p95": 155,
+    "p99": 168,
+    "max": 200
+   },
+   "moqMinusWs": {
+    "n": 622,
+    "min": 1,
+    "p50": 4,
+    "p95": 8,
+    "p99": 40,
+    "max": 74
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 622,
+    "min": 419,
+    "p50": 476,
+    "p95": 722,
+    "p99": 834,
+    "max": 953
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-log-v1-bbr-1",
+   "date": "2026-12-05T04:38:01.056Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 14.99,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 600,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 600,
+    "min": 51,
+    "p50": 63,
+    "p95": 97,
+    "p99": 113,
+    "max": 117
+   },
+   "moq": {
+    "n": 600,
+    "min": 51,
+    "p50": 65,
+    "p95": 100,
+    "p99": 115,
+    "max": 117
+   },
+   "moqMinusWs": {
+    "n": 600,
+    "min": -1,
+    "p50": 1,
+    "p95": 4,
+    "p99": 27,
+    "max": 28
+   },
+   "moqFirstPct": 0.2,
+   "videoDelay": {
+    "n": 600,
+    "min": 317,
+    "p50": 334,
+    "p95": 349,
+    "p99": 351,
+    "max": 352
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-log-v1-bbr-2",
+   "date": "2026-12-05T04:45:11.568Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 14.43,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 600,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 600,
+    "min": 50,
+    "p50": 63,
+    "p95": 91,
+    "p99": 106,
+    "max": 116
+   },
+   "moq": {
+    "n": 600,
+    "min": 51,
+    "p50": 64,
+    "p95": 93,
+    "p99": 107,
+    "max": 117
+   },
+   "moqMinusWs": {
+    "n": 600,
+    "min": 0,
+    "p50": 1,
+    "p95": 3,
+    "p99": 26,
+    "max": 31
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 600,
+    "min": 315,
+    "p50": 332,
+    "p95": 348,
+    "p99": 349,
+    "max": 350
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-log-v1-bbr-3",
+   "date": "2026-12-05T04:52:21.567Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 8.8,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 597,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 597,
+    "min": 50,
+    "p50": 63,
+    "p95": 99,
+    "p99": 112,
+    "max": 118
+   },
+   "moq": {
+    "n": 597,
+    "min": 51,
+    "p50": 64,
+    "p95": 100,
+    "p99": 114,
+    "max": 119
+   },
+   "moqMinusWs": {
+    "n": 597,
+    "min": 0,
+    "p50": 1,
+    "p95": 3,
+    "p99": 27,
+    "max": 28
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 597,
+    "min": 315,
+    "p50": 333,
+    "p95": 348,
+    "p99": 349,
+    "max": 350
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-loglow-v1-bbr-1",
+   "date": "2026-12-05T04:39:12.675Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 17.55,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 602,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 602,
+    "min": 51,
+    "p50": 61,
+    "p95": 78,
+    "p99": 82,
+    "max": 89
+   },
+   "moq": {
+    "n": 602,
+    "min": 51,
+    "p50": 64,
+    "p95": 119,
+    "p99": 162,
+    "max": 168
+   },
+   "moqMinusWs": {
+    "n": 602,
+    "min": 0,
+    "p50": 1,
+    "p95": 45,
+    "p99": 100,
+    "max": 106
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 602,
+    "min": 314,
+    "p50": 330,
+    "p95": 345,
+    "p99": 347,
+    "max": 349
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-loglow-v1-bbr-2",
+   "date": "2026-12-05T04:46:23.308Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.99,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 599,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 599,
+    "min": 50,
+    "p50": 61,
+    "p95": 76,
+    "p99": 82,
+    "max": 84
+   },
+   "moq": {
+    "n": 599,
+    "min": 51,
+    "p50": 65,
+    "p95": 123,
+    "p99": 162,
+    "max": 171
+   },
+   "moqMinusWs": {
+    "n": 599,
+    "min": -1,
+    "p50": 2,
+    "p95": 51,
+    "p99": 99,
+    "max": 110
+   },
+   "moqFirstPct": 0.2,
+   "videoDelay": {
+    "n": 599,
+    "min": 312,
+    "p50": 330,
+    "p95": 345,
+    "p99": 347,
+    "max": 348
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-loglow-v1-bbr-3",
+   "date": "2026-12-05T04:53:33.413Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 6.42,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 600,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 600,
+    "min": 50,
+    "p50": 61,
+    "p95": 77,
+    "p99": 82,
+    "max": 84
+   },
+   "moq": {
+    "n": 600,
+    "min": 51,
+    "p50": 65,
+    "p95": 121,
+    "p99": 161,
+    "max": 173
+   },
+   "moqMinusWs": {
+    "n": 600,
+    "min": 0,
+    "p50": 1,
+    "p95": 47,
+    "p99": 97,
+    "max": 112
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 600,
+    "min": 311,
+    "p50": 330,
+    "p95": 345,
+    "p99": 346,
+    "max": 347
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-window-v1-bbr-1",
+   "date": "2026-12-05T04:40:24.260Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.51,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 591,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 591,
+    "min": 51,
+    "p50": 61,
+    "p95": 75,
+    "p99": 84,
+    "max": 86
+   },
+   "moq": {
+    "n": 591,
+    "min": 51,
+    "p50": 64,
+    "p95": 79,
+    "p99": 87,
+    "max": 89
+   },
+   "moqMinusWs": {
+    "n": 591,
+    "min": 0,
+    "p50": 1,
+    "p95": 7,
+    "p99": 24,
+    "max": 35
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 591,
+    "min": 310,
+    "p50": 329,
+    "p95": 344,
+    "p99": 345,
+    "max": 346
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-window-v1-bbr-2",
+   "date": "2026-12-05T04:47:34.805Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 9.18,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 594,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 594,
+    "min": 51,
+    "p50": 64,
+    "p95": 96,
+    "p99": 108,
+    "max": 115
+   },
+   "moq": {
+    "n": 594,
+    "min": 51,
+    "p50": 65,
+    "p95": 100,
+    "p99": 112,
+    "max": 126
+   },
+   "moqMinusWs": {
+    "n": 594,
+    "min": 0,
+    "p50": 0,
+    "p95": 8,
+    "p99": 26,
+    "max": 27
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 594,
+    "min": 310,
+    "p50": 328,
+    "p95": 342,
+    "p99": 344,
+    "max": 344
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-bw4-window-v1-bbr-3",
+   "date": "2026-12-05T04:54:44.914Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 5.01,
+   "netem": "delay 50ms rate 4mbit limit 200",
+   "ready": true,
+   "messages": 594,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 594,
+    "min": 51,
+    "p50": 62,
+    "p95": 95,
+    "p99": 106,
+    "max": 113
+   },
+   "moq": {
+    "n": 594,
+    "min": 51,
+    "p50": 63,
+    "p95": 97,
+    "p99": 108,
+    "max": 127
+   },
+   "moqMinusWs": {
+    "n": 594,
+    "min": 0,
+    "p50": 0,
+    "p95": 3,
+    "p99": 25,
+    "max": 42
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 594,
+    "min": 309,
+    "p50": 326,
+    "p95": 342,
+    "p99": 343,
+    "max": 344
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d150-log-v1-cubic-1",
+   "date": "2026-12-05T04:38:01.055Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 14.99,
+   "netem": "delay 150ms",
+   "ready": true,
+   "messages": 617,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 617,
+    "min": 150,
+    "p50": 151,
+    "p95": 152,
+    "p99": 154,
+    "max": 156
+   },
+   "moq": {
+    "n": 617,
+    "min": 151,
+    "p50": 152,
+    "p95": 154,
+    "p99": 157,
+    "max": 160
+   },
+   "moqMinusWs": {
+    "n": 617,
+    "min": 0,
+    "p50": 1,
+    "p95": 3,
+    "p99": 5,
+    "max": 9
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 617,
+    "min": 634,
+    "p50": 651,
+    "p95": 666,
+    "p99": 668,
+    "max": 670
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d150-log-v1-cubic-2",
+   "date": "2026-12-05T04:42:52.334Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 11.48,
+   "netem": "delay 150ms",
+   "ready": true,
+   "messages": 612,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 612,
+    "min": 150,
+    "p50": 150,
+    "p95": 152,
+    "p99": 153,
+    "max": 154
+   },
+   "moq": {
+    "n": 612,
+    "min": 151,
+    "p50": 151,
+    "p95": 153,
+    "p99": 155,
+    "max": 162
+   },
+   "moqMinusWs": {
+    "n": 612,
+    "min": 0,
+    "p50": 1,
+    "p95": 2,
+    "p99": 4,
+    "max": 9
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 612,
+    "min": 637,
+    "p50": 656,
+    "p95": 670,
+    "p99": 672,
+    "max": 679
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d150-log-v1-cubic-3",
+   "date": "2026-12-05T04:47:42.395Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 8.85,
+   "netem": "delay 150ms",
+   "ready": true,
+   "messages": 600,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 600,
+    "min": 150,
+    "p50": 150,
+    "p95": 151,
+    "p99": 153,
+    "max": 154
+   },
+   "moq": {
+    "n": 600,
+    "min": 150,
+    "p50": 151,
+    "p95": 153,
+    "p99": 154,
+    "max": 155
+   },
+   "moqMinusWs": {
+    "n": 600,
+    "min": 0,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 4
+   },
+   "moqFirstPct": 0,
+   "videoDelay": {
+    "n": 600,
+    "min": 642,
+    "p50": 661,
+    "p95": 675,
+    "p99": 677,
+    "max": 678
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-log-v1-cubic-1",
+   "date": "2026-12-05T04:39:15.455Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 17.26,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 608,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 608,
+    "min": 50,
+    "p50": 50,
+    "p95": 52,
+    "p99": 152,
+    "max": 352
+   },
+   "moq": {
+    "n": 608,
+    "min": 51,
+    "p50": 51,
+    "p95": 53,
+    "p99": 56,
+    "max": 185
+   },
+   "moqMinusWs": {
+    "n": 608,
+    "min": -301,
+    "p50": 1,
+    "p95": 2,
+    "p99": 6,
+    "max": 134
+   },
+   "moqFirstPct": 2.8,
+   "videoDelay": {
+    "n": 608,
+    "min": 279,
+    "p50": 300,
+    "p95": 314,
+    "p99": 326,
+    "max": 333
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.2,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-log-v1-cubic-2",
+   "date": "2026-12-05T04:44:06.643Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.78,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 601,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 601,
+    "min": 50,
+    "p50": 50,
+    "p95": 53,
+    "p99": 68,
+    "max": 277
+   },
+   "moq": {
+    "n": 601,
+    "min": 51,
+    "p50": 51,
+    "p95": 54,
+    "p99": 75,
+    "max": 184
+   },
+   "moqMinusWs": {
+    "n": 601,
+    "min": -226,
+    "p50": 1,
+    "p95": 3,
+    "p99": 18,
+    "max": 133
+   },
+   "moqFirstPct": 1.2,
+   "videoDelay": {
+    "n": 601,
+    "min": 285,
+    "p50": 303,
+    "p95": 318,
+    "p99": 321,
+    "max": 334
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-log-v1-cubic-3",
+   "date": "2026-12-05T04:48:56.626Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 11.27,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 609,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 609,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 224,
+    "max": 294
+   },
+   "moq": {
+    "n": 609,
+    "min": 51,
+    "p50": 51,
+    "p95": 53,
+    "p99": 55,
+    "max": 179
+   },
+   "moqMinusWs": {
+    "n": 609,
+    "min": -243,
+    "p50": 1,
+    "p95": 2,
+    "p99": 4,
+    "max": 127
+   },
+   "moqFirstPct": 4.1,
+   "videoDelay": {
+    "n": 609,
+    "min": 290,
+    "p50": 307,
+    "p95": 322,
+    "p99": 324,
+    "max": 325
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-log-v1-cubic-1",
+   "date": "2026-12-05T04:40:27.484Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.51,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 603,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 603,
+    "min": 50,
+    "p50": 51,
+    "p95": 151,
+    "p99": 280,
+    "max": 356
+   },
+   "moq": {
+    "n": 603,
+    "min": 51,
+    "p50": 57,
+    "p95": 91,
+    "p99": 191,
+    "max": 213
+   },
+   "moqMinusWs": {
+    "n": 603,
+    "min": -297,
+    "p50": 6,
+    "p95": 38,
+    "p99": 136,
+    "max": 162
+   },
+   "moqFirstPct": 9.5,
+   "videoDelay": {
+    "n": 603,
+    "min": 350,
+    "p50": 978,
+    "p95": 2165,
+    "p99": 4426,
+    "max": 5123
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-log-v1-cubic-2",
+   "date": "2026-12-05T04:45:18.358Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 13.84,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 602,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 602,
+    "min": 50,
+    "p50": 50,
+    "p95": 112,
+    "p99": 235,
+    "max": 357
+   },
+   "moq": {
+    "n": 602,
+    "min": 51,
+    "p50": 58,
+    "p95": 89,
+    "p99": 172,
+    "max": 329
+   },
+   "moqMinusWs": {
+    "n": 602,
+    "min": -304,
+    "p50": 7,
+    "p95": 37,
+    "p99": 121,
+    "max": 279
+   },
+   "moqFirstPct": 7.3,
+   "videoDelay": {
+    "n": 602,
+    "min": 397,
+    "p50": 1074,
+    "p95": 1857,
+    "p99": 2361,
+    "max": 2932
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-log-v1-cubic-3",
+   "date": "2026-12-05T04:50:08.377Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.43,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 604,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 604,
+    "min": 50,
+    "p50": 51,
+    "p95": 151,
+    "p99": 267,
+    "max": 300
+   },
+   "moq": {
+    "n": 604,
+    "min": 51,
+    "p50": 53,
+    "p95": 91,
+    "p99": 184,
+    "max": 299
+   },
+   "moqMinusWs": {
+    "n": 604,
+    "min": -248,
+    "p50": 2,
+    "p95": 32,
+    "p99": 134,
+    "max": 249
+   },
+   "moqFirstPct": 9.6,
+   "videoDelay": {
+    "n": 604,
+    "min": 289,
+    "p50": 471,
+    "p95": 1382,
+    "p99": 1655,
+    "max": 1900
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-log-v1-cubic-1",
+   "date": "2026-12-05T04:41:39.405Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 11.84,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 602,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 602,
+    "min": 50,
+    "p50": 50,
+    "p95": 171,
+    "p99": 285,
+    "max": 514
+   },
+   "moq": {
+    "n": 602,
+    "min": 51,
+    "p50": 62,
+    "p95": 111,
+    "p99": 217,
+    "max": 360
+   },
+   "moqMinusWs": {
+    "n": 602,
+    "min": -457,
+    "p50": 10,
+    "p95": 53,
+    "p99": 164,
+    "max": 310
+   },
+   "moqFirstPct": 13.8,
+   "videoDelay": {
+    "n": 602,
+    "min": 412,
+    "p50": 1559,
+    "p95": 4775,
+    "p99": 5756,
+    "max": 6253
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-log-v1-cubic-2",
+   "date": "2026-12-05T04:46:30.406Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.6,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 610,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 610,
+    "min": 50,
+    "p50": 50,
+    "p95": 230,
+    "p99": 434,
+    "max": 618
+   },
+   "moq": {
+    "n": 610,
+    "min": 51,
+    "p50": 64,
+    "p95": 120,
+    "p99": 213,
+    "max": 332
+   },
+   "moqMinusWs": {
+    "n": 610,
+    "min": -544,
+    "p50": 11,
+    "p95": 55,
+    "p99": 162,
+    "max": 282
+   },
+   "moqFirstPct": 13.3,
+   "videoDelay": {
+    "n": 610,
+    "min": 525,
+    "p50": 2037,
+    "p95": 8797,
+    "p99": 10453,
+    "max": 11013
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-log-v1-cubic-3",
+   "date": "2026-12-05T04:51:21.316Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 11.17,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 604,
+   "missing": {
+    "ws": 0,
+    "moq": 0
+   },
+   "ws": {
+    "n": 604,
+    "min": 50,
+    "p50": 50,
+    "p95": 232,
+    "p99": 326,
+    "max": 487
+   },
+   "moq": {
+    "n": 604,
+    "min": 51,
+    "p50": 62,
+    "p95": 130,
+    "p99": 222,
+    "max": 335
+   },
+   "moqMinusWs": {
+    "n": 604,
+    "min": -427,
+    "p50": 9,
+    "p95": 72,
+    "p99": 157,
+    "max": 284
+   },
+   "moqFirstPct": 17.5,
+   "videoDelay": {
+    "n": 604,
+    "min": 511,
+    "p50": 1489,
+    "p95": 3934,
+    "p99": 5155,
+    "max": 5810
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-logdefault-v1-bbr-1",
+   "date": "2026-12-05T05:05:21.761Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 10.85,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 604,
+   "missing": {
+    "ws": 0,
+    "moq": 9
+   },
+   "ws": {
+    "n": 604,
+    "min": 50,
+    "p50": 50,
+    "p95": 52,
+    "p99": 216,
+    "max": 370
+   },
+   "moq": {
+    "n": 595,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 54,
+    "max": 166
+   },
+   "moqMinusWs": {
+    "n": 595,
+    "min": -319,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 115
+   },
+   "moqFirstPct": 3.5,
+   "videoDelay": {
+    "n": 604,
+    "min": 288,
+    "p50": 305,
+    "p95": 320,
+    "p99": 322,
+    "max": 324
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.2,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 1.5,
+     "over500Pct": 1.5
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-logdefault-v1-bbr-2",
+   "date": "2026-12-05T05:08:57.712Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.3,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 616,
+   "missing": {
+    "ws": 0,
+    "moq": 5
+   },
+   "ws": {
+    "n": 616,
+    "min": 50,
+    "p50": 50,
+    "p95": 51,
+    "p99": 71,
+    "max": 240
+   },
+   "moq": {
+    "n": 611,
+    "min": 50,
+    "p50": 51,
+    "p95": 53,
+    "p99": 54,
+    "max": 184
+   },
+   "moqMinusWs": {
+    "n": 611,
+    "min": -188,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 133
+   },
+   "moqFirstPct": 1.1,
+   "videoDelay": {
+    "n": 616,
+    "min": 279,
+    "p50": 299,
+    "p95": 313,
+    "p99": 326,
+    "max": 354
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0.8,
+     "over500Pct": 0.8
+    }
+   }
+  },
+  {
+   "run": "live-d50-l1-logdefault-v1-bbr-3",
+   "date": "2026-12-05T05:12:33.203Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 12.89,
+   "netem": "delay 50ms loss 1%",
+   "ready": true,
+   "messages": 605,
+   "missing": {
+    "ws": 0,
+    "moq": 4
+   },
+   "ws": {
+    "n": 605,
+    "min": 50,
+    "p50": 50,
+    "p95": 52,
+    "p99": 152,
+    "max": 358
+   },
+   "moq": {
+    "n": 601,
+    "min": 51,
+    "p50": 51,
+    "p95": 53,
+    "p99": 54,
+    "max": 156
+   },
+   "moqMinusWs": {
+    "n": 601,
+    "min": -306,
+    "p50": 1,
+    "p95": 2,
+    "p99": 3,
+    "max": 106
+   },
+   "moqFirstPct": 3.2,
+   "videoDelay": {
+    "n": 605,
+    "min": 288,
+    "p50": 307,
+    "p95": 320,
+    "p99": 322,
+    "max": 329
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0.2,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 0.7,
+     "over500Pct": 0.7
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-logdefault-v1-bbr-1",
+   "date": "2026-12-05T05:06:33.605Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 8.41,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 606,
+   "missing": {
+    "ws": 0,
+    "moq": 8
+   },
+   "ws": {
+    "n": 606,
+    "min": 50,
+    "p50": 51,
+    "p95": 54,
+    "p99": 212,
+    "max": 303
+   },
+   "moq": {
+    "n": 598,
+    "min": 50,
+    "p50": 51,
+    "p95": 52,
+    "p99": 158,
+    "max": 181
+   },
+   "moqMinusWs": {
+    "n": 598,
+    "min": -252,
+    "p50": 1,
+    "p95": 1,
+    "p99": 107,
+    "max": 130
+   },
+   "moqFirstPct": 5.2,
+   "videoDelay": {
+    "n": 606,
+    "min": 285,
+    "p50": 304,
+    "p95": 318,
+    "p99": 358,
+    "max": 541
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 1.3,
+     "over500Pct": 1.3
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-logdefault-v1-bbr-2",
+   "date": "2026-12-05T05:10:09.659Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.08,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 601,
+   "missing": {
+    "ws": 0,
+    "moq": 9
+   },
+   "ws": {
+    "n": 601,
+    "min": 50,
+    "p50": 50,
+    "p95": 150,
+    "p99": 278,
+    "max": 426
+   },
+   "moq": {
+    "n": 592,
+    "min": 51,
+    "p50": 53,
+    "p95": 79,
+    "p99": 164,
+    "max": 171
+   },
+   "moqMinusWs": {
+    "n": 592,
+    "min": -369,
+    "p50": 3,
+    "p95": 27,
+    "p99": 114,
+    "max": 121
+   },
+   "moqFirstPct": 8.6,
+   "videoDelay": {
+    "n": 601,
+    "min": 283,
+    "p50": 487,
+    "p95": 1449,
+    "p99": 1797,
+    "max": 1998
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 1.5,
+     "over500Pct": 1.5
+    }
+   }
+  },
+  {
+   "run": "live-d50-l3-logdefault-v1-bbr-3",
+   "date": "2026-12-05T05:13:45.231Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 9.82,
+   "netem": "delay 50ms loss 3%",
+   "ready": true,
+   "messages": 612,
+   "missing": {
+    "ws": 0,
+    "moq": 19
+   },
+   "ws": {
+    "n": 612,
+    "min": 50,
+    "p50": 50,
+    "p95": 155,
+    "p99": 348,
+    "max": 605
+   },
+   "moq": {
+    "n": 593,
+    "min": 50,
+    "p50": 52,
+    "p95": 80,
+    "p99": 133,
+    "max": 178
+   },
+   "moqMinusWs": {
+    "n": 593,
+    "min": -554,
+    "p50": 1,
+    "p95": 29,
+    "p99": 83,
+    "max": 128
+   },
+   "moqFirstPct": 12,
+   "videoDelay": {
+    "n": 612,
+    "min": 286,
+    "p50": 331,
+    "p95": 1886,
+    "p99": 3578,
+    "max": 4143
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 1.3,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 3.1,
+     "over500Pct": 3.1
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-logdefault-v1-bbr-1",
+   "date": "2026-12-05T05:07:45.417Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.07,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 607,
+   "missing": {
+    "ws": 0,
+    "moq": 30
+   },
+   "ws": {
+    "n": 607,
+    "min": 50,
+    "p50": 50,
+    "p95": 377,
+    "p99": 1884,
+    "max": 2231
+   },
+   "moq": {
+    "n": 577,
+    "min": 51,
+    "p50": 61,
+    "p95": 89,
+    "p99": 113,
+    "max": 179
+   },
+   "moqMinusWs": {
+    "n": 577,
+    "min": -2172,
+    "p50": 8,
+    "p95": 35,
+    "p99": 62,
+    "max": 129
+   },
+   "moqFirstPct": 21.3,
+   "videoDelay": {
+    "n": 607,
+    "min": 462,
+    "p50": 1446,
+    "p95": 7722,
+    "p99": 9967,
+    "max": 10669
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 2.8,
+     "over500Pct": 0.8
+    },
+    "moq": {
+     "afterFramePct": 4.9,
+     "over500Pct": 4.9
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-logdefault-v1-bbr-2",
+   "date": "2026-12-05T05:11:21.321Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 6.47,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 601,
+   "missing": {
+    "ws": 0,
+    "moq": 36
+   },
+   "ws": {
+    "n": 601,
+    "min": 50,
+    "p50": 50,
+    "p95": 217,
+    "p99": 281,
+    "max": 419
+   },
+   "moq": {
+    "n": 565,
+    "min": 51,
+    "p50": 65,
+    "p95": 94,
+    "p99": 115,
+    "max": 186
+   },
+   "moqMinusWs": {
+    "n": 565,
+    "min": -352,
+    "p50": 11,
+    "p95": 41,
+    "p99": 62,
+    "max": 135
+   },
+   "moqFirstPct": 16.1,
+   "videoDelay": {
+    "n": 601,
+    "min": 478,
+    "p50": 3479,
+    "p95": 16329,
+    "p99": 18598,
+    "max": 19057
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 6,
+     "over500Pct": 6
+    }
+   }
+  },
+  {
+   "run": "live-d50-l5-logdefault-v1-bbr-3",
+   "date": "2026-12-05T05:14:57.754Z",
+   "browser": "chromium 156.0.8078.4",
+   "hostLoad": 7.51,
+   "netem": "delay 50ms loss 5%",
+   "ready": true,
+   "messages": 606,
+   "missing": {
+    "ws": 0,
+    "moq": 26
+   },
+   "ws": {
+    "n": 606,
+    "min": 50,
+    "p50": 50,
+    "p95": 208,
+    "p99": 294,
+    "max": 422
+   },
+   "moq": {
+    "n": 580,
+    "min": 51,
+    "p50": 60,
+    "p95": 87,
+    "p99": 125,
+    "max": 181
+   },
+   "moqMinusWs": {
+    "n": 580,
+    "min": -368,
+    "p50": 7,
+    "p95": 34,
+    "p99": 75,
+    "max": 131
+   },
+   "moqFirstPct": 15.3,
+   "videoDelay": {
+    "n": 606,
+    "min": 436,
+    "p50": 1378,
+    "p95": 4477,
+    "p99": 5645,
+    "max": 6212
+   },
+   "sync": {
+    "ws": {
+     "afterFramePct": 0,
+     "over500Pct": 0
+    },
+    "moq": {
+     "afterFramePct": 4.3,
+     "over500Pct": 4.3
+    }
+   }
+  }
+ ]
+}
