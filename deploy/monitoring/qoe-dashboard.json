@@ -1,0 +1,827 @@
+{
+  "uid": "switch-tv-qoe",
+  "title": "switch-tv QoE per stream",
+  "tags": ["switch-tv"],
+  "timezone": "utc",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "description": "Player QoE per stream and tier, read from the stored events (issue #65). deploy/monitoring/README.md",
+  "links": [
+    {
+      "type": "link",
+      "title": "switch-tv",
+      "url": "/d/switch-tv",
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "QoE database",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "current": {},
+        "hide": 0
+      },
+      {
+        "name": "broadcast",
+        "label": "Broadcast",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${datasource}"
+        },
+        "query": "SELECT DISTINCT broadcast FROM qoe_events WHERE $__timeFilter(received_at) ORDER BY 1 LIMIT 500",
+        "includeAll": true,
+        "allValue": "'*'",
+        "multi": false,
+        "refresh": 2,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "piechart",
+      "title": "Viewers by tier",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n),\nlast AS (\n  SELECT DISTINCT ON (session) session, broadcast, tier FROM events\n  ORDER BY session, sent_at DESC, id DESC\n)\nSELECT count(*) FILTER (WHERE tier = 'live') AS live,\n  count(*) FILTER (WHERE tier = 'fallback') AS fallback FROM last"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "live"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fallback"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "pieType": "donut",
+        "displayLabels": ["percent"],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": ["value", "percent"]
+        }
+      },
+      "description": "Players seen in the range, by the tier each was on last: live is MoQ, fallback is LL-HLS."
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "MoQ share of viewers",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 5,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n),\nlast AS (\n  SELECT DISTINCT ON (session) session, broadcast, tier FROM events\n  ORDER BY session, sent_at DESC, id DESC\n)\nSELECT avg((tier = 'live')::int)::float8 AS \"on MoQ\" FROM last"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none"
+      },
+      "description": "Players whose last event in the range was on MoQ."
+    },
+    {
+      "id": 3,
+      "type": "bargauge",
+      "title": "Why viewers fell back",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 0,
+        "w": 13,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n)\nSELECT reason, count(DISTINCT session) AS viewers FROM events\nWHERE type = 'tier' AND tier = 'fallback'\nGROUP BY reason ORDER BY viewers DESC, reason"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": true,
+          "calcs": ["lastNotNull"]
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true
+      },
+      "description": "Players that went to LL-HLS, by why: unsupported (no WebTransport or decoder), timeout (no MoQ picture in 1.5 s), error (the MoQ session failed), stalls. A player counts once under each reason it had."
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Tier share and fallback reasons per stream",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n),\nlast AS (\n  SELECT DISTINCT ON (session) session, broadcast, tier FROM events\n  ORDER BY session, sent_at DESC, id DESC\n),\nshares AS (\n  SELECT broadcast, count(*) AS viewers,\n    count(*) FILTER (WHERE tier = 'live') AS on_moq,\n    count(*) FILTER (WHERE tier = 'fallback') AS on_hls\n  FROM last GROUP BY broadcast\n),\nreasons AS (\n  SELECT broadcast,\n    count(DISTINCT session) FILTER (WHERE reason = 'unsupported') AS unsupported,\n    count(DISTINCT session) FILTER (WHERE reason = 'timeout') AS timeout,\n    count(DISTINCT session) FILTER (WHERE reason = 'error') AS error,\n    count(DISTINCT session) FILTER (WHERE reason = 'stalls') AS stalls\n  FROM events WHERE type = 'tier' AND tier = 'fallback' GROUP BY broadcast\n)\nSELECT broadcast, viewers, on_moq AS \"on MoQ\", on_hls AS \"on LL-HLS\",\n  on_moq::float8 / viewers AS \"MoQ share\",\n  coalesce(unsupported, 0) AS unsupported, coalesce(timeout, 0) AS timeout,\n  coalesce(error, 0) AS error, coalesce(stalls, 0) AS stalls\nFROM shares LEFT JOIN reasons USING (broadcast)\nORDER BY viewers DESC, broadcast LIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MoQ share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {},
+      "description": "on MoQ and on LL-HLS: where each player was last. The reason columns count the players that fell back for it."
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Startup, latency and rebuffering per stream and tier",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n)\nSELECT broadcast, tier, count(DISTINCT session) AS viewers,\n  percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'startup') / 1000 AS \"startup p50\",\n  percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'startup') / 1000 AS \"startup p95\",\n  percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'latency') / 1000 AS \"latency p50\",\n  percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'latency') / 1000 AS \"latency p95\",\n  percentile_cont(0.99) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'latency') / 1000 AS \"latency p99\",\n  count(*) FILTER (WHERE type = 'rebuffer') AS rebuffers,\n  coalesce(sum(ms) FILTER (WHERE type = 'rebuffer'), 0)::float8\n    / nullif(coalesce(sum(ms) FILTER (WHERE type = 'rebuffer'), 0)\n      + 5000 * count(*) FILTER (WHERE type = 'latency'), 0) AS \"rebuffer ratio\",\n  count(*) FILTER (WHERE type = 'error' AND fatal) AS \"fatal errors\"\nFROM events GROUP BY broadcast, tier\nORDER BY broadcast, tier DESC LIMIT 200"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 80
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "startup p50"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "startup p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latency p50"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latency p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latency p99"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rebuffer ratio"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {},
+      "description": "Exact percentiles from the stored events. viewers: players with any event on the tier, so one that moved counts on both. rebuffer ratio: time rebuffering over time rebuffering and playing, taking each 5 s latency reading as 5 s played."
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Viewers per tier",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(received_at, $__interval), tier AS metric,\n  count(DISTINCT session) AS \"viewers\"\nFROM qoe_events\nWHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n  AND type = 'latency'\nGROUP BY 1, 2 ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "showPoints": "auto",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 40
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "live"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fallback"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "description": "Players that sent a latency reading, so were playing, in each interval. One that moved within an interval counts on both tiers.",
+      "interval": "30s"
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Latency p50 and p95 per tier",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(received_at, $__interval), tier AS metric,\n  percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'latency') / 1000 AS \"p50\",\n  percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'latency') / 1000 AS \"p95\"\nFROM qoe_events\nWHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n  AND type = 'latency'\nGROUP BY 1, 2 ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "showPoints": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50 live"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 live"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50 fallback"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 fallback"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "description": "How far behind the live edge. Targets: under 1 s on live (MoQ), under 4 s on fallback (LL-HLS), at p95.",
+      "interval": "30s"
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Startup p50 and p95 per tier",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(received_at, $__interval), tier AS metric,\n  percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'startup') / 1000 AS \"p50\",\n  percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) FILTER (WHERE type = 'startup') / 1000 AS \"p95\"\nFROM qoe_events\nWHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n  AND type = 'startup'\nGROUP BY 1, 2 ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "showPoints": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50 live"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 live"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50 fallback"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 fallback"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "description": "From a player's start to its first picture, on the tier that showed it.",
+      "interval": "30s"
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Rebuffer ratio per tier",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(received_at, $__interval), tier AS metric,\n  coalesce(sum(ms) FILTER (WHERE type = 'rebuffer'), 0)::float8\n    / nullif(coalesce(sum(ms) FILTER (WHERE type = 'rebuffer'), 0)\n      + 5000 * count(*) FILTER (WHERE type = 'latency'), 0) AS \"ratio\"\nFROM qoe_events\nWHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n  AND type IN ('latency', 'rebuffer')\nGROUP BY 1, 2 ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "showPoints": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "live"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fallback"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "description": "Time rebuffering over time rebuffering and playing, taking each 5 s latency reading as 5 s played.",
+      "interval": "30s"
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Latest fallbacks",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n)\nSELECT received_at AS \"time\", broadcast, left(session, 8) AS viewer, reason FROM events\nWHERE type = 'tier' AND tier = 'fallback'\nORDER BY received_at DESC, id DESC LIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Each move to LL-HLS and why. viewer is the start of the random ID a player makes for itself."
+    }
+  ]
+}

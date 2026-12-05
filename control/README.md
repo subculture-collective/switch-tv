@@ -201,10 +201,9 @@ latency, tier, rung and errors. It needs no session, in `control/qoe`:
 
 Each event is a row in `qoe_events`: the receive time, the viewer's own time
 (`sent_at`), the session, broadcast, type and tier, and the fields of its type.
-Rows older than `QOE_RETENTION` (14 days by default) are deleted every hour. A
-browser sends about one row every 5 s while it plays, so 100 viewers for a day
-come to about 2 million rows, roughly 300 MB with the index. The exact p95
-latency of a run, per tier:
+The [per-stream dashboard](../deploy/monitoring/README.md#switch-tv-qoe-per-stream)
+reads them; [Retention and storage](#retention-and-storage) says for how long. The
+exact p95 latency of a run, per tier:
 
 ```sql
 SELECT tier, count(*), percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) AS p95_ms
@@ -238,6 +237,26 @@ so they are in Postgres only.
 | Method and path | Body | Result |
 |---|---|---|
 | `POST /api/qoe` | `session` (32 hex digits), `broadcast`, `events` | 204; 400, 413, 415 or 429 |
+
+### Retention and storage
+
+Rows older than `QOE_RETENTION` (14 days by default) are deleted every hour. A
+browser sends about one row every 5 s while it plays. Measured on Kvant on
+2026-12-05 with synthetic rows, for 100 viewers playing all day on ten streams:
+
+| Figure | Value |
+|---|---|
+| Rows a day | 1.75 million |
+| Table and its two indexes, a day | 290 MB (236 MB and 54 MB), 166 bytes a row |
+| Held at the default 14 days | about 4 GB |
+
+Size grows with the average number of concurrent viewers and with the days kept:
+1,000 viewers around the clock would hold about 40 GB. This leaves out the
+write-ahead log and backups. Postgres reuses the space of deleted rows but does
+not give it back to the disk, so a shorter retention does not shrink the files by
+itself. Each of the dashboard's queries took at most 0.1 s over the last hour of
+that day and 1.9 s over all of it. The metrics above are kept for as long as
+Prometheus keeps them, whatever `QOE_RETENTION` is.
 
 ## Relay sessions
 

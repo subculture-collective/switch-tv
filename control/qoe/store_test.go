@@ -11,7 +11,9 @@ import (
 	"github.com/subculture-collective/switch-tv/control/internal/pgtest"
 )
 
-func TestDBStoresAndPrunesEvents(t *testing.T) {
+// testPool starts a throwaway Postgres with the QoE tables.
+func testPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -29,18 +31,24 @@ func TestDBStoresAndPrunesEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	// Twice: the second run finds nothing to do.
 	for range 2 {
 		if err := Migrate(ctx, pool); err != nil {
 			t.Fatal(err)
 		}
 	}
+	return pool
+}
+
+func TestDBStoresAndPrunesEvents(t *testing.T) {
+	ctx := context.Background()
+	pool := testPool(t)
 
 	ms, fatal := int64(304), false
 	target := int64(300)
 	db := NewDB(pool)
-	err = db.Save(ctx, Batch{
+	err := db.Save(ctx, Batch{
 		Session:   "0123456789abcdef0123456789abcdef",
 		Broadcast: "alice.hang",
 		Events: []Event{
