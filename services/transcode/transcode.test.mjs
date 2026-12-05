@@ -1,0 +1,79 @@
+// How transcode.sh drives `moq`, with a stand-in that only records its arguments.
+// ladder.e2e.mjs checks the real ladder.
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+const script = fileURLToPath(new URL("transcode.sh", import.meta.url));
+let dir;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "transcode-test-"));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+test("a source-only stream starts no transcoder", () => {
+  const moq = fakeMoq("exit 0");
+  const run = spawnSync(script, ["partner.hang:source-only"], { env: moq.env, encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /partner\.hang is source-only/);
+  assert.deepEqual(moq.calls(), []);
+});
+
+test("each other stream is transcoded again whenever its transcoder exits", async () => {
+  const moq = fakeMoq("exit 0");
+  const child = spawn(script, ["a.hang", "partner.hang:source-only"], {
+    env: moq.env,
+    stdio: "ignore",
+  });
+  const runs = () => moq.calls().filter((call) => !call.includes("--help"));
+  try {
+    for (let i = 0; i < 100 && runs().length < 2; i++) await sleep(100);
+  } finally {
+    const exited = once(child, "exit");
+    child.kill("SIGTERM");
+    await exited;
+  }
+  assert.ok(runs().length >= 2, `ran ${runs().length} times`);
+  for (const call of runs()) {
+    assert.equal(
+      call,
+      "--connect http://127.0.0.1:4480 --connect-websocket-enabled=false " +
+        "--broadcast a.hang transcode " +
+        "--rung 720:3500000 --rung 480:1500000 --rung 360:800000 --encoder auto",
+    );
+  }
+});
+
+test("a moq without transcode is refused", () => {
+  const moq = fakeMoq("exit 2");
+  const run = spawnSync(script, ["a.hang"], { env: moq.env, encoding: "utf8" });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /build-moq\.sh/);
+});
+
+test("a stream that is not <name>.hang is refused", () => {
+  const moq = fakeMoq("exit 0");
+  const run = spawnSync(script, ["a.hang:4481:4482"], { env: moq.env, encoding: "utf8" });
+  assert.equal(run.status, 2);
+  assert.deepEqual(moq.calls(), []);
+});
+
+/** A `moq` that logs each call's arguments and then runs `body`. */
+function fakeMoq(body) {
+  const bin = join(dir, "moq");
+  const log = join(dir, "calls");
+  writeFileSync(bin, `#!/usr/bin/env bash\necho "$*" >>"${log}"\n${body}\n`);
+  chmodSync(bin, 0o755);
+  writeFileSync(log, "");
+  return {
+    env: { PATH: process.env.PATH, MOQ_BIN: bin },
+    calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
+  };
+}

@@ -86,6 +86,7 @@ Built in [services/ingest](../services/ingest/README.md), one `moq` process per 
 
 - GPU encode (NVENC; Intel QSV as a cheaper option). FFmpeg or GStreamer pipelines, one worker per stream, scheduled across a pool.
 - Homelab MVP (decided in S3): `moq transcode` with VA-API on Kvant's AMD iGPU (about 8 real-time 1080p ladders), x264 as overflow (about 13 more). Almaz's GTX 1080 manages only about 2 concurrent ladders because of the GeForce encoder-session limit, so it is not used.
+- Built in [services/transcode](../services/transcode/README.md). It added 0–33 ms on loopback. `moq transcode` has no x264: its software encoder is OpenH264, which skips frames, and capacity with `moq transcode` is still unmeasured.
 - Starting ladder: 1080p60 6 Mbps, 720p60 3.5 Mbps, 480p 1.5 Mbps, 360p 0.8 Mbps, audio-only. H.264 for every rung. Add AV1 rungs when GPU capacity allows; AV1 cuts bandwidth by about 30% for viewers who can decode it.
 - Low-latency settings: no B-frames, 1 s GOP, closed GOPs aligned across all rungs. MoQ groups and LL-HLS segments both start on these keyframes.
 - Partner streams may pass through untranscoded ("source only") to save GPU time; their viewers get no quality switching.
