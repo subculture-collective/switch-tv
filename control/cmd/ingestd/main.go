@@ -3,7 +3,7 @@
 // publish that stream to its `moq import` listeners. services/ingest/ingest.sh
 // starts it; see services/ingest/README.md.
 //
-//	ingestd -auth URL|off [-bind ADDR] [-backend ADDR] [-cors-origin ORIGIN]... NAME.hang:SRT-PORT:WHIP-PORT...
+//	ingestd -auth URL|off [-bind ADDR] [-backend ADDR] [-cors-origin ORIGIN]... [-metrics ADDR] NAME.hang:SRT-PORT:WHIP-PORT...
 package main
 
 import (
@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/subculture-collective/switch-tv/control/ingest"
+	"github.com/subculture-collective/switch-tv/control/internal/metrics"
 )
 
 var streamPattern = regexp.MustCompile(`^([^:]+\.hang):([0-9]+):([0-9]+)$`)
@@ -32,6 +33,7 @@ func main() {
 	authURL := flag.String("auth", "", "controld's internal API, such as http://127.0.0.1:4485, or off to accept every stream")
 	bind := flag.String("bind", "127.0.0.1", "public IPv4 address streamers connect to")
 	backend := flag.String("backend", "127.0.0.2", "address the moq import listeners bind, on the same ports")
+	metricsAddr := flag.String("metrics", "", "address that serves Prometheus metrics at /metrics, such as 127.0.0.1:9103; none by default")
 	var origins []string
 	flag.Func("cors-origin", "browser origin allowed to publish over WHIP (repeatable)", func(s string) error {
 		origins = append(origins, s)
@@ -49,6 +51,8 @@ func main() {
 	} else {
 		log.Print("ingest: INGEST_AUTH=off, so anyone who can reach a port can publish")
 	}
+
+	metrics.Serve(*metricsAddr)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()

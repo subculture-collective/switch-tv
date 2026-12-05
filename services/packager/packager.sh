@@ -13,6 +13,8 @@
 #   HLS_LISTEN         address that serves the HLS       default 127.0.0.1:4470
 #   MEDIAMTX_HLS_PORT  MediaMTX's HLS port, loopback     default 4471
 #   MEDIAMTX_SRT_PORT  MediaMTX's SRT port, UDP loopback default 4472
+#   MEDIAMTX_METRICS_ADDR  address that serves MediaMTX's Prometheus metrics
+#                      at /metrics, such as 127.0.0.1:9104  default none
 #   MOQ_BIN            moq CLI binary                    default .tools/bin/moq
 #   MEDIAMTX_BIN       MediaMTX binary                   default .tools/bin/mediamtx
 set -euo pipefail
@@ -20,6 +22,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 export MOQ_BIN="${MOQ_BIN:-$root/.tools/bin/moq}"
 export MEDIAMTX_BIN="${MEDIAMTX_BIN:-$root/.tools/bin/mediamtx}"
+# MediaMTX reads MTX_* variables over its settings, and inherits these.
+if [[ -n "${MEDIAMTX_METRICS_ADDR:-}" ]]; then
+  export MTX_METRICS=yes MTX_METRICSADDRESS="$MEDIAMTX_METRICS_ADDR"
+fi
 
 (cd "$root/services" && cargo build --release --locked --quiet -p switch-tv-packager)
 if [[ -n "${RELAY_SIGNING_KEY:-}" ]]; then

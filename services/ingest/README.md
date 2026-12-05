@@ -91,6 +91,12 @@ Stream to either URL with the key, then open
 To try ingest without accounts, run `INGEST_AUTH=off make ingest` and stream to
 `live.hang` with any SRT stream id and no bearer token.
 
+With `INGEST_METRICS_ADDR` set, such as `127.0.0.1:9103`, the gateway serves
+Prometheus metrics at `/metrics` on that address, per broadcast: admissions by
+protocol and stream key outcome (`switchtv_ingest_admissions_total`), SRT callers
+it is forwarding, bytes forwarded, and packets dropped on a full queue. The
+`moq import` listeners have none of their own. See [deploy/monitoring](../../deploy/monitoring/README.md).
+
 ## Streamer settings
 
 Set the **keyframe interval to 1 s** and turn B-frames off. A viewer joins at a

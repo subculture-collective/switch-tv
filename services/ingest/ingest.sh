@@ -19,6 +19,8 @@
 #                                                       default http://127.0.0.1:4485
 #   INGEST_AUTH         set to off to accept streams without a key (local tests only)
 #   INGEST_CORS_ORIGIN  browser origin allowed to publish over WHIP (OBS needs none)
+#   INGEST_METRICS_ADDR address that serves ingestd's Prometheus metrics at
+#                       /metrics, such as 127.0.0.1:9103  default none
 #   RELAY_SIGNING_KEY   the relay's signing key; each listener then publishes
 #                       with a token for its own broadcast only (deploy/relay)
 #   RELAY_PUBLISH_TTL   lifetime of those tokens        default 720h
@@ -39,6 +41,10 @@ publish_ttl="${RELAY_PUBLISH_TTL:-720h}"
 cors=()
 if [[ -n "${INGEST_CORS_ORIGIN:-}" ]]; then
   cors=(-cors-origin "$INGEST_CORS_ORIGIN")
+fi
+metrics=()
+if [[ -n "${INGEST_METRICS_ADDR:-}" ]]; then
+  metrics=(-metrics "$INGEST_METRICS_ADDR")
 fi
 
 streams=("$@")
@@ -110,7 +116,7 @@ for stream in "${streams[@]}"; do
   }
 done
 
-"$ingestd" -auth "$auth" -bind "$bind" -backend "$backend" "${cors[@]}" "${streams[@]}" &
+"$ingestd" -auth "$auth" -bind "$bind" -backend "$backend" "${cors[@]}" "${metrics[@]}" "${streams[@]}" &
 pids+=("$!")
 
 key="<stream key>"

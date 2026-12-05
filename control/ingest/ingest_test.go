@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 // keys is an Authorizer with fixed answers.
@@ -81,6 +83,7 @@ func TestWHIP(t *testing.T) {
 	target, _ := url.Parse(backend.URL)
 	gateway := httptest.NewServer(NewWHIPProxy("alice.hang", target, testKeys, []string{"http://web.test"}))
 	defer gateway.Close()
+	before := admissions("whip")
 
 	send := func(method, path, key string, headers ...string) *http.Response {
 		t.Helper()
@@ -121,6 +124,7 @@ func TestWHIP(t *testing.T) {
 	if n := backendSaw(); n != 0 {
 		t.Fatalf("refused offers reached the listener %d times", n)
 	}
+	checkAdmissions(t, "whip", before, map[string]float64{"unauthorized": 2, "forbidden": 1, "unavailable": 1})
 
 	resp := send(http.MethodPost, "/alice.hang", "alice-key", "Origin", "http://web.test")
 	if resp.StatusCode != http.StatusCreated {
@@ -221,6 +225,7 @@ func TestSRT(t *testing.T) {
 		t.Fatal(err)
 	}
 	proxy := &SRTProxy{Broadcast: "alice.hang", Conn: public, Backend: backend.LocalAddr().(*net.UDPAddr), Auth: testKeys}
+	before, bytesBefore := admissions("srt"), testutil.ToFloat64(srtBytes.WithLabelValues("alice.hang"))
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go func() { _ = proxy.Serve(ctx) }()
@@ -328,5 +333,30 @@ func TestSRT(t *testing.T) {
 	_, _ = conn.Write(data)
 	if p := listenerGot("media"); !bytes.Equal(p, data) {
 		t.Fatalf("media changed to %x", p)
+	}
+	checkAdmissions(t, "srt", before, map[string]float64{"allowed": 1, "unauthorized": 2, "forbidden": 1, "unavailable": 1})
+	if n := testutil.ToFloat64(srtBytes.WithLabelValues("alice.hang")) - bytesBefore; n == 0 {
+		t.Error("no SRT bytes counted")
+	}
+}
+
+var outcomes = []string{"allowed", "unauthorized", "forbidden", "unavailable"}
+
+// admissions reads alice.hang's admission counters for protocol, by outcome.
+func admissions(protocol string) map[string]float64 {
+	counts := map[string]float64{}
+	for _, outcome := range outcomes {
+		counts[outcome] = testutil.ToFloat64(keyChecks.WithLabelValues("alice.hang", protocol, outcome))
+	}
+	return counts
+}
+
+func checkAdmissions(t *testing.T, protocol string, before, want map[string]float64) {
+	t.Helper()
+	after := admissions(protocol)
+	for _, outcome := range outcomes {
+		if got := after[outcome] - before[outcome]; got != want[outcome] {
+			t.Errorf("%s %s: counted %v, want %v", protocol, outcome, got, want[outcome])
+		}
 	}
 }

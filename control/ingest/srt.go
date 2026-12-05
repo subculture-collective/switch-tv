@@ -78,6 +78,7 @@ type srtPeer struct {
 
 // Serve forwards packets until ctx ends or the socket fails.
 func (s *SRTProxy) Serve(ctx context.Context) error {
+	zeroMetrics(s.Broadcast)
 	stop := context.AfterFunc(ctx, func() { _ = s.Conn.Close() })
 	defer stop()
 	buf := make([]byte, 64<<10)
@@ -97,6 +98,7 @@ func (s *SRTProxy) Serve(ctx context.Context) error {
 		case peer.in <- slices.Clone(buf[:n]):
 		default:
 			// A full queue drops the packet, as a congested network would.
+			srtDropped.WithLabelValues(s.Broadcast).Inc()
 		}
 	}
 }
@@ -121,6 +123,7 @@ func (s *SRTProxy) peer(ctx context.Context, addr netip.AddrPort) *srtPeer {
 		s.peers = make(map[netip.AddrPort]*srtPeer)
 	}
 	s.peers[addr] = p
+	srtCallers.WithLabelValues(s.Broadcast).Inc()
 	go s.run(ctx, p)
 	return p
 }
@@ -131,6 +134,7 @@ func (s *SRTProxy) run(ctx context.Context, p *srtPeer) {
 		s.mu.Lock()
 		delete(s.peers, p.addr)
 		s.mu.Unlock()
+		srtCallers.WithLabelValues(s.Broadcast).Dec()
 		_ = p.up.Close()
 	}()
 	go s.answer(p)
@@ -163,6 +167,7 @@ func (s *SRTProxy) run(ctx context.Context, p *srtPeer) {
 					if ok {
 						outcome = check(ctx, s.Auth, s.Broadcast, id)
 					}
+					keyChecks.WithLabelValues(s.Broadcast, "srt", outcome.label()).Inc()
 					if outcome != allowed {
 						logf("%s: refused an SRT caller from %s: %s", s.Broadcast, p.addr, outcome)
 					}
@@ -178,7 +183,9 @@ func (s *SRTProxy) run(ctx context.Context, p *srtPeer) {
 				continue
 			}
 		}
-		_, _ = p.up.Write(pkt)
+		if n, err := p.up.Write(pkt); err == nil {
+			srtBytes.WithLabelValues(s.Broadcast).Add(float64(n))
+		}
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -103,12 +104,15 @@ func (s *Service) rpc(w http.ResponseWriter, r *http.Request) {
 	var refused *refusal
 	switch {
 	case errors.As(err, &refused):
+		countCall(req.Method, strconv.Itoa(refused.code))
 		reply(w, proxyReply{Error: &proxyError{refused.code, refused.reason}})
 	case err != nil:
+		countCall(req.Method, "error")
 		// The gateway turns this into a temporary "internal server error".
 		log.Printf("%s: %v", req.Method, err)
 		http.Error(w, "chat unavailable", http.StatusInternalServerError)
 	default:
+		countCall(req.Method, "ok")
 		reply(w, proxyReply{Result: map[string]any{"data": data}})
 	}
 }

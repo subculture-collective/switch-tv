@@ -28,10 +28,17 @@ make transcode TRANSCODE_STREAMS="alice.hang partner.hang:source-only"
 | `RELAY_URL`         | `http://127.0.0.1:4480`                                 |
 | `TRANSCODE_ENCODER` | `auto`: hardware first (VA-API on Kvant), else OpenH264 |
 | `MOQ_BIN`           | `.tools/bin/moq`                                        |
+| `TRANSCODE_METRICS_DIR` | unset: no metrics                                   |
 
 A transcoder waits for its stream, ends with it, and is started again a second
 later. A transcoder that fails is also restarted, and logs its exit status; that
 includes one started before the relay is up.
+
+`moq transcode` serves no metrics. With `TRANSCODE_METRICS_DIR` set to
+node-exporter's textfile collector directory, `transcode.sh` keeps a
+`switchtv_transcode_<name>.prom` file there for each stream:
+`switchtv_transcode_up` (1 while `moq transcode` runs) and the counts of starts and
+failed exits. It removes the files when it stops. See [deploy/monitoring](../../deploy/monitoring/README.md).
 
 It connects over QUIC only. With the CLI's WebSocket fallback on, a transcoder
 launched just before the relay came up connected over WebSocket and moved to

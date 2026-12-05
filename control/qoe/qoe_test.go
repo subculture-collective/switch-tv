@@ -1,11 +1,18 @@
 package qoe
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+	dto "github.com/prometheus/client_model/go"
 )
 
 const session = `"session":"0123456789abcdef0123456789abcdef","broadcast":"alice.hang"`
@@ -18,15 +25,56 @@ func post(c *Collector, contentType, body string) *httptest.ResponseRecorder {
 	return w
 }
 
-func newCollector() *Collector {
-	c := New(func(*http.Request) string { return "192.0.2.1" })
-	at := time.Unix(1_765_000_000, 0)
-	c.now = func() time.Time { return at }
-	return c
+// memory is a Store that keeps batches in memory, or fails with err.
+type memory struct {
+	mu      sync.Mutex
+	batches []Batch
+	err     error
 }
 
-func TestCountsEveryKindOfEvent(t *testing.T) {
-	c := newCollector()
+func (m *memory) Save(_ context.Context, b Batch) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.err != nil {
+		return m.err
+	}
+	m.batches = append(m.batches, b)
+	return nil
+}
+
+func (m *memory) events() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, b := range m.batches {
+		n += len(b.Events)
+	}
+	return n
+}
+
+func newCollector() (*Collector, *memory) {
+	store := &memory{}
+	c := New(func(*http.Request) string { return "192.0.2.1" }, store)
+	at := time.Unix(1_765_000_000, 0)
+	c.now = func() time.Time { return at }
+	return c, store
+}
+
+// samples is how many observations a histogram has.
+func samples(t *testing.T, o prometheus.Observer) uint64 {
+	t.Helper()
+	var m dto.Metric
+	if err := o.(prometheus.Metric).Write(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m.GetHistogram().GetSampleCount()
+}
+
+func TestStoresAndMeasuresEveryKindOfEvent(t *testing.T) {
+	c, store := newCollector()
+	liveLatency, fallbackRebuffer := samples(t, latency.WithLabelValues("live")), samples(t, rebuffer.WithLabelValues("fallback"))
+	stalls := testutil.ToFloat64(tierChanges.WithLabelValues("fallback", "stalls"))
+	connection := testutil.ToFloat64(playerErrors.WithLabelValues("live", "connection", "false"))
 	body := `{` + session + `,"events":[
 		{"t":1,"type":"tier","tier":"live","reason":"start"},
 		{"t":1,"type":"rung","tier":"live","rung":"720p","width":1280,"height":720,"bitrate":3000000},
@@ -39,21 +87,29 @@ func TestCountsEveryKindOfEvent(t *testing.T) {
 	if w := post(c, "application/json; charset=utf-8", body); w.Code != http.StatusNoContent {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
-	got := c.Take()
-	want := map[string]int{
-		"tier live": 1, "rung live": 1, "startup live": 1, "latency live": 1,
-		"error live": 1, "tier fallback": 1, "rebuffer fallback": 1,
+	if n := store.events(); n != 7 {
+		t.Errorf("stored %d events, want 7", n)
 	}
-	if len(got) != len(want) {
-		t.Fatalf("counts %v, want %v", got, want)
+	if n := samples(t, latency.WithLabelValues("live")) - liveLatency; n != 1 {
+		t.Errorf("live latency readings: %d, want 1", n)
 	}
-	for k, n := range want {
-		if got[k] != n {
-			t.Errorf("%s: %d, want %d", k, got[k], n)
-		}
+	if n := samples(t, rebuffer.WithLabelValues("fallback")) - fallbackRebuffer; n != 1 {
+		t.Errorf("fallback rebuffers: %d, want 1", n)
 	}
-	if again := c.Take(); len(again) != 0 {
-		t.Errorf("counts after Take: %v", again)
+	if n := testutil.ToFloat64(tierChanges.WithLabelValues("fallback", "stalls")) - stalls; n != 1 {
+		t.Errorf("fallbacks for stalls: %v, want 1", n)
+	}
+	if n := testutil.ToFloat64(playerErrors.WithLabelValues("live", "connection", "false")) - connection; n != 1 {
+		t.Errorf("connection errors: %v, want 1", n)
+	}
+}
+
+func TestAnswers503WhenTheStoreFails(t *testing.T) {
+	c, store := newCollector()
+	store.err = errors.New("database down")
+	body := `{` + session + `,"events":[{"t":1,"type":"startup","tier":"live","ms":1}]}`
+	if w := post(c, "application/json", body); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("status %d, want 503", w.Code)
 	}
 }
 
@@ -80,11 +136,12 @@ func TestRefusesBadBatches(t *testing.T) {
 		"long message":   event(`{"t":1,"type":"error","tier":"live","code":"connection","fatal":true,"message":"` + strings.Repeat("x", 501) + `"}`),
 		"101 events":     event(strings.TrimSuffix(strings.Repeat(`{"t":1,"type":"startup","tier":"live","ms":1},`, 101), ",")),
 	} {
-		if w := post(newCollector(), "application/json", body); w.Code != http.StatusBadRequest {
+		c, _ := newCollector()
+		if w := post(c, "application/json", body); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: status %d, want 400", name, w.Code)
 		}
 	}
-	c := newCollector()
+	c, store := newCollector()
 	if w := post(c, "text/plain", event(`{"t":1,"type":"startup","tier":"live","ms":1}`)); w.Code != http.StatusUnsupportedMediaType {
 		t.Errorf("text/plain: status %d, want 415", w.Code)
 	}
@@ -92,13 +149,13 @@ func TestRefusesBadBatches(t *testing.T) {
 	if w := post(c, "application/json", big); w.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("over 32 KiB: status %d, want 413", w.Code)
 	}
-	if got := c.Take(); len(got) != 0 {
-		t.Errorf("counted %v from refused batches", got)
+	if n := store.events(); n != 0 {
+		t.Errorf("stored %d events from refused batches", n)
 	}
 }
 
 func TestLimitsBatchesPerAddress(t *testing.T) {
-	c := newCollector()
+	c, store := newCollector()
 	body := `{` + session + `,"events":[{"t":1,"type":"startup","tier":"live","ms":1}]}`
 	for i := range sendBurst {
 		if w := post(c, "application/json", body); w.Code != http.StatusNoContent {
@@ -109,7 +166,7 @@ func TestLimitsBatchesPerAddress(t *testing.T) {
 	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "1" {
 		t.Fatalf("over the burst: status %d, Retry-After %q", w.Code, w.Header().Get("Retry-After"))
 	}
-	if got := c.Take()["startup live"]; got != sendBurst {
-		t.Errorf("counted %d, want %d", got, sendBurst)
+	if n := store.events(); n != sendBurst {
+		t.Errorf("stored %d, want %d", n, sendBurst)
 	}
 }

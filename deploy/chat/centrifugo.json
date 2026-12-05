@@ -6,6 +6,9 @@
   "health": {
     "enabled": true
   },
+  "prometheus": {
+    "enabled": true
+  },
   "http_api": {
     "disabled": true
   },

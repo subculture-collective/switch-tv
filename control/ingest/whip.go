@@ -27,6 +27,7 @@ type WHIPProxy struct {
 // request through. origins are the browser origins allowed to publish; OBS needs
 // none.
 func NewWHIPProxy(broadcast string, backend *url.URL, auth Authorizer, origins []string) *WHIPProxy {
+	zeroMetrics(broadcast)
 	return &WHIPProxy{
 		broadcast: broadcast,
 		auth:      auth,
@@ -71,7 +72,9 @@ func (p *WHIPProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	case http.MethodPost:
-		switch outcome := check(r.Context(), p.auth, p.broadcast, bearer(r)); outcome {
+		outcome := check(r.Context(), p.auth, p.broadcast, bearer(r))
+		keyChecks.WithLabelValues(p.broadcast, "whip", outcome.label()).Inc()
+		switch outcome {
 		case allowed:
 		case unauthorized:
 			logf("%s: refused a WHIP offer from %s: %s", p.broadcast, r.RemoteAddr, outcome)
