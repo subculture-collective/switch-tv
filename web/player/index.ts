@@ -2,9 +2,12 @@
 import { hlsEngine } from "./hls.ts";
 import { moqEngine } from "./moq.ts";
 import { Player, type PlayerOptions } from "./player.ts";
+import { stageEngine } from "./stage.ts";
 
 export type {
   Duration,
+  FrontRow,
+  FrontRowOffer,
   Latency,
   Player,
   PlayerError,
@@ -12,6 +15,7 @@ export type {
   PlayerOptions,
   RelayGrant,
   Rung,
+  StageSeat,
   Tier,
   TierChange,
   TierReason,
@@ -24,6 +28,7 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
     {
       live: moqEngine,
       fallback: hlsEngine,
+      stage: stageEngine,
       liveSupported: () => typeof WebTransport === "function" && typeof VideoDecoder === "function",
     },
     container,

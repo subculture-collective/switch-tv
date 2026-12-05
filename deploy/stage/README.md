@@ -14,7 +14,7 @@ Media goes straight to Kvant's LAN address, so only guests on the LAN can join. 
 | Part | Where |
 |---|---|
 | Server | `switch-tv-stage.service`, a dynamic user; binary `/usr/local/lib/switch-tv/bin/livekit-server`, copied from `.tools/bin` |
-| Config | `livekit.yaml`, installed as `/etc/switch-tv/stage/livekit.yaml`: signalling on `10.0.0.50:7880`, media on `enp7s0` and `10.0.0.50` only, at most 10 participants a room |
+| Config | `livekit.yaml`, installed as `/etc/switch-tv/stage/livekit.yaml`: signalling on `10.0.0.50:7880`, media on `enp7s0` and `10.0.0.50` only, at most 10 participants a room, front-row viewers included |
 | API key and secret | `/etc/switch-tv/stage/keys.yaml` (root, 600), key `switch-tv`, made on first install. systemd hands it to the service as a credential |
 | Caddy on Almaz | `stage.Caddyfile`, installed as `/srv/apps/management/config/caddy/sites/stage.Caddyfile` |
 | Firewall on Kvant | TCP 7880 from `10.0.0.200`; UDP 7882 and TCP 7881 from `10.0.0.0/24` |

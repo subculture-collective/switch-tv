@@ -79,7 +79,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n),\nlast AS (\n  SELECT DISTINCT ON (session) session, broadcast, tier FROM events\n  ORDER BY session, sent_at DESC, id DESC\n)\nSELECT count(*) FILTER (WHERE tier = 'live') AS live,\n  count(*) FILTER (WHERE tier = 'fallback') AS fallback FROM last"
+          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n),\nlast AS (\n  SELECT DISTINCT ON (session) session, broadcast, tier FROM events\n  ORDER BY session, sent_at DESC, id DESC\n)\nSELECT count(*) FILTER (WHERE tier = 'live') AS live,\n  count(*) FILTER (WHERE tier = 'fallback') AS fallback,\n  count(*) FILTER (WHERE tier = 'stage') AS stage FROM last"
         }
       ],
       "fieldConfig": {
@@ -114,6 +114,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "stage"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
           }
         ]
       },
@@ -129,7 +144,7 @@
           "values": ["value", "percent"]
         }
       },
-      "description": "Players seen in the range, by the tier each was on last: live is MoQ, fallback is LL-HLS."
+      "description": "Players seen in the range, by the tier each was on last: live is MoQ, fallback is LL-HLS, stage is the front row in the Stage room."
     },
     {
       "id": 2,
@@ -247,7 +262,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n),\nlast AS (\n  SELECT DISTINCT ON (session) session, broadcast, tier FROM events\n  ORDER BY session, sent_at DESC, id DESC\n),\nshares AS (\n  SELECT broadcast, count(*) AS viewers,\n    count(*) FILTER (WHERE tier = 'live') AS on_moq,\n    count(*) FILTER (WHERE tier = 'fallback') AS on_hls\n  FROM last GROUP BY broadcast\n),\nreasons AS (\n  SELECT broadcast,\n    count(DISTINCT session) FILTER (WHERE reason = 'unsupported') AS unsupported,\n    count(DISTINCT session) FILTER (WHERE reason = 'timeout') AS timeout,\n    count(DISTINCT session) FILTER (WHERE reason = 'error') AS error,\n    count(DISTINCT session) FILTER (WHERE reason = 'stalls') AS stalls\n  FROM events WHERE type = 'tier' AND tier = 'fallback' GROUP BY broadcast\n)\nSELECT broadcast, viewers, on_moq AS \"on MoQ\", on_hls AS \"on LL-HLS\",\n  on_moq::float8 / viewers AS \"MoQ share\",\n  coalesce(unsupported, 0) AS unsupported, coalesce(timeout, 0) AS timeout,\n  coalesce(error, 0) AS error, coalesce(stalls, 0) AS stalls\nFROM shares LEFT JOIN reasons USING (broadcast)\nORDER BY viewers DESC, broadcast LIMIT 100"
+          "rawSql": "WITH events AS (\n  SELECT * FROM qoe_events\n  WHERE $__timeFilter(received_at)\n  AND (${broadcast:sqlstring} = '*' OR broadcast = ${broadcast:sqlstring})\n),\nlast AS (\n  SELECT DISTINCT ON (session) session, broadcast, tier FROM events\n  ORDER BY session, sent_at DESC, id DESC\n),\nshares AS (\n  SELECT broadcast, count(*) AS viewers,\n    count(*) FILTER (WHERE tier = 'live') AS on_moq,\n    count(*) FILTER (WHERE tier = 'fallback') AS on_hls,\n    count(*) FILTER (WHERE tier = 'stage') AS on_stage\n  FROM last GROUP BY broadcast\n),\nreasons AS (\n  SELECT broadcast,\n    count(DISTINCT session) FILTER (WHERE reason = 'unsupported') AS unsupported,\n    count(DISTINCT session) FILTER (WHERE reason = 'timeout') AS timeout,\n    count(DISTINCT session) FILTER (WHERE reason = 'error') AS error,\n    count(DISTINCT session) FILTER (WHERE reason = 'stalls') AS stalls\n  FROM events WHERE type = 'tier' AND tier = 'fallback' GROUP BY broadcast\n)\nSELECT broadcast, viewers, on_moq AS \"on MoQ\", on_hls AS \"on LL-HLS\", on_stage AS \"on Stage\",\n  on_moq::float8 / viewers AS \"MoQ share\",\n  coalesce(unsupported, 0) AS unsupported, coalesce(timeout, 0) AS timeout,\n  coalesce(error, 0) AS error, coalesce(stalls, 0) AS stalls\nFROM shares LEFT JOIN reasons USING (broadcast)\nORDER BY viewers DESC, broadcast LIMIT 100"
         }
       ],
       "fieldConfig": {
@@ -272,7 +287,7 @@
         ]
       },
       "options": {},
-      "description": "on MoQ and on LL-HLS: where each player was last. The reason columns count the players that fell back for it."
+      "description": "on MoQ, on LL-HLS and on Stage (the front row): where each player was last. The reason columns count the players that fell back for it."
     },
     {
       "id": 5,
@@ -598,7 +613,7 @@
           "mode": "multi"
         }
       },
-      "description": "How far behind the live edge. Targets: under 1 s on live (MoQ), under 4 s on fallback (LL-HLS), at p95.",
+      "description": "How far behind the live edge. Targets: under 300 ms on stage (the front row), under 1 s on live (MoQ), under 4 s on fallback (LL-HLS), at p95.",
       "interval": "30s"
     },
     {

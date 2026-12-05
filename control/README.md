@@ -121,6 +121,10 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `POST /api/stage/invites` | `expires_in` (seconds, optional) | 201 `room`, `invite_url`, `expires_at` |
 | `DELETE /api/stage/invites` | | 204; every invite link of the streamer stops working |
 | `POST /api/stage/join` | `invite`, `name` | 200 as `/api/stage/room`, as a guest; 403 for an unknown, revoked or expired invite; needs no session |
+| `GET /api/stage/front-row?broadcast=NAME` | | `live`, `seats`, `free`: whether the stream's room is live and how many seats are free; see [Front row](#front-row) |
+| `POST /api/stage/front-row` | `broadcast` | 201 as `/api/stage/room` plus `seat` and `renew_in` (seconds); 404 when the room is not live, 409 when the front row is full; needs no session |
+| `POST /api/stage/front-row/{seat}` | | 204, renews the seat; 404 when it has lapsed |
+| `DELETE /api/stage/front-row/{seat}` | | 204, gives the seat back |
 | `GET /api/session?broadcast=NAME` | | `broadcast`, `relay_url`, `token`, `expires_at`, `expires_in` (seconds) and `hls_url` if configured; see [Relay sessions](#relay-sessions) |
 
 `credential` is the browser's `PublicKeyCredential.toJSON()`. A user is `id`,
@@ -194,7 +198,7 @@ latency, tier, rung and errors. It needs no session, in `control/qoe`:
 
 - A batch must be JSON with the `application/json` media type, at most 32 KiB
   and 100 events, with no unknown fields. Each event is checked against its type:
-  known tiers, reasons and error codes, durations of 0 to 1 hour, messages up to
+  known tiers (`stage`, `live`, `fallback`), reasons and error codes, durations of 0 to 1 hour, messages up to
   500 bytes. One bad event refuses the whole batch with 400.
 - One client address may send 50 batches at once, then 10 a second, enough for
   about 100 viewers behind it (set `TRUST_PROXY` behind a proxy). Over that it
@@ -321,11 +325,35 @@ and `controld` issues them, in `auth/stage.go` and `internal/livekit`:
   | `streamer` | camera, microphone, screen share, data | yes | to the streamer |
   | `guest` | camera, microphone, data | yes | for an invite |
   | `compositor` | nothing | no | not yet (#66 mixes the room) |
-  | `front_row` | nothing | no | not yet |
+  | `front_row` | nothing | no | for a front-row seat |
 
   The role is also the participant attribute `role`, which the stage page shows.
 - Without `LIVEKIT_API_KEY` the stage endpoints answer 503. Invites and tokens
   are not logged; making and revoking invites are logged with the user ID.
+
+### Front row
+
+A few viewers of a stream may watch its Stage room directly, as hidden
+participants who only subscribe, for the lowest delay; everyone else stays on
+MoQ or LL-HLS. `auth/frontrow.go` hands out the seats:
+
+- The room of broadcast `alice.hang` (or of a rendition such as
+  `alice.hang/transcode.hang`) is `alice`'s.
+- A room is live while someone publishes in it. controld asks LiveKit for its
+  rooms (`ListRooms`, on the same host as `LIVEKIT_URL`) at most every 2 s,
+  however many players ask. If LiveKit cannot be reached, no room is live.
+- Each room has `STAGE_FRONT_ROW_SEATS` seats, 5 by default. A seat is a lease:
+  the player renews it every 10 s and gives it back when it leaves; a seat not
+  renewed for 30 s, as when a tab closes, comes free. A viewer over the cap gets
+  409 and stays on MoQ.
+- Seats are kept in controld's memory, like viewer counts, so a restart frees
+  them all. Players whose renewals then get 404 leave the room.
+- Taking a seat needs no account and has the same per-address limit as sign-in.
+  The seat ID is random (128 bits) and only its holder knows it. One address may
+  take every seat of a room; nothing limits seats per address yet.
+- Front-row viewers count against LiveKit's participant limit for the room (10
+  in [deploy/stage](../deploy/stage/README.md)): 5 seats leave room for the
+  streamer, the compositor and three guests. Raise both together.
 
 ## Configuration
 
@@ -351,6 +379,7 @@ and `controld` issues them, in `auth/stage.go` and `internal/livekit`:
 | `QOE_RETENTION` | How long player QoE events are kept, a Go duration of 1h or more | `336h` |
 | `LIVEKIT_URL` | The LiveKit signalling URL handed to browsers, `ws://` or `wss://` | |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit's API key and secret (at least 32 bytes), for Stage join tokens | no Stage (`make control` uses the local ones) |
+| `STAGE_FRONT_ROW_SEATS` | Front-row seats per stream; 0 turns the front row off | `5` |
 | `METRICS_ADDR` | Address that serves Prometheus metrics at `/metrics`, such as `127.0.0.1:9102` | none |
 
 `controld` refuses to start without `BREVO_API_KEY` or `MAIL_DIR`, so a deployment

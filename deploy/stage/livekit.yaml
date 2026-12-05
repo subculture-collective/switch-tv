@@ -21,7 +21,9 @@ rtc:
   ips:
     includes: [10.0.0.50/32]
 room:
-  # Bounds what a leaked invite link can let in. Raise it for the front row.
+  # Bounds what a leaked invite link can let in. Front-row viewers count too:
+  # controld's default of 5 seats (STAGE_FRONT_ROW_SEATS) leaves room for the
+  # streamer, the compositor and three guests. Raise both together.
   max_participants: 10
 logging:
   level: info

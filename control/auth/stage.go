@@ -42,6 +42,9 @@ type StageConfig struct {
 	URL       string
 	APIKey    string
 	APISecret []byte
+	// FrontRowSeats is how many viewers of each stream may watch its room
+	// directly (frontrow.go); 0 turns the front row off.
+	FrontRowSeats int
 }
 
 func (c StageConfig) check() error {
@@ -57,6 +60,9 @@ func (c StageConfig) check() error {
 	}
 	if n := len(c.APISecret); n < livekit.MinSecretBytes {
 		return fmt.Errorf("LiveKit API secret: %d bytes, need at least %d", n, livekit.MinSecretBytes)
+	}
+	if c.FrontRowSeats < 0 {
+		return errors.New("front row seats: need 0 or more")
 	}
 	return nil
 }

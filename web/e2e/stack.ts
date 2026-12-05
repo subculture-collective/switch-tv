@@ -56,6 +56,9 @@ export const stage = {
   healthUrl: `http://127.0.0.1:${stagePort}/`,
 };
 
+// Front-row seats per stream; frontrow.spec.ts fills them.
+export const frontRowSeats = 2;
+
 /** A stream packaged as LL-HLS by its own packager, which listens from `firstPort` up. */
 function packaged(stream: string, firstPort: number) {
   return {
