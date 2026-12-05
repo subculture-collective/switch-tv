@@ -1,7 +1,7 @@
 # Ingest gateway
 
-Accepts WHIP and SRT from a streamer and publishes each stream to the relay as a
-MoQ broadcast. Spike S3 chose the moq-dev `moq` CLI for this, so the gateway is
+Accepts WHIP, SRT and RTMP from a streamer and publishes each stream to the relay
+as a MoQ broadcast. Spike S3 chose the moq-dev `moq` CLI for this, so the gateway is
 [ingest.sh](ingest.sh), which starts and stops `moq import` listeners, with
 `ingestd` ([control/cmd/ingestd](../../control/cmd/ingestd/main.go)) in front of
 them to check stream keys.
@@ -22,11 +22,13 @@ new key replaces the old one, which stops working for the next connection.
 |---|---|
 | SRT | the stream id: `srt://host:port?streamid=<key>` |
 | WHIP | the bearer token: `Authorization: Bearer <key>` (OBS: Bearer Token) |
+| RTMP | the stream name: `rtmp://host:port/live/<key>` (OBS: Stream Key) |
 
 How the check works:
 
 - The `moq` CLI has no hook for checking keys: `import srt --listen` ignores the
-  stream id, and the WHIP listener authenticates nothing. So the listeners bind
+  stream id, `import rtmp --listen` the stream name, and the WHIP listener
+  authenticates nothing. So the listeners bind
   `INGEST_BACKEND` (127.0.0.2) on the same port numbers, and `ingestd` takes the
   public ports.
 - `ingestd` asks controld's internal API (`INGEST_AUTH_URL`, default
@@ -48,6 +50,15 @@ How the check works:
   `ingestd` also answers CORS for `INGEST_CORS_ORIGIN`, because the listener's
   `Access-Control-Allow-Headers: *` does not cover `Authorization`, and it
   exposes `Location` to the page.
+- **RTMP:** `ingestd` is a TCP proxy that reads the streamer's messages. The
+  handshake, `connect` and `createStream` pass; no audio, video or metadata does
+  until the key is accepted. At `publish`, a valid key is replaced with the
+  broadcast name. Otherwise `ingestd` answers with `NetStream.Publish.Denied` and
+  a reason (no valid key, another channel's key, or controld did not answer) and
+  closes the connection; ffmpeg reports it and exits. So that the key never
+  reaches the listener, `ingestd` also drops the other commands that repeat it
+  (`releaseStream`, `FCPublish`, `FCUnpublish`) and replaces the URL in
+  `connect`. A connection publishes once and has 10 s to do it.
 - Only the SHA-256 of a key is stored, and neither `ingestd` nor controld logs a
   key. The listener never sees one.
 
@@ -55,11 +66,13 @@ Limits:
 
 - The key is checked when a connection starts. A stream already live with a key
   that is then replaced continues until it ends.
+- RTMP is not encrypted, so the key and the media cross the network in clear
+  text. RTMPS is not offered.
 - Each stream keeps its own ports, so a key for `alice.hang` only works on the
   ports configured for `alice.hang`. Routing every stream through one port by
   key needs listeners started on demand; that is left for later.
-- `INGEST_AUTH=off` accepts any stream id and no bearer token, as before keys
-  existed. Use it only for local tests; `make e2e` uses it for the streams that
+- `INGEST_AUTH=off` accepts any stream id, any RTMP stream name and no bearer
+  token, as before keys existed. Use it only for local tests; `make e2e` uses it for the streams that
   test media.
 
 Relay publish tokens (#26): with `RELAY_SIGNING_KEY`, `ingest.sh` signs a token
@@ -75,21 +88,22 @@ on demand for each stream key check.
 ```sh
 make dev       # relay, test pattern and web app
 make control   # in a second terminal: accounts and the key check
-make ingest STREAMS=<name>.hang:4481:4482   # in a third, with your lower-case name
+make ingest STREAMS=<name>.hang:4481:4482:4479   # in a third, with your lower-case name
 ```
 
 Sign up on <http://localhost:5180/account.html>, give yourself the streamer role
 (see [control](../../control/README.md#run-locally)), and make a stream key.
-Stream to either URL with the key, then open
+Stream to one of these URLs with the key, then open
 <http://127.0.0.1:5180/?broadcast=<name>.hang>.
 
 | Protocol | URL |
 |---|---|
 | WHIP (preferred) | `http://127.0.0.1:4482/<name>.hang`, key as the bearer token |
 | SRT | `srt://127.0.0.1:4481?streamid=<key>` |
+| RTMP (older tools) | `rtmp://127.0.0.1:4479/live/<key>` |
 
 To try ingest without accounts, run `INGEST_AUTH=off make ingest` and stream to
-`live.hang` with any SRT stream id and no bearer token.
+`live.hang` with any SRT stream id or RTMP stream name and no bearer token.
 
 With `INGEST_METRICS_ADDR` set, such as `127.0.0.1:9103`, the gateway serves
 Prometheus metrics at `/metrics` on that address, per broadcast: admissions by
@@ -113,6 +127,10 @@ publisher sent one only about every 4 s in spike S3.
   (`obs-webrtc`), so with those builds use SRT (not tried from OBS here).
 - **SRT:** the URL must carry your stream key as its `streamid`. It does not
   choose the broadcast: the ports do.
+- **RTMP,** for tools that have nothing newer: server `rtmp://127.0.0.1:4479/live`,
+  stream key your key (OBS: Service `Custom`). H.264 and AAC, 1 s keyframes, no
+  B-frames. The app name (`live`) can be anything. Checked with ffmpeg 7.1; not
+  tried from OBS.
 
 ```sh
 ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine \
@@ -121,19 +139,23 @@ ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine \
   "srt://127.0.0.1:4481?mode=caller&latency=120000&streamid=$STREAM_KEY"
 ```
 
+For RTMP, replace the last two lines with
+`-f flv "rtmp://127.0.0.1:4479/live/$STREAM_KEY"`.
+
 ## Several streams
 
 A `moq import` listener bridges exactly one `--broadcast`: it ignores the SRT
-stream id for routing, and a WHIP listener is scoped to its one broadcast. So
-every stream gets its own ports, and one SRT and one WHIP process. One `ingestd`
-serves the public ports of all of them:
+stream id and the RTMP stream name for routing, and a WHIP listener is scoped to
+its one broadcast. So every stream gets its own ports, and one process for each
+protocol. One `ingestd` serves the public ports of all of them:
 
 ```sh
-make ingest STREAMS="alice.hang:4481:4482 bob.hang:4483:4484"
+make ingest STREAMS="alice.hang:4601:4602:4603 bob.hang:4611:4612"
 ```
 
-The format is `<name>.hang:<srt-port>:<whip-port>`. The SRT port is UDP; the
-WHIP port is TCP for HTTP and UDP for media.
+The format is `<name>.hang:<srt-port>:<whip-port>[:<rtmp-port>]`. The SRT port
+is UDP; the WHIP port is TCP for HTTP and UDP for media; the RTMP port is TCP. A
+stream without an RTMP port, like `bob.hang` here, takes no RTMP.
 
 The CLI can run several listeners in one process (stages separated by `--`).
 Separate processes keep one stream's fault away from the others and need no
@@ -154,6 +176,12 @@ lists it. Measured on loopback:
 | OBS 33.0.3 Stop Streaming (WHIP) | under 0.2 s | not tried |
 | SRT caller killed or network lost | about 5 s (SRT idle timeout) | 5.2 s |
 | WHIP browser closed or killed without `DELETE`, or network lost | about 22 s (ICE disconnect) | 22.3 s |
+| RTMP publisher stopped (ffmpeg interrupted) | not tried | 0.5 s |
+| RTMP publisher killed | not tried | under 0.1 s |
+| RTMP publisher silent (ffmpeg frozen), as on a lost network | not tried | 30 s (the listener's idle timeout) |
+
+The RTMP rows were timed on a loaded host, where SRT took 0.5 s when stopped and
+5.3 s when killed.
 
 The pinned `moq import` keeps a cleanly ended broadcast announced for another
 30 s unless told otherwise, so [ingest.sh](ingest.sh) runs it with
@@ -163,6 +191,34 @@ who arrives afterwards gets nothing.
 The CLI has no option for the SRT or ICE timeout. An SRT streamer who reconnects
 before the old session times out is live at once for new subscribers; a
 subscriber still on the old session ends when it times out.
+
+## RTMP latency compared with SRT
+
+RTMP adds no latency over SRT on loopback. Measured on Kvant on 2026-12-05 with
+[latency.mjs](latency.mjs): ffmpeg 7.1 publishes 720p30 with the wall clock
+burned into each frame, SRT and RTMP taking turns, and the web player plays it
+over MoQ in headless Chromium. About 600 frames a session. The host was shared
+(load average 9 to 40).
+
+| Ingest | Sessions | Glass to glass, median of each session | Player clock minus burned clock, median of each session |
+|---|---|---|---|
+| SRT, 120 ms receive latency | 5 | 447–470 ms | +1 ms |
+| RTMP | 10 | 292–318 ms | +39 to +87 ms in nine, +217 ms in one |
+
+RTMP was 130 to 180 ms ahead because SRT holds every packet for its receive
+latency. This says nothing about a real network: RTMP runs over TCP, so a lost
+packet holds back everything behind it, and the delay grows on a lossy or full
+uplink. The [plan](../../docs/architecture-plan.md#41-ingest-gateway) expects
+about a second there. Neither that nor OBS has been measured.
+
+To measure again, with `make dev` and `INGEST_AUTH=off make ingest` running:
+
+```sh
+cd web && npm ci && npx playwright install chromium && cd ..
+node services/ingest/latency.mjs http://127.0.0.1:5180 http://127.0.0.1:4480 \
+  live.hang 5 rtmp://127.0.0.1:4479/live/x \
+  "srt://127.0.0.1:4481?mode=caller&latency=120000&streamid=live.hang"
+```
 
 ## Capture wall-clock time
 
@@ -208,6 +264,13 @@ Why each column is off:
   `ultrafast`. A new stream reaches viewers 0.5 s later; latency after that is
   unchanged.
 
+**RTMP** gets no such correction: the patch changes the SRT importer only. The
+player's clock for an RTMP stream usually ran 40 to 90 ms late, once 217 ms
+([above](#rtmp-latency-compared-with-srt)), so synced chat shows that much early.
+The likely cause is the one `650aae7` has for SRT: the first frame places the
+clock, and an encoder that is starting up sends it late. Streamers who need chat
+within 100 ms of the picture should use SRT.
+
 The stream's own timestamps have to follow the wall clock, as a live encoder's
 do. Two ffmpeg settings matter when ffmpeg is the encoder:
 
@@ -247,11 +310,12 @@ Not checked again on the pinned build:
 ## Test
 
 `make e2e` runs [streamkey.spec.ts](../../web/e2e/streamkey.spec.ts): a streamer
-makes a key on the account page and replaces it, then publishes over SRT (ffmpeg)
-and WHIP (Chromium) with no key, the replaced key and the current key; only the
-current key goes live. The Go tests in `control/ingest` check the SRT handshake
-handling and the WHIP proxy without the `moq` CLI, and `control/auth` checks
-making, replacing and checking keys against Postgres.
+makes a key on the account page and replaces it, then publishes over SRT (ffmpeg),
+RTMP (ffmpeg) and WHIP (Chromium) with no key, the replaced key and the current
+key; only the current key goes live, and the RTMP stream plays on the watch page.
+The Go tests in `control/ingest` check the SRT handshake handling, the RTMP proxy
+and the WHIP proxy without the `moq` CLI, and `control/auth` checks making,
+replacing and checking keys against Postgres.
 
 [ingest.spec.ts](../../web/e2e/ingest.spec.ts) runs on a second ingest with
 `INGEST_AUTH=off`: two ffmpeg SRT streams at once, and a Chromium WHIP stream

@@ -9,7 +9,7 @@ import (
 var (
 	keyChecks = promauto.NewCounterVec(prometheus.CounterOpts{
 		Name: "switchtv_ingest_admissions_total",
-		Help: "SRT callers and WHIP offers by protocol and outcome: allowed, unauthorized, forbidden or unavailable.",
+		Help: "SRT callers, WHIP offers and RTMP publishes by protocol and outcome: allowed, unauthorized, forbidden or unavailable.",
 	}, []string{"broadcast", "protocol", "outcome"})
 	srtCallers = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "switchtv_ingest_srt_callers",
@@ -40,7 +40,7 @@ func (d decision) label() string {
 // zeroMetrics starts a broadcast's series at zero, so its first admission shows
 // in increase() and rate().
 func zeroMetrics(broadcast string) {
-	for _, protocol := range []string{"srt", "whip"} {
+	for _, protocol := range []string{"srt", "whip", "rtmp"} {
 		for d := allowed; d <= unavailable; d++ {
 			keyChecks.WithLabelValues(broadcast, protocol, d.label())
 		}

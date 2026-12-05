@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# The ingest gateway: `moq import` listeners (spike S3) that accept SRT and WHIP
-# from streamers and publish each stream to the relay as a MoQ broadcast, behind
-# ingestd (control/cmd/ingestd), which lets a streamer through only with a stream
-# key for that broadcast. A listener bridges one broadcast, so every stream gets
-# its own SRT process and WHIP process on its own ports. Stops all of them when
-# any one exits or on Ctrl-C. Streamer settings and limits:
+# The ingest gateway: `moq import` listeners (spike S3) that accept SRT, WHIP and
+# RTMP from streamers and publish each stream to the relay as a MoQ broadcast,
+# behind ingestd (control/cmd/ingestd), which lets a streamer through only with a
+# stream key for that broadcast. A listener bridges one broadcast, so every
+# stream gets its own process for each protocol on its own ports. Stops all of
+# them when any one exits or on Ctrl-C. Streamer settings and limits:
 # services/ingest/README.md.
 #
-# Usage: ingest.sh [broadcast:srt-port:whip-port ...]   default live.hang:4481:4482
-# The SRT port is UDP. The WHIP port is TCP for HTTP and UDP for media.
+# Usage: ingest.sh [broadcast:srt-port:whip-port[:rtmp-port] ...]
+#        default live.hang:4481:4482:4479
+# The SRT port is UDP. The WHIP port is TCP for HTTP and UDP for media. The RTMP
+# port is TCP; a stream without one takes no RTMP.
 #
 # Environment (all optional):
 #   RELAY_URL           relay to publish to            default http://127.0.0.1:4480
@@ -48,10 +50,10 @@ if [[ -n "${INGEST_METRICS_ADDR:-}" ]]; then
 fi
 
 streams=("$@")
-((${#streams[@]})) || streams=(live.hang:4481:4482)
+((${#streams[@]})) || streams=(live.hang:4481:4482:4479)
 for stream in "${streams[@]}"; do
-  [[ "$stream" =~ ^[^:]+\.hang:[0-9]+:[0-9]+$ ]] || {
-    echo "ingest: want <name>.hang:<srt-port>:<whip-port>, got '$stream'" >&2
+  [[ "$stream" =~ ^[^:]+\.hang:[0-9]+:[0-9]+(:[0-9]+)?$ ]] || {
+    echo "ingest: want <name>.hang:<srt-port>:<whip-port>[:<rtmp-port>], got '$stream'" >&2
     exit 2
   }
 done
@@ -77,13 +79,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
-# The listeners take the ports' other halves: ingestd has TCP and UDP on the
-# public address, the listeners have them on the backend address, and WHIP media
-# (UDP) goes straight to its listener on the public address.
+# The listeners take the ports' other halves: ingestd has the public address, the
+# listeners have the same ports on the backend address, and WHIP media (UDP) goes
+# straight to its listener on the public address.
 # `--linger 0s` retracts a broadcast as soon as its stream ends. By default the
 # importer keeps it announced for 30 s, and the directory would show it as live.
 for stream in "${streams[@]}"; do
-  IFS=: read -r name srt_port whip_port <<<"$stream"
+  IFS=: read -r name srt_port whip_port rtmp_port <<<"$stream"
 
   # A token in the environment stays out of the process list. The CLI keeps one
   # token for its whole run, so it lasts RELAY_PUBLISH_TTL (README.md).
@@ -101,19 +103,27 @@ for stream in "${streams[@]}"; do
   env "${token[@]}" "$moq" --connect "$relay_url" --broadcast "$name" \
     import --linger 0s webrtc --listen "$backend:$whip_port" --udp-bind "$bind:$whip_port" &
   pids+=("$!")
+
+  if [[ -n "$rtmp_port" ]]; then
+    env "${token[@]}" "$moq" --connect "$relay_url" --broadcast "$name" \
+      import --linger 0s rtmp --listen "$backend:$rtmp_port" &
+    pids+=("$!")
+  fi
 done
 
 # Opens the public ports only once the listeners are up.
 for stream in "${streams[@]}"; do
-  IFS=: read -r name srt_port whip_port <<<"$stream"
-  for _ in $(seq 100); do
-    listening "$backend" "$whip_port" && break
-    sleep 0.1
+  IFS=: read -r name srt_port whip_port rtmp_port <<<"$stream"
+  for port in "$whip_port" $rtmp_port; do
+    for _ in $(seq 100); do
+      listening "$backend" "$port" && break
+      sleep 0.1
+    done
+    listening "$backend" "$port" || {
+      echo "ingest: the $name listener on port $port did not start" >&2
+      exit 1
+    }
   done
-  listening "$backend" "$whip_port" || {
-    echo "ingest: the $name WHIP listener did not start" >&2
-    exit 1
-  }
 done
 
 "$ingestd" -auth "$auth" -bind "$bind" -backend "$backend" "${cors[@]}" "${metrics[@]}" "${streams[@]}" &
@@ -122,8 +132,11 @@ pids+=("$!")
 key="<stream key>"
 [[ "$auth" == off ]] && key="any"
 for stream in "${streams[@]}"; do
-  IFS=: read -r name srt_port whip_port <<<"$stream"
+  IFS=: read -r name srt_port whip_port rtmp_port <<<"$stream"
   echo "ingest: $name  SRT srt://$bind:$srt_port?streamid=$key  WHIP http://$bind:$whip_port/$name (bearer token: $key)"
+  if [[ -n "$rtmp_port" ]]; then
+    echo "ingest: $name  RTMP rtmp://$bind:$rtmp_port/live (stream key: $key)"
+  fi
 done
 
 wait -n || true

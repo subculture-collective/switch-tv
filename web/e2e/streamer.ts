@@ -14,6 +14,15 @@ export async function signUpStreamer(page: Page, name: string): Promise<void> {
 
 /** Streams a test pattern and tone over SRT with ffmpeg until the process is stopped. */
 export function publishSrt(url: string): ChildProcess {
+  return publish("mpegts", url);
+}
+
+/** The same over RTMP. */
+export function publishRtmp(url: string): ChildProcess {
+  return publish("flv", url);
+}
+
+function publish(format: string, url: string): ChildProcess {
   return spawn(
     "ffmpeg",
     [
@@ -21,7 +30,7 @@ export function publishSrt(url: string): ChildProcess {
       ...["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"],
       ...["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"],
       ..."-c:v libx264 -preset ultrafast -tune zerolatency -g 30 -bf 0 -c:a aac".split(" "),
-      ...["-f", "mpegts", url],
+      ...["-f", format, url],
     ],
     { stdio: "ignore" },
   );

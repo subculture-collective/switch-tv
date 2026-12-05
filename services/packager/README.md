@@ -172,6 +172,9 @@ on the next three ports, and a relay proxy on the one after.
 - Every rung of a packaged stream is encoded for as long as the stream is live,
   whether or not anyone watches, because the packager reads them all.
 - The segment settings assume 1 s keyframes. Only H.264 with AAC has been
-  tested, from SRT ingest and `moq import ts`; WHIP with Opus has not.
+  tested, from SRT ingest and `moq import ts`; WHIP with Opus has not. An RTMP
+  stream played too (a manual check, without a ladder), but its timestamps are
+  whole milliseconds, and MediaMTX warned that a part's duration changed from
+  333 to 334 ms, which it says iOS clients reject. An SRT run beside it did not.
 - No access control on the HLS itself: anyone who can reach the packager can
   watch, token or not. No CDN setup.
