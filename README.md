@@ -76,6 +76,7 @@ For accounts, run `make control` in another terminal and open
 make check   # format check, lint and tests: Rust, Go, TypeScript
 make e2e     # starts the stack, ingest and chat; checks them in headless Chromium
 make e2e-transcode   # checks the rendition ladder; needs a hardware H.264 encoder
+make load-chat       # 50 chat messages a second to 1,000 connections, for a minute
 make fmt     # apply formatters
 ```
 

@@ -32,8 +32,9 @@ const maxDelivery = 500 * time.Millisecond
 
 var secret = []byte("a secret only the tests and gateways know")
 
-// unlimited keeps the per-user rate limit out of tests of other things.
-var unlimited = chat.Config{UserBurst: 1000}
+// unlimited keeps the per-user rate limit and sampling out of tests of other
+// things.
+var unlimited = chat.Config{UserBurst: 1000, BatchRate: 1000}
 
 // TestChatThroughGateways runs the pinned nats-server and two Centrifugo
 // gateways with deploy/chat/centrifugo.json, and talks to them over WebSockets.
@@ -142,6 +143,11 @@ type delivery struct {
 	at  time.Time
 }
 
+type received struct {
+	batch chat.Batch
+	at    time.Time
+}
+
 type account struct {
 	name, role string
 }
@@ -155,27 +161,16 @@ type member struct {
 	client            *centrifuge.Client
 	sub               *centrifuge.Subscription
 	inbox             chan delivery
+	batches           chan received
 	events            chan chat.Event
 }
 
 // join connects a WebSocket client to a gateway and subscribes it to a channel.
-// An account connects with a token such as controld issues; a guest without one.
 func join(ctx context.Context, t *testing.T, gateway string, who account, channel string) *member {
 	t.Helper()
-	m := &member{name: who.name, channel: channel, inbox: make(chan delivery, 4*chat.HistorySize), events: make(chan chat.Event, 16)}
-	var config centrifuge.Config
-	if who.role != "" {
-		m.id = "user-" + who.name
-		var err error
-		config.Token, err = chattoken.Sign(secret, m.id, chattoken.Identity{Name: who.name, Role: who.role}, time.Now().Add(chattoken.TTL))
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	m.client = centrifuge.NewJsonClient(gateway, config)
-	t.Cleanup(m.client.Close)
-	if err := m.client.Connect(); err != nil {
-		t.Fatalf("connect %s: %v", who.name, err)
+	m := connect(t, gateway, who, channel)
+	if m == nil {
+		t.FailNow()
 	}
 	err := subscribe(ctx, t, m.client, channel, func(sub *centrifuge.Subscription) {
 		m.sub = sub
@@ -187,23 +182,62 @@ func join(ctx context.Context, t *testing.T, gateway string, who account, channe
 	return m
 }
 
-// receive sorts a publication into the member's messages or moderator actions.
-// Nothing blocks: a full channel means no one reads this member's any more.
+// connect connects a client to a gateway; an account with a token such as
+// controld issues, a guest without one. It returns nil, having failed the test,
+// if it cannot. It is safe to call from any goroutine.
+func connect(t *testing.T, gateway string, who account, channel string) *member {
+	t.Helper()
+	m := &member{
+		name: who.name, channel: channel,
+		inbox:   make(chan delivery, 4*chat.HistorySize),
+		batches: make(chan received, 256),
+		events:  make(chan chat.Event, 16),
+	}
+	var config centrifuge.Config
+	if who.role != "" {
+		m.id = "user-" + who.name
+		var err error
+		config.Token, err = chattoken.Sign(secret, m.id, chattoken.Identity{Name: who.name, Role: who.role}, time.Now().Add(chattoken.TTL))
+		if err != nil {
+			t.Error(err)
+			return nil
+		}
+	}
+	m.client = centrifuge.NewJsonClient(gateway, config)
+	t.Cleanup(m.client.Close)
+	if err := m.client.Connect(); err != nil {
+		t.Errorf("connect %s: %v", who.name, err)
+		return nil
+	}
+	return m
+}
+
+// receive sorts a publication into the member's batches and their messages, or
+// moderator actions. Nothing blocks: a full channel means no one reads this
+// member's any more.
 func (m *member) receive(t *testing.T, data []byte, at time.Time) {
 	var event chat.Event
-	d := delivery{at: at}
-	if err := errors.Join(json.Unmarshal(data, &event), json.Unmarshal(data, &d.msg)); err != nil {
+	if err := json.Unmarshal(data, &event); err != nil || event.Type == "" {
 		t.Errorf("publication %q: %v", data, err)
-	}
-	if event.Type != "" {
-		select {
-		case m.events <- event:
-		default:
-		}
 		return
 	}
+	if event.Type != "batch" {
+		offer(m.events, event)
+		return
+	}
+	got := received{at: at}
+	if err := json.Unmarshal(data, &got.batch); err != nil || got.batch.Channel != m.channel {
+		t.Errorf("batch %q: %v", data, err)
+	}
+	offer(m.batches, got)
+	for _, msg := range got.batch.Messages {
+		offer(m.inbox, delivery{msg, at})
+	}
+}
+
+func offer[T any](to chan T, value T) {
 	select {
-	case m.inbox <- d:
+	case to <- value:
 	default:
 	}
 }
@@ -350,9 +384,17 @@ func startStack(ctx context.Context, t *testing.T, config chat.Config) stack {
 	}
 	t.Cleanup(nc.Close)
 	var handler atomic.Value
+	var service *chat.Service
+	stop := func() {
+		if service != nil {
+			service.Close()
+		}
+	}
+	// Registered before the server's cleanup, so it runs after the server stops.
+	t.Cleanup(func() { stop() })
 	restart := func() {
-		service, err := chat.New(ctx, nc, config)
-		if err != nil {
+		stop()
+		if service, err = chat.New(ctx, nc, config); err != nil {
 			t.Fatal(err)
 		}
 		handler.Store(service.Handler())

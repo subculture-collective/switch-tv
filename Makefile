@@ -3,7 +3,7 @@ STREAMS ?= live.hang:4481:4482
 # Streams to transcode. <name>.hang:source-only publishes no ladder for one.
 TRANSCODE_STREAMS ?= live.hang
 
-.PHONY: dev ingest chat control transcode check check-rust check-go check-transcode check-web e2e e2e-transcode fmt
+.PHONY: dev ingest chat control transcode check check-rust check-go check-transcode check-web e2e e2e-transcode load-chat fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -59,6 +59,11 @@ e2e: $(web_deps)
 	scripts/install-chat.sh
 	cd web && npx playwright install chromium
 	cd web && npm run e2e
+
+# 50 chat messages a second to 1,000 connections for a minute. See deploy/chat/README.md.
+load-chat:
+	scripts/install-chat.sh
+	cd control && CHAT_LOAD=1 go test -count=1 -run '^TestLoad$$' -v ./chat
 
 # The real ladder, checked through the moq CLI. Needs a hardware H.264 encoder.
 e2e-transcode:

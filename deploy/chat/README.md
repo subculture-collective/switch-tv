@@ -15,9 +15,10 @@ client ⇄ Centrifugo gateway ── send, history, moderation (HTTP proxy) ─�
 
 Every message passes the chat service's checks before anyone else sees it. The
 service stamps it with the time it received it, logs it in JetStream for
-history, and publishes it on the subject every gateway with a subscriber
-listens to. The gateways use Centrifugo's NATS broker in raw mode, which keeps
-no history of its own, so history comes from JetStream.
+history, and publishes it, [in a batch](#batching-and-sampling) with the
+channel's others, on the subject every gateway with a subscriber listens to. The
+gateways use Centrifugo's NATS broker in raw mode, which keeps no history of its
+own, so history comes from JetStream.
 
 ## Run
 
@@ -53,6 +54,8 @@ The chat service reads these, from `make chat` too:
 |---|---|---|
 | `CHAT_BLOCKLIST` | File of blocked words and phrases, one per line; `#` starts a comment | none |
 | `CHAT_USER_INTERVAL`, `CHAT_USER_BURST` | Per-user rate limit: a burst of messages, then one every interval | `1s`, `5` |
+| `CHAT_BATCH_INTERVAL` | How often clients get new messages, `100ms` to `250ms` | `150ms` |
+| `CHAT_BATCH_RATE` | Messages a second a channel delivers live before sampling | `30` |
 | `CHAT_ADDR` | Listen address | `127.0.0.1:4488` |
 | `NATS_URL` | NATS server | `nats://127.0.0.1:4486` |
 
@@ -84,11 +87,20 @@ against `ws://<gateway>/connection/websocket`.
    the deleted ones from the screen. A message can arrive both live and in
    history, so drop repeats by `id`.
 4. Send with `chat:send` and `{"channel": "chat:test.hang", "text": "hi"}`. Text
-   is one line of 1 to 500 characters. The reply is the stored message. Clients
-   cannot publish to a channel directly.
+   is one line of 1 to 500 characters. The reply is the stored message; show it
+   from there, as a busy channel's batch may leave it out. Clients cannot publish
+   to a channel directly.
 
-A publication on the channel is a message, or a moderator's action, which has a
-`type`. A message, live, in history and in the reply to `chat:send`:
+A publication on the channel has a `type`: `batch`, or a
+[moderator's action](#moderation). A batch:
+
+```json
+{ "type": "batch", "channel": "chat:test.hang", "messages": [ … ], "dropped": 0 }
+```
+
+`messages` are oldest first, and may be empty; `dropped` is how many messages
+were left out of this batch. A message, in a batch, in history and in the reply
+to `chat:send`:
 
 ```json
 {
@@ -115,6 +127,22 @@ A refused call gets an error that only the caller sees, with a reason to show:
 | 422 | The message contains a blocked term |
 | 423 | Banned from the channel, or timed out |
 | 429 | Rate limit or slow mode; the reason says how long to wait |
+
+## Batching and sampling
+
+The chat service publishes a channel's new messages as one batch every 150 ms
+while there are any (`CHAT_BATCH_INTERVAL`), so each client gets at most that
+many publications however busy the channel is.
+
+A channel delivers up to 30 messages a second live (`CHAT_BATCH_RATE`), and up
+to 30 at once after a quiet second. Over that, each batch carries a random
+sample, in order, and the count of the rest in `dropped`. Everyone gets the same
+sample. Left-out messages are logged like any other, so history has them, and
+moderators' actions are never batched or dropped.
+
+Batches and sampling are per chat service instance: with several, a channel
+could deliver the rate from each. Sharding channels across instances is still to
+do.
 
 ## Moderation
 
@@ -150,6 +178,20 @@ memory, so each instance counts on its own.
 A deleted message is erased from the log, and clients remove it, but whoever
 received it may keep a copy.
 
+## Load test
+
+```sh
+make load-chat
+```
+
+It runs the pinned nats-server, the chat service and two gateways, connects
+1,000 clients to one channel (100 accounts that send, 900 guests), sends 50
+messages a second for a minute with the default limits, and times each delivery
+from the sender's call to each client's receipt. It fails if any takes more than
+500 ms, or if a client's delivered and dropped counts do not add up to what was
+sent. All of it runs on one machine over loopback, and it uses the same ports as
+the tests (`CHAT_TEST_PORT`).
+
 ## Pinned versions
 
 The latest stable releases on 2026-12-04. `scripts/install-chat.sh` downloads the
@@ -168,8 +210,8 @@ release binaries and checks their SHA-256 sums.
 `make check` runs the integration tests in `control/chat`: pinned nats-server,
 the chat service and two gateways with this directory's `centrifugo.json`, and
 WebSocket clients on both. They check that messages cross between the gateways
-within 500 ms, carry the receive time, and come back as history; and each
-moderator action and limit. They use free ports, or four from `CHAT_TEST_PORT`
+within 500 ms, carry the receive time, and come back as history; each moderator
+action and limit; and batching and sampling in a busy channel. They use free ports, or four from `CHAT_TEST_PORT`
 up. `make e2e` signs up accounts and repeats the two-browser case, a guest and a
 deletion on the chat page, with the chat stack on ports 4499–4501
 (`E2E_CHAT_PORT`).
@@ -184,4 +226,3 @@ deletion on the chat page, with the chat stack on ports 4499–4501
   least 32 bytes (`CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY` on a gateway), and
   set the gateway's allowed origins and endpoints for the real hosts.
 - There is no chat page for moderators yet; they call the methods above.
-- There is no batching yet.

@@ -69,5 +69,19 @@ func config() (chat.Config, error) {
 		}
 		cfg.UserBurst = n
 	}
+	if value := os.Getenv("CHAT_BATCH_INTERVAL"); value != "" {
+		d, err := time.ParseDuration(value)
+		if err != nil || d <= 0 {
+			return cfg, fmt.Errorf("CHAT_BATCH_INTERVAL %q: need a duration such as 150ms", value)
+		}
+		cfg.BatchInterval = d
+	}
+	if value := os.Getenv("CHAT_BATCH_RATE"); value != "" {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 {
+			return cfg, fmt.Errorf("CHAT_BATCH_RATE %q: need a number of messages a second", value)
+		}
+		cfg.BatchRate = n
+	}
 	return cfg, nil
 }

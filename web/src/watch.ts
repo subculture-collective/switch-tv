@@ -20,6 +20,7 @@ void joinChat(
   {
     status: element("chat-status"),
     log: element("chat-log"),
+    dropped: element("chat-dropped"),
     form: element("chat-send"),
     input: element("chat-text"),
   },

@@ -1,7 +1,8 @@
 // Package chat is the chat service. It accepts calls from the Centrifugo
 // gateways, applies moderation and limits to each message, stamps the server
-// receive time, logs the message in JetStream for history and publishes it on
-// the NATS subject the gateways subscribe to.
+// receive time, logs the message in JetStream for history and publishes it, in
+// a batch with the channel's others, on the NATS subject the gateways subscribe
+// to.
 package chat
 
 import (
@@ -79,13 +80,19 @@ type History struct {
 }
 
 // Config sets the limits. The zero value has no blocklist and the default rate
-// limit.
+// limit and batching.
 type Config struct {
 	// Blocklist holds words and phrases that no message may contain.
 	Blocklist []string
 	// A user may send UserBurst messages at once, then one every UserInterval.
 	UserInterval time.Duration
 	UserBurst    int
+	// BatchInterval is how often clients get a channel's new messages, from
+	// MinBatchInterval to MaxBatchInterval.
+	BatchInterval time.Duration
+	// BatchRate is how many messages a second a channel delivers live; over it,
+	// clients get a sample and the count of the others.
+	BatchRate int
 }
 
 // Service sends and moderates messages and reads history.
@@ -98,10 +105,15 @@ type Service struct {
 	blocklist blocklist
 	perUser   *ratelimit.Limiter
 	slow      pacer
+
+	batches       *batcher
+	batchInterval time.Duration
+	// closing stops deliver, which closes delivered when it has.
+	closing, delivered chan struct{}
 }
 
 // New creates or updates the JetStream streams and bucket and returns a
-// service that uses them.
+// service that uses them. The caller must Close it.
 func New(ctx context.Context, nc *nats.Conn, cfg Config) (*Service, error) {
 	s, err := newService(cfg)
 	if err != nil {
@@ -135,6 +147,7 @@ func New(ctx context.Context, nc *nats.Conn, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create bucket %s: %w", stateBucket, err)
 	}
+	go s.deliver(s.batchInterval)
 	return s, nil
 }
 
@@ -150,11 +163,27 @@ func newService(cfg Config) (*Service, error) {
 	if cfg.UserBurst <= 0 {
 		cfg.UserBurst = DefaultUserBurst
 	}
-	return &Service{blocklist: blocked, perUser: ratelimit.New(cfg.UserInterval, cfg.UserBurst)}, nil
+	if cfg.BatchInterval == 0 {
+		cfg.BatchInterval = DefaultBatchInterval
+	}
+	if cfg.BatchInterval < MinBatchInterval || cfg.BatchInterval > MaxBatchInterval {
+		return nil, fmt.Errorf("batch interval %s: need %s to %s", cfg.BatchInterval, MinBatchInterval, MaxBatchInterval)
+	}
+	if cfg.BatchRate <= 0 {
+		cfg.BatchRate = DefaultBatchRate
+	}
+	return &Service{
+		blocklist:     blocked,
+		perUser:       ratelimit.New(cfg.UserInterval, cfg.UserBurst),
+		batches:       newBatcher(cfg.BatchRate),
+		batchInterval: cfg.BatchInterval,
+		closing:       make(chan struct{}),
+		delivered:     make(chan struct{}),
+	}, nil
 }
 
 // send moderates a message that the service received at receivedAt, then logs
-// and publishes it.
+// it and queues it for the channel's next batch.
 func (s *Service) send(ctx context.Context, channel string, from caller, text string, receivedAt time.Time) (Message, error) {
 	stream, err := streamFor(channel)
 	if err != nil {
@@ -196,9 +225,7 @@ func (s *Service) send(ctx context.Context, channel string, from caller, text st
 	if _, err := s.js.Publish(ctx, logSubject+stream, data); err != nil {
 		return Message{}, fmt.Errorf("log message in %s: %w", channel, err)
 	}
-	if err := s.nc.Publish(liveSubject+stream, data); err != nil {
-		return Message{}, fmt.Errorf("publish to %s: %w", channel, err)
-	}
+	s.batches.add(stream, msg, time.Now())
 	return msg, nil
 }
 
