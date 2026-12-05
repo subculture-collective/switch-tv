@@ -10,6 +10,7 @@ client ⇄ Centrifugo gateway ── send, history, moderation (HTTP proxy) ─�
               ├────────────────── NATS subject chat.<stream> ◄────────────────┤
               │                                                               │
         (live only)       JetStream: messages and deletions (history) ◄───────┤
+                          JetStream: each user's messages, audit log ◄────────┤
                           JetStream key-value: bans, time-outs, slow mode ◄───┘
 ```
 
@@ -158,14 +159,19 @@ channel.
 
 | Call | Other arguments | Effect | Published `type` and fields |
 |---|---|---|---|
-| `chat:delete` | `id` | Removes the message from screens and history, and erases it from the log | `delete`, `id` |
+| `chat:delete` | `id`, optionally `user_id` | Removes the message from screens and history, and erases it from the channel's log and the user's | `delete`, `id`, and `user_id` if the service found the message |
 | `chat:timeout` | `user_id`, `seconds` (1 to 1209600) | The user cannot send in the channel until then | `timeout`, `user_id`, `until_ms` |
 | `chat:ban` | `user_id` | The user cannot send in the channel | `ban`, `user_id` |
 | `chat:unban` | `user_id` | Lifts a ban and a time-out | `unban`, `user_id` |
 | `chat:slow` | `seconds` (0 to 600; 0 is off) | Everyone but moderators waits that long between messages in the channel | `slow`, `slow_seconds` |
 
-Every action has `channel` and `at_ms` too. Actions are logged with the
-moderator's and the user's account IDs.
+Every action has `channel` and `at_ms` too. Each one is written to the
+[audit log](#audit-log) and to the service's log, with the moderator's and the
+user's account IDs.
+
+A deletion finds the message's user in the channel's log. For a message the
+channel's log no longer holds, `user_id` lets it find the user's copy; the
+[console](#moderator-console) always sends it.
 
 Limits, in the order a message meets them:
 
@@ -181,8 +187,38 @@ Bans, time-outs and slow mode are kept in NATS and survive restarts. The rate
 limit and the last send times for slow mode are kept in the chat service's
 memory, so each instance counts on its own.
 
-A deleted message is erased from the log, and clients remove it, but whoever
+A deleted message is erased from the logs, and clients remove it, but whoever
 received it may keep a copy.
+
+## Moderator console
+
+`/moderate.html?broadcast=NAME` is the moderators' page for one stream's chat
+([web/src/moderate.ts](../../web/src/moderate.ts)). It shows the channel's
+messages as they arrive, without holding them for the video. Each message has a
+Delete button, and its sender's name opens that user's recent messages and the
+actions against them, with Time out, Ban and Unban for this channel. A form sets
+slow mode. Admins also see the audit log, newest first, with an Older button.
+
+The page asks controld for the signed-in user's role and shows nothing to other
+roles. The chat service checks the role again on every call:
+
+| Call | Arguments | Who | Reply |
+|---|---|---|---|
+| `chat:user` | `user_id` | moderators and admins | `user_id`; `messages`: the user's last 50 in any channel from the past 24 hours, newest first; `actions`: the last 50 actions against them, newest first |
+| `chat:audit` | `before`, optional | admins | `actions`: 100 entries of the audit log, newest first, all older than `before` if given; `before`: the value for the next older page, missing on the last |
+
+### Audit log
+
+Every moderator action is an entry in the JetStream stream `CHAT_AUDIT`: the
+action's fields as published, `moderator_id` and `moderator` (who), `at_ms`
+(when), `user` (the target's display name, if the service has a message of
+theirs) and `seq`, its place in the log. Entries are kept for a year, up to
+1 GiB; the oldest go first. The action happens before its entry is written: if
+writing fails, the moderator gets an error and the service's log still has the
+action.
+
+Each user's messages are copied to the stream `CHAT_USERS` (50 per user, 24
+hours), which `chat:user` reads. A message is published even if its copy fails.
 
 ## Load test
 
@@ -217,10 +253,12 @@ release binaries and checks their SHA-256 sums.
 the chat service and two gateways with this directory's `centrifugo.json`, and
 WebSocket clients on both. They check that messages cross between the gateways
 within 500 ms, carry the receive time, and come back as history; each moderator
-action and limit; and batching and sampling in a busy channel. They use free ports, or four from `CHAT_TEST_PORT`
+action and limit; what the console reads; and batching and sampling in a busy channel. They use free ports, or four from `CHAT_TEST_PORT`
 up. `make e2e` signs up accounts and repeats the two-browser case, a guest and a
 deletion on the chat page, with the chat stack on ports 4499–4501
-(`E2E_CHAT_PORT`).
+(`E2E_CHAT_PORT`). Its console test takes each action from the console, checks
+that viewers cannot open it or call its methods, and reads the audit log as an
+admin ([moderate.spec.ts](../../web/e2e/moderate.spec.ts)).
 
 ## Before this leaves a development machine
 
@@ -231,4 +269,5 @@ deletion on the chat page, with the chat stack on ports 4499–4501
 - Give controld and the gateways their own random `CHAT_TOKEN_SECRET` of at
   least 32 bytes (`CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY` on a gateway), and
   set the gateway's allowed origins and endpoints for the real hosts.
-- There is no chat page for moderators yet; they call the methods above.
+- A role change reaches the console and its calls within 5 minutes, when the
+  chat token is renewed ([Identity](#identity)).

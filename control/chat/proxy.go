@@ -45,6 +45,10 @@ func (c caller) moderator() bool {
 	return c.id != "" && (c.role == "moderator" || c.role == "admin")
 }
 
+func (c caller) admin() bool {
+	return c.id != "" && c.role == "admin"
+}
+
 // Error codes in refused calls. Application codes must be in 400-1999.
 const (
 	codeBadRequest = 400
@@ -97,6 +101,10 @@ func (s *Service) rpc(w http.ResponseWriter, r *http.Request) {
 		data, err = s.recent(r.Context(), req.Data.Channel)
 	case "chat:delete", "chat:timeout", "chat:ban", "chat:unban", "chat:slow":
 		data, err = s.moderate(r.Context(), strings.TrimPrefix(req.Method, channelPrefix), from, req.Data.moderation, receivedAt)
+	case "chat:user":
+		data, err = s.userHistory(r.Context(), from, req.Data.UserID)
+	case "chat:audit":
+		data, err = s.auditLog(r.Context(), from, req.Data.Before)
 	default:
 		err = &refusal{codeBadRequest, "unknown method"}
 	}
