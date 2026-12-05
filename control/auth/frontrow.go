@@ -3,6 +3,8 @@ package auth
 import (
 	"context"
 	"crypto/rand"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -25,8 +27,11 @@ const (
 	// DefaultFrontRowSeats fits in deploy/stage's limit of 10 participants a
 	// room with the streamer, the compositor and three guests.
 	DefaultFrontRowSeats = 5
-	frontRowLease        = 30 * time.Second
-	frontRowRenew        = 10 * time.Second
+	// How many seats of one room one address may hold, so a single client
+	// cannot fill the front row.
+	frontRowSeatsPerIP = 2
+	frontRowLease      = 30 * time.Second
+	frontRowRenew      = 10 * time.Second
 	// How long a list of live rooms is used before LiveKit is asked again.
 	// Players ask every 5 s, so this bounds the calls to LiveKit, not them.
 	liveRoomsFresh = 2 * time.Second
@@ -34,14 +39,16 @@ const (
 
 type seat struct {
 	room    string
+	ip      string
 	expires time.Time
 }
 
 // frontRow holds the seats of every room, and which rooms are live.
 type frontRow struct {
 	mu    sync.Mutex
-	seats map[string]seat // by seat ID
-	taken map[string]int  // by room
+	seats map[string]seat   // by seat ID
+	taken map[string]int    // by room
+	held  map[[2]string]int // by room and address
 
 	liveMu   sync.Mutex
 	live     map[string]bool
@@ -50,7 +57,7 @@ type frontRow struct {
 }
 
 func newFrontRow(cfg StageConfig) *frontRow {
-	f := &frontRow{seats: map[string]seat{}, taken: map[string]int{}}
+	f := &frontRow{seats: map[string]seat{}, taken: map[string]int{}, held: map[[2]string]int{}}
 	if cfg.APIKey == "" {
 		f.liveRead = func(context.Context) (map[string]bool, error) { return nil, nil }
 		return f
@@ -93,6 +100,10 @@ func (f *frontRow) drop(id string, s seat) {
 	if f.taken[s.room]--; f.taken[s.room] <= 0 {
 		delete(f.taken, s.room)
 	}
+	key := [2]string{s.room, s.ip}
+	if f.held[key]--; f.held[key] <= 0 {
+		delete(f.held, key)
+	}
 }
 
 // free returns how many of capacity seats in room are free.
@@ -103,18 +114,29 @@ func (f *frontRow) free(room string, capacity int, now time.Time) int {
 	return max(0, capacity-f.taken[room])
 }
 
-// take gives a seat in room, or "" when all capacity seats are taken.
-func (f *frontRow) take(room string, capacity int, now time.Time) string {
+var (
+	errFrontRowFull  = errors.New("the front row is full")
+	errFrontRowSeats = fmt.Errorf("one address may hold %d front-row seats", frontRowSeatsPerIP)
+)
+
+// take gives the client at ip a seat in room. It fails when all capacity
+// seats are taken, or ip already holds frontRowSeatsPerIP of them.
+func (f *frontRow) take(room, ip string, capacity int, now time.Time) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sweep(now)
 	if f.taken[room] >= capacity {
-		return ""
+		return "", errFrontRowFull
+	}
+	key := [2]string{room, ip}
+	if f.held[key] >= frontRowSeatsPerIP {
+		return "", errFrontRowSeats
 	}
 	id := rand.Text()
-	f.seats[id] = seat{room: room, expires: now.Add(frontRowLease)}
+	f.seats[id] = seat{room: room, ip: ip, expires: now.Add(frontRowLease)}
 	f.taken[room]++
-	return id
+	f.held[key]++
+	return id, nil
 }
 
 // renew extends a seat's lease; false when it has expired or never was.
@@ -194,9 +216,9 @@ func (s *Service) takeFrontRowSeat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "this stream has no live stage")
 		return
 	}
-	id := s.frontRow.take(room, s.cfg.Stage.FrontRowSeats, now)
-	if id == "" {
-		writeError(w, http.StatusConflict, "the front row is full")
+	id, err := s.frontRow.take(room, s.clientIP(r), s.cfg.Stage.FrontRowSeats, now)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 	expires := now.Add(stageTokenTTL)
