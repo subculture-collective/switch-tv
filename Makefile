@@ -5,7 +5,7 @@ TRANSCODE_STREAMS ?= live.hang
 # Streams to serve as LL-HLS too, marked the same way.
 HLS_STREAMS ?= $(TRANSCODE_STREAMS)
 
-.PHONY: dev ingest chat control transcode packager check check-rust check-go check-transcode check-web e2e e2e-transcode load-chat fmt
+.PHONY: dev ingest chat control transcode packager check check-rust check-go check-transcode check-web check-load e2e e2e-transcode load load-chat fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -42,7 +42,7 @@ packager:
 	scripts/install-mediamtx.sh
 	services/packager/packager.sh $(HLS_STREAMS)
 
-check: check-rust check-go check-transcode check-web
+check: check-rust check-go check-transcode check-web check-load
 
 check-rust:
 	cd services && cargo fmt --all --check
@@ -62,6 +62,13 @@ check-web: $(web_deps)
 	cd web && npm run lint
 	cd web && npm test
 
+check-load: $(web_deps)
+	cd web && npx --no-install biome ci ../tools/load
+	node --test tools/load/load.test.mjs
+	cd tools/load/viewer && cargo fmt --check
+	cd tools/load/viewer && cargo clippy --all-targets --locked -- -D warnings
+	cd tools/load/viewer && cargo test --locked
+
 e2e: $(web_deps)
 	scripts/install-moq.sh
 	scripts/install-mediamtx.sh
@@ -71,6 +78,15 @@ e2e: $(web_deps)
 	cd web && npm run e2e
 
 # 50 chat messages a second to 1,000 connections for a minute. See deploy/chat/README.md.
+# Synthetic viewers on a local stack of its own, with a report. See tools/load/README.md.
+LOAD_ARGS ?=
+load: $(web_deps)
+	scripts/install-moq.sh
+	scripts/install-mediamtx.sh
+	cd web && npx --no-install playwright install chromium
+	cd tools/load/viewer && cargo build --release --locked
+	node tools/load/load.mjs $(LOAD_ARGS)
+
 load-chat:
 	scripts/install-chat.sh
 	cd control && CHAT_LOAD=1 go test -count=1 -run '^TestLoad$$' -v ./chat
@@ -82,5 +98,6 @@ e2e-transcode:
 
 fmt: $(web_deps)
 	cd services && cargo fmt --all
+	cd tools/load/viewer && cargo fmt
 	cd control && gofmt -w .
-	cd web && npm run format
+	cd web && npm run format && npx --no-install biome check --write ../tools/load
