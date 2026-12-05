@@ -50,6 +50,9 @@
           <button type="submit">Set slow mode</button>
         </form>
         <p>
+          <label><input id="hold-links" type="checkbox" /> Hold messages with links for review</label>
+        </p>
+        <p>
           <label>Time-out length
             <select id="timeout-length">
               <option value="60">1 minute</option>
@@ -59,6 +62,9 @@
             </select>
           </label>
         </p>
+        <h3>Held for review</h3>
+        <ul id="queue" aria-label="Held for review"></ul>
+        <h3>Messages</h3>
         <ul id="messages" aria-label="Messages"></ul>
       </section>
       <section id="user" aria-labelledby="user-title" hidden>

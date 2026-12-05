@@ -23,10 +23,11 @@ const (
 // Event is a moderator action. It is published on the channel it applies to at
 // once, and its Type tells it apart from a batch of messages.
 type Event struct {
-	// Type is "delete", "timeout", "ban", "unban" or "slow".
+	// Type is "delete", "timeout", "ban", "unban", "slow", "approve", "reject"
+	// or "links".
 	Type    string `json:"type"`
 	Channel string `json:"channel"`
-	// ID is the deleted message.
+	// ID is the deleted, approved or rejected message.
 	ID string `json:"id,omitempty"`
 	// UserID is who was timed out, banned or unbanned, or whose message was
 	// deleted if the service still had it.
@@ -35,6 +36,8 @@ type Event struct {
 	UntilMS int64 `json:"until_ms,omitempty"`
 	// SlowSeconds is the channel's new slow mode interval; 0 turns it off.
 	SlowSeconds *int `json:"slow_seconds,omitempty"`
+	// HoldLinks is whether the channel now holds messages with links for review.
+	HoldLinks *bool `json:"hold_links,omitempty"`
 	// AtMS is when the chat service received the action, in Unix milliseconds.
 	AtMS int64 `json:"at_ms"`
 }
@@ -52,6 +55,8 @@ type moderation struct {
 	ID      string `json:"id"`
 	UserID  string `json:"user_id"`
 	Seconds int    `json:"seconds"`
+	// Hold turns the channel's link rule on or off.
+	Hold *bool `json:"hold"`
 	// Before asks for the page of the audit log before this entry.
 	Before uint64 `json:"before"`
 }
@@ -73,6 +78,10 @@ func (s *Service) moderate(ctx context.Context, action string, by caller, args m
 		err = s.delete(ctx, stream, args, &done)
 	case "slow":
 		err = s.setSlowMode(ctx, stream, args.Seconds, &done.Event)
+	case "links":
+		err = s.setLinkRule(ctx, stream, args.Hold, &done.Event)
+	case "approve", "reject":
+		err = s.decide(ctx, stream, args, &done)
 	default:
 		err = s.restrict(ctx, stream, by, args, at, &done)
 	}

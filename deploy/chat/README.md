@@ -11,7 +11,8 @@ client ⇄ Centrifugo gateway ── send, history, moderation (HTTP proxy) ─�
               │                                                               │
         (live only)       JetStream: messages and deletions (history) ◄───────┤
                           JetStream: each user's messages, audit log ◄────────┤
-                          JetStream key-value: bans, time-outs, slow mode ◄───┘
+                          JetStream key-value: bans, time-outs, slow mode,  ◄─┘
+                            link rules, messages held for review
 ```
 
 Every message passes the chat service's checks before anyone else sees it. The
@@ -88,15 +89,17 @@ against `ws://<gateway>/connection/websocket`.
 2. Subscribe to `chat:<stream>`, for example `chat:test.hang`. A stream name is
    up to 100 characters: words of letters, digits, `_` and `-`, joined by dots.
 3. Once subscribed, call `chat:history` with `{"channel": "chat:test.hang"}`. The
-   reply is `{"messages": [...], "deleted": [...]}`: the channel's last 50
-   messages from the past 24 hours, oldest first, and the IDs of up to 500
-   messages deleted in that time. Call it again after a reconnect, and remove
-   the deleted ones from the screen. A message can arrive both live and in
-   history, so drop repeats by `id`.
+   reply is `{"messages": [...], "deleted": [...], "pending": [...]}`: the
+   channel's last 50 messages from the past 24 hours, oldest first, the IDs of
+   up to 500 messages deleted or rejected in that time, and the caller's own
+   messages that [wait for review](#held-for-review). Call it again after a
+   reconnect, and remove the deleted ones from the screen. A message can arrive
+   both live and in history, so drop repeats by `id`.
 4. Send with `chat:send` and `{"channel": "chat:test.hang", "text": "hi"}`. Text
    is one line of 1 to 500 characters. The reply is the stored message; show it
-   from there, as a busy channel's batch may leave it out. Clients cannot publish
-   to a channel directly.
+   from there, as a busy channel's batch may leave it out. If the reply has
+   `"pending": true`, the message waits for review and nobody else has it yet.
+   Clients cannot publish to a channel directly.
 
 A publication on the channel has a `type`: `batch`, or a
 [moderator's action](#moderation). A batch:
@@ -121,7 +124,7 @@ to `chat:send`:
 ```
 
 `received_at_ms` is when the chat service received the message, in Unix
-milliseconds. The watch page holds each message until the video frame of that
+milliseconds. A held message keeps it when a moderator approves it. The watch page holds each message until the video frame of that
 moment is on screen ([web/chat](../../web/chat/README.md#in-step-with-the-video)).
 
 A refused call gets an error that only the caller sees, with a reason to show:
@@ -131,6 +134,7 @@ A refused call gets an error that only the caller sees, with a reason to show:
 | 400 | Invalid channel, text or argument |
 | 401 | Guests cannot send |
 | 403 | Only moderators can do that |
+| 404 | No such message is waiting for review |
 | 422 | The message contains a blocked term |
 | 423 | Banned from the channel, or timed out |
 | 429 | Rate limit or slow mode; the reason says how long to wait |
@@ -164,6 +168,9 @@ channel.
 | `chat:ban` | `user_id` | The user cannot send in the channel | `ban`, `user_id` |
 | `chat:unban` | `user_id` | Lifts a ban and a time-out | `unban`, `user_id` |
 | `chat:slow` | `seconds` (0 to 600; 0 is off) | Everyone but moderators waits that long between messages in the channel | `slow`, `slow_seconds` |
+| `chat:links` | `hold` (`true` or `false`) | Holds, or stops holding, messages with links for review | `links`, `hold_links` |
+| `chat:approve` | `id` | Sends a held message to everyone | `approve`, `id`, `user_id` |
+| `chat:reject` | `id` | Drops a held message; history lists it as deleted | `reject`, `id`, `user_id` |
 
 Every action has `channel` and `at_ms` too. Each one is written to the
 [audit log](#audit-log) and to the service's log, with the moderator's and the
@@ -182,6 +189,8 @@ Limits, in the order a message meets them:
    punctuation, full-width and other compatibility letters, and invisible
    characters. Look-alike letters from other alphabets get past it.
 4. **Slow mode**, which moderators skip.
+5. **Review**: the link rule, then the classifier. Moderators skip both. See
+   [Held for review](#held-for-review).
 
 Bans, time-outs and slow mode are kept in NATS and survive restarts. The rate
 limit and the last send times for slow mode are kept in the chat service's
@@ -190,6 +199,34 @@ memory, so each instance counts on its own.
 A deleted message is erased from the logs, and clients remove it, but whoever
 received it may keep a copy.
 
+### Held for review
+
+A message is held instead of sent when:
+
+- the channel holds links (`chat:links`) and the message has one: a URL, a
+  `www.` address or a host name such as `example.com`. Full-width letters and
+  invisible characters do not hide a link. A spaced-out one (`example . com`)
+  gets past, and some ordinary words joined by a dot, such as `node.js`, are
+  held.
+- a classifier scores it above the hold score. The chat service takes any Go
+  value with a `Score(ctx, message)` method (`chat.Config.Classifier`); chatd
+  runs without one. If the classifier returns an error, or no score within the
+  timeout (200 ms by default), the message is sent, and
+  `switchtv_chat_classified_total{result="failed"}` counts it. The hold score is
+  0.8 by default.
+
+The sender gets the message back with `"pending": true`, and in the `pending`
+list of `chat:history` until a moderator decides. Nobody else gets it, live or in
+history, and it is not in the sender's messages that `chat:user` lists.
+
+A held message waits in the key-value bucket `CHAT_PENDING` for up to 24 hours,
+then is dropped. When a moderator approves it, it goes out in the next batch
+with its original `received_at_ms`, so clients place it where it was sent. The
+watch page shows it at once, as the video has passed that time. When a
+moderator rejects it, the service records it as deleted and publishes `reject`;
+the sender's screen drops it. Only one decision counts: a second moderator gets
+404. Both decisions go to the audit log, against the sender.
+
 ## Moderator console
 
 `/moderate.html?broadcast=NAME` is the moderators' page for one stream's chat
@@ -197,13 +234,17 @@ received it may keep a copy.
 messages as they arrive, without holding them for the video. Each message has a
 Delete button, and its sender's name opens that user's recent messages and the
 actions against them, with Time out, Ban and Unban for this channel. A form sets
-slow mode. Admins also see the audit log, newest first, with an Older button.
+slow mode, and a checkbox the link rule. Messages held for review are listed
+with Approve and Reject; the list is read every 3 seconds, because viewers are
+not told that a message was held. Admins also see the audit log, newest first,
+with an Older button.
 
 The page asks controld for the signed-in user's role and shows nothing to other
 roles. The chat service checks the role again on every call:
 
 | Call | Arguments | Who | Reply |
 |---|---|---|---|
+| `chat:pending` | none | moderators and admins | `messages`: the channel's held messages, oldest first, each with `reason` (`link` or `classifier`) and `score` if the classifier held it; `hold_links`: whether the link rule is on |
 | `chat:user` | `user_id` | moderators and admins | `user_id`; `messages`: the user's last 50 in any channel from the past 24 hours, newest first; `actions`: the last 50 actions against them, newest first |
 | `chat:audit` | `before`, optional | admins | `actions`: 100 entries of the audit log, newest first, all older than `before` if given; `before`: the value for the next older page, missing on the last |
 
@@ -253,12 +294,16 @@ release binaries and checks their SHA-256 sums.
 the chat service and two gateways with this directory's `centrifugo.json`, and
 WebSocket clients on both. They check that messages cross between the gateways
 within 500 ms, carry the receive time, and come back as history; each moderator
-action and limit; what the console reads; and batching and sampling in a busy channel. They use free ports, or four from `CHAT_TEST_PORT`
+action and limit; what the console reads; holding, approving and rejecting
+messages, and a classifier that holds, fails or does not answer; and batching
+and sampling in a busy channel. They use free ports, or four from `CHAT_TEST_PORT`
 up. `make e2e` signs up accounts and repeats the two-browser case, a guest and a
 deletion on the chat page, with the chat stack on ports 4499–4501
 (`E2E_CHAT_PORT`). Its console test takes each action from the console, checks
 that viewers cannot open it or call its methods, and reads the audit log as an
-admin ([moderate.spec.ts](../../web/e2e/moderate.spec.ts)).
+admin. A second console test turns the link rule on, checks that only the
+sender sees a held message, also after a reload, and approves and rejects one
+([moderate.spec.ts](../../web/e2e/moderate.spec.ts)).
 
 ## Before this leaves a development machine
 
