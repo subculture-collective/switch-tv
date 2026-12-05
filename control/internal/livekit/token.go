@@ -24,7 +24,7 @@ const (
 	// Guest came in on an invite: camera and microphone only.
 	Guest Role = "guest"
 	// Compositor watches every guest, unseen, and mixes them into the program
-	// feed (#66). Nothing issues it yet.
+	// feed (#66). controld issues it to the mixer on its internal API.
 	Compositor Role = "compositor"
 	// FrontRow watches the room directly, unseen, for the lowest delay: a
 	// viewer in a front-row seat (#89).

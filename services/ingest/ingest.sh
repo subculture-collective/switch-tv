@@ -7,10 +7,14 @@
 # them when any one exits or on Ctrl-C. Streamer settings and limits:
 # services/ingest/README.md.
 #
-# Usage: ingest.sh [broadcast:srt-port:whip-port[:rtmp-port] ...]
+# Usage: ingest.sh [broadcast:srt-port:whip-port[:rtmp-port[:mix-port]] ...]
 #        default live.hang:4481:4482:4479
 # The SRT port is UDP. The WHIP port is TCP for HTTP and UDP for media. The RTMP
-# port is TCP; a stream without one takes no RTMP.
+# port is TCP; a stream without one takes no RTMP. The mix port takes the Stage
+# mix over WHIP (TCP and UDP) from services/mixer, on 127.0.0.1 only and without
+# a key, and publishes it as the same broadcast, which takes over from the
+# streamer's own feed until the mix ends (README.md#the-stage-mix). Leave the RTMP
+# port empty for a mix port without RTMP: alice.hang:4601:4602::4605.
 #
 # Environment (all optional):
 #   RELAY_URL           relay to publish to            default http://127.0.0.1:4480
@@ -52,8 +56,8 @@ fi
 streams=("$@")
 ((${#streams[@]})) || streams=(live.hang:4481:4482:4479)
 for stream in "${streams[@]}"; do
-  [[ "$stream" =~ ^[^:]+\.hang:[0-9]+:[0-9]+(:[0-9]+)?$ ]] || {
-    echo "ingest: want <name>.hang:<srt-port>:<whip-port>[:<rtmp-port>], got '$stream'" >&2
+  [[ "$stream" =~ ^[^:]+\.hang:[0-9]+:[0-9]+(:[0-9]*(:[0-9]+)?)?$ ]] || {
+    echo "ingest: want <name>.hang:<srt-port>:<whip-port>[:<rtmp-port>[:<mix-port>]], got '$stream'" >&2
     exit 2
   }
 done
@@ -84,8 +88,11 @@ trap 'exit 130' INT TERM HUP
 # straight to its listener on the public address.
 # `--linger 0s` retracts a broadcast as soon as its stream ends. By default the
 # importer keeps it announced for 30 s, and the directory would show it as live.
+# ingestd takes the public ports only; the mix listener has none.
+gateway=()
 for stream in "${streams[@]}"; do
-  IFS=: read -r name srt_port whip_port rtmp_port <<<"$stream"
+  IFS=: read -r name srt_port whip_port rtmp_port mix_port <<<"$stream"
+  gateway+=("$name:$srt_port:$whip_port${rtmp_port:+:$rtmp_port}")
 
   # A token in the environment stays out of the process list. The CLI keeps one
   # token for its whole run, so it lasts RELAY_PUBLISH_TTL (README.md).
@@ -109,33 +116,49 @@ for stream in "${streams[@]}"; do
       import --linger 0s rtmp --listen "$backend:$rtmp_port" &
     pids+=("$!")
   fi
+
+  # The Stage mix publishes the same broadcast. The relay serves the newest
+  # publisher of a name and falls back to the one before when it ends, so the
+  # mix replaces the streamer's own feed while it runs.
+  if [[ -n "$mix_port" ]]; then
+    env "${token[@]}" "$moq" --connect "$relay_url" --broadcast "$name" \
+      import --linger 0s webrtc --listen "127.0.0.1:$mix_port" --udp-bind "127.0.0.1:$mix_port" &
+    pids+=("$!")
+  fi
 done
 
 # Opens the public ports only once the listeners are up.
-for stream in "${streams[@]}"; do
-  IFS=: read -r name srt_port whip_port rtmp_port <<<"$stream"
-  for port in "$whip_port" $rtmp_port; do
-    for _ in $(seq 100); do
-      listening "$backend" "$port" && break
-      sleep 0.1
-    done
-    listening "$backend" "$port" || {
-      echo "ingest: the $name listener on port $port did not start" >&2
-      exit 1
-    }
+wait_listening() {
+  for _ in $(seq 100); do
+    listening "$1" "$2" && return
+    sleep 0.1
   done
+  echo "ingest: the $3 listener on port $2 did not start" >&2
+  exit 1
+}
+for stream in "${streams[@]}"; do
+  IFS=: read -r name srt_port whip_port rtmp_port mix_port <<<"$stream"
+  for port in "$whip_port" $rtmp_port; do
+    wait_listening "$backend" "$port" "$name"
+  done
+  if [[ -n "$mix_port" ]]; then
+    wait_listening 127.0.0.1 "$mix_port" "$name mix"
+  fi
 done
 
-"$ingestd" -auth "$auth" -bind "$bind" -backend "$backend" "${cors[@]}" "${metrics[@]}" "${streams[@]}" &
+"$ingestd" -auth "$auth" -bind "$bind" -backend "$backend" "${cors[@]}" "${metrics[@]}" "${gateway[@]}" &
 pids+=("$!")
 
 key="<stream key>"
 [[ "$auth" == off ]] && key="any"
 for stream in "${streams[@]}"; do
-  IFS=: read -r name srt_port whip_port rtmp_port <<<"$stream"
+  IFS=: read -r name srt_port whip_port rtmp_port mix_port <<<"$stream"
   echo "ingest: $name  SRT srt://$bind:$srt_port?streamid=$key  WHIP http://$bind:$whip_port/$name (bearer token: $key)"
   if [[ -n "$rtmp_port" ]]; then
     echo "ingest: $name  RTMP rtmp://$bind:$rtmp_port/live (stream key: $key)"
+  fi
+  if [[ -n "$mix_port" ]]; then
+    echo "ingest: $name  Stage mix http://127.0.0.1:$mix_port/$name (no key; loopback only)"
   fi
 done
 

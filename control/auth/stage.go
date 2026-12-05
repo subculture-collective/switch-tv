@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -109,6 +110,27 @@ func (s *Service) openStage(w http.ResponseWriter, r *http.Request) {
 	}
 	u := UserFrom(r.Context())
 	s.stageToken(w, stageRoom(u.Name), livekit.Participant{Identity: "user-" + u.ID, Name: u.Name, Role: livekit.Streamer})
+}
+
+// roomPattern is a stage room's name: a display name in lower case.
+var roomPattern = regexp.MustCompile(`^[a-z0-9_]{3,25}$`)
+
+// compositorToken gives the mixer (services/mixer) a token that joins a room
+// unseen and subscribes to everyone in it, so it can mix the room into the
+// stream's program feed (#66). It is on the internal API only. Every token has
+// the same identity, so a restarted compositor replaces the one before it.
+func (s *Service) compositorToken(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Room string `json:"room"`
+	}
+	if !decode(w, r, &req) || !s.stageReady(w) {
+		return
+	}
+	if !roomPattern.MatchString(req.Room) {
+		writeError(w, http.StatusBadRequest, "room needs 3 to 25 lower-case letters, digits or underscores")
+		return
+	}
+	s.stageToken(w, req.Room, livekit.Participant{Identity: "compositor", Name: "mix", Role: livekit.Compositor})
 }
 
 // newStageInvite makes an invite link to the streamer's room. The body may set

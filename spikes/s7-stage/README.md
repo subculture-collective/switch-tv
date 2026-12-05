@@ -16,7 +16,7 @@ There is no "WHIP output from the room" in LiveKit itself. Egress sends RTMP, SR
 What phase 2 issues inherit:
 
 - #62 runs `livekit-server` with [livekit.yaml](livekit.yaml)'s interface and IP filters set to the LAN address. Ports are under [What running LiveKit costs](#what-running-livekit-costs).
-- #66 builds the compositor from [page/main.ts](page/main.ts) (`role=compositor`) and runs one headless Chromium per live room. Before it, add [moq-webrtc-keyframe.patch](moq-webrtc-keyframe.patch) to `scripts/install-moq.sh` and offer it upstream to moq-dev; see [Cold joins](#cold-joins).
+- #66 builds the compositor from [page/main.ts](page/main.ts) (`role=compositor`) and runs one headless Chromium per live room. Before it, add [moq-webrtc-keyframe.patch](../../scripts/moq-webrtc-keyframe.patch) to `scripts/install-moq.sh` and offer it upstream to moq-dev; see [Cold joins](#cold-joins).
 
 ## Results
 
@@ -76,7 +76,7 @@ After each run's window, ten fresh viewers joined one after another, 0.7–2 s a
 | Path                                                                            | First frame after navigation | Age of first frame                    | Live after navigation |
 | ------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------- | --------------------- |
 | Browser compositor, pinned ingest                                               | 98–123 ms                    | 18.0–32.0 s, growing with each viewer | 349–530 ms            |
-| Browser compositor, ingest with [the keyframe patch](moq-webrtc-keyframe.patch) | 95–120 ms                    | 103–187 ms (one 856 ms)               | 98–123 ms             |
+| Browser compositor, ingest with [the keyframe patch](../../scripts/moq-webrtc-keyframe.patch) | 95–120 ms                    | 103–187 ms (one 856 ms)               | 98–123 ms             |
 | Egress                                                                          | 126–167 ms                   | 1.5–2.3 s                             | 135–238 ms            |
 | GStreamer over SRT                                                              | 94–115 ms                    | 455–939 ms                            | 105–120 ms            |
 

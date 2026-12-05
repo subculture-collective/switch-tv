@@ -21,6 +21,9 @@ const hlsPort = port("E2E_HLS_PORT", controlPort + 8);
 const rtmpPort = port("E2E_RTMP_PORT", controlPort + 15);
 // Two ports from here up: LiveKit's signalling (TCP) and its WebRTC media (UDP), for stage.spec.ts.
 const stagePort = port("E2E_STAGE_PORT", controlPort + 16);
+// Three ports from here up, for mix.spec.ts: the SRT and WHIP ports of the stream it mixes a
+// Stage room into, and that stream's mix port (TCP and UDP).
+const mixPort = port("E2E_MIX_PORT", controlPort + 18);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
@@ -94,6 +97,15 @@ export const streams = {
   srtOther: stream("srt-other.hang", 1),
   whip: stream("whip.hang", 2),
   clock: stream("clock.hang", 3),
+};
+
+// The stream mix.spec.ts mixes a Stage room into: the streamer's own feed comes over SRT,
+// and services/mixer sends the mix to its mix port.
+export const mixed = {
+  name: "mixed.hang",
+  spec: `mixed.hang:${mixPort}:${mixPort + 1}::${mixPort + 2}`,
+  srtUrl: `srt://127.0.0.1:${mixPort}?mode=caller&latency=120000&streamid=mixed.hang`,
+  mixPort: mixPort + 2,
 };
 
 // The other streams are served without keys. These check them against the control plane, and

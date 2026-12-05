@@ -84,6 +84,10 @@ sudo ufw delete allow proto tcp from 10.0.0.0/24 to 10.0.0.50 port 7881
 
 On Almaz, restore `Caddyfile.before-switch-stage-<timestamp>`, delete `sites/stage.Caddyfile` and reload Caddy. Remove `stage.subcult.tv` from the tunnel. `/etc/switch-tv/stage` can stay; it holds only the config and the key.
 
+## The mix
+
+While guests are on camera, [services/mixer](../../services/mixer/README.md) mixes the room into the stream's broadcast through a mix port on the ingest; the streamer's own feed returns when they leave (#66). It is not installed on Kvant yet: it needs a unit for the mixer and a built web app that serves `compositor.html`.
+
 ## Run locally
 
 `make stage` runs LiveKit on `127.0.0.1:4473` (signalling) and 4474 (UDP media) with the development key `devkey` and the secret from `scripts/stage-secret.sh`. `make control` gives controld the same key and `LIVEKIT_URL=ws://127.0.0.1:4473`. With `make dev` running too, open <http://localhost:5180/stage.html> as a streamer.

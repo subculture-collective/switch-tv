@@ -47,7 +47,7 @@ jobs:
           path: |
             .tools/bin
             .tools/moq-rev
-          key: moq-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-moq.sh', 'scripts/moq-srt-send-time.patch') }}
+          key: moq-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-moq.sh', 'scripts/moq-*.patch') }}
       - name: Build the pinned moq and moq-relay
         run: scripts/install-moq.sh
       - name: Restore the embedded Postgres binaries

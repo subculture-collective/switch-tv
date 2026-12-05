@@ -153,7 +153,7 @@ protocol. One `ingestd` serves the public ports of all of them:
 make ingest STREAMS="alice.hang:4601:4602:4603 bob.hang:4611:4612"
 ```
 
-The format is `<name>.hang:<srt-port>:<whip-port>[:<rtmp-port>]`. The SRT port
+The format is `<name>.hang:<srt-port>:<whip-port>[:<rtmp-port>[:<mix-port>]]`. The SRT port
 is UDP; the WHIP port is TCP for HTTP and UDP for media; the RTMP port is TCP. A
 stream without an RTMP port, like `bob.hang` here, takes no RTMP.
 
@@ -162,6 +162,28 @@ Separate processes keep one stream's fault away from the others and need no
 router. The script still stops every listener when one exits, so a port clash or
 a crash is loud; the caller restarts it. Routing many streams through one public
 port by key would need listeners started on demand (see [Limits](#stream-keys)).
+
+## The Stage mix
+
+A stream can take a Stage mix ([services/mixer](../mixer/README.md)) on a fifth
+port: `<name>.hang:<srt-port>:<whip-port>:<rtmp-port>:<mix-port>`, with the RTMP
+port left empty for none (`alice.hang:4601:4602::4605`). That port runs one more
+`moq import webrtc` listener, on 127.0.0.1 for both HTTP and media and without a
+key, which publishes the same broadcast as the streamer's own feed. `ingestd` does
+not proxy it.
+
+The relay serves the newest publisher of a name and falls back to the one before
+when it ends. So while the mixer has a WHIP session open, viewers of `<name>.hang`
+see the mix. When the mixer ends the session with `DELETE`, they see the
+streamer's feed again, which kept publishing all along. The mixer README has the
+measurements.
+
+The pinned build asks a WHIP publisher for a keyframe when a video line has gone
+1 s without one ([scripts/moq-webrtc-keyframe.patch](../../scripts/moq-webrtc-keyframe.patch)).
+Chrome keys only when asked, so without it late viewers of the mix would start
+from its first frame. The patch applies to every WHIP stream, so it also gives a
+browser streamer 1 s groups. OBS, which keys on its own schedule, was not tried
+with it.
 
 ## When a stream ends
 

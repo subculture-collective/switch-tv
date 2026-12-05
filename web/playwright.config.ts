@@ -6,6 +6,7 @@ import {
   frontRowSeats,
   keyed,
   listed,
+  mixed,
   ports,
   relayAuth,
   relayToken,
@@ -18,8 +19,10 @@ import {
 ensureRelayKey();
 
 // SIGTERM lets the scripts stop their children; the default SIGKILL would orphan them.
+// Chromium's fake camera and microphone, for the Stage guests.
+const fakeMedia = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"];
 const gracefulShutdown = { signal: "SIGTERM", timeout: 10_000 } as const;
-const ingestStreams = Object.values(streams);
+const ingestStreams = [...Object.values(streams), mixed];
 
 export default defineConfig({
   testDir: "e2e",
@@ -34,6 +37,7 @@ export default defineConfig({
         "wallclock.spec.ts",
         "stage.spec.ts",
         "frontrow.spec.ts",
+        "mix.spec.ts",
       ],
     },
     // Every copy publishes to the one clock stream, so `--repeat-each` must not run two at once.
@@ -51,11 +55,14 @@ export default defineConfig({
       name: "stage",
       testMatch: ["stage.spec.ts", "frontrow.spec.ts"],
       dependencies: ["llhls"],
-      use: {
-        launchOptions: {
-          args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-        },
-      },
+      use: { launchOptions: { args: fakeMedia } },
+    },
+    // Two guests, the compositor's browser and two viewers, after the stage test.
+    {
+      name: "mix",
+      testMatch: "mix.spec.ts",
+      dependencies: ["stage"],
+      use: { launchOptions: { args: fakeMedia } },
     },
   ],
   webServer: [

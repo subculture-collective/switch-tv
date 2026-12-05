@@ -4,8 +4,11 @@ STREAMS ?= live.hang:4481:4482:4479
 TRANSCODE_STREAMS ?= live.hang
 # Streams to serve as LL-HLS too, marked the same way.
 HLS_STREAMS ?= $(TRANSCODE_STREAMS)
+# Streams whose Stage room is mixed in, as <name>.hang:<mix-port>; give the same
+# mix port as the fifth field in STREAMS.
+MIX_STREAMS ?= live.hang:4478
 
-.PHONY: dev ingest chat control stage transcode packager check check-rust check-go check-transcode check-web check-load e2e e2e-transcode load load-chat probe-alert fmt
+.PHONY: dev ingest chat control stage mix transcode packager check check-rust check-go check-transcode check-mixer check-web check-load e2e e2e-transcode load load-chat probe-alert fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -36,6 +39,11 @@ stage:
 	scripts/install-livekit.sh
 	deploy/stage/dev.sh
 
+# The Stage mix into each stream's broadcast. See services/mixer/README.md.
+mix: $(web_deps)
+	cd web && npx --no-install playwright install chromium
+	node services/mixer/mixer.mjs $(MIX_STREAMS)
+
 # Rendition ladders on the same relay. See services/transcode/README.md.
 transcode:
 	scripts/install-moq.sh
@@ -47,7 +55,7 @@ packager:
 	scripts/install-mediamtx.sh
 	services/packager/packager.sh $(HLS_STREAMS)
 
-check: check-rust check-go check-transcode check-web check-load
+check: check-rust check-go check-transcode check-mixer check-web check-load
 
 check-rust:
 	cd services && cargo fmt --all --check
@@ -65,6 +73,10 @@ check-go:
 
 check-transcode:
 	node --test services/transcode/transcode.test.mjs
+
+check-mixer: $(web_deps)
+	cd web && npx --no-install biome ci ../services/mixer
+	node --test services/mixer/mixer.test.mjs
 
 check-web: $(web_deps)
 	cd web && npm run lint
