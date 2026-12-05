@@ -54,6 +54,7 @@ const (
 	codeBadRequest = 400
 	codeSignIn     = 401
 	codeForbidden  = 403
+	codeNotFound   = 404
 	codeBlocked    = 422
 	codeRestricted = 423 // banned or timed out
 	codeTooFast    = 429 // rate limit or slow mode
@@ -98,11 +99,14 @@ func (s *Service) rpc(w http.ResponseWriter, r *http.Request) {
 	case "chat:send":
 		data, err = s.send(r.Context(), req.Data.Channel, from, req.Data.Text, receivedAt)
 	case "chat:history":
-		data, err = s.recent(r.Context(), req.Data.Channel)
-	case "chat:delete", "chat:timeout", "chat:ban", "chat:unban", "chat:slow":
+		data, err = s.recent(r.Context(), req.Data.Channel, from)
+	case "chat:delete", "chat:timeout", "chat:ban", "chat:unban", "chat:slow",
+		"chat:approve", "chat:reject", "chat:links":
 		data, err = s.moderate(r.Context(), strings.TrimPrefix(req.Method, channelPrefix), from, req.Data.moderation, receivedAt)
 	case "chat:user":
 		data, err = s.userHistory(r.Context(), from, req.Data.UserID)
+	case "chat:pending":
+		data, err = s.review(r.Context(), req.Data.Channel, from)
 	case "chat:audit":
 		data, err = s.auditLog(r.Context(), from, req.Data.Before)
 	default:

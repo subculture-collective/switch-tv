@@ -144,3 +144,79 @@ test("moderators act from the console, and admins read the audit log", async ({ 
 
   for (const page of [alice, bob, guest, mod, boss]) await page.context().close();
 });
+
+test("held messages wait for a moderator, and only their sender sees them", async ({ browser }) => {
+  const run = unique();
+  const broadcast = `held-${run}.hang`;
+  const channel = `chat:${broadcast}`;
+  const [aliceName, bobName, modName] = ["alice", "bob", "mod"].map((who) => `${who}_${run}`);
+  const alice = await account(browser, aliceName);
+  const bob = await account(browser, bobName);
+  const mod = await account(browser, modName, "moderator");
+
+  await mod.goto(`${control.webUrl}/moderate.html?broadcast=${broadcast}`);
+  await expect(mod.getByRole("status")).toHaveText(`moderating ${channel} as ${modName}`);
+  const holdLinks = mod.getByLabel("Hold messages with links for review");
+  await expect(holdLinks).not.toBeChecked();
+  await holdLinks.check();
+  await expect(mod.getByRole("status")).toHaveText("done: links");
+
+  await join(alice, broadcast, aliceName);
+  await join(bob, broadcast, bobName);
+  await send(alice, "first");
+  await send(alice, "deal at example.com/x");
+  await send(bob, "after");
+  const theirs = bob.getByRole("listitem");
+  const own = alice.getByRole("listitem");
+  await expect(theirs).toHaveText([new RegExp(`${aliceName}: first$`), /: after$/]);
+  await expect(own).toHaveText([
+    /: first$/,
+    /: deal at example.com\/x \(waiting for review\)$/,
+    /: after$/,
+  ]);
+  // It is still pending for its sender after a reload.
+  await join(alice, broadcast, aliceName);
+  await expect(own).toHaveText([/: first$/, /\(waiting for review\)$/, /: after$/]);
+
+  // Approved, it takes its place by the time it was sent.
+  const queue = mod.getByRole("list", { name: "Held for review" }).getByRole("listitem");
+  await expect(queue).toHaveText([new RegExp(`${aliceName}: deal at example.com/x \\(link\\)`)]);
+  await queue.getByRole("button", { name: "Approve" }).click();
+  await expect(queue).toHaveCount(0);
+  for (const page of [alice, bob]) {
+    await expect(page.getByRole("listitem")).toHaveText([
+      /: first$/,
+      new RegExp(`${aliceName}: deal at example.com/x$`),
+      /: after$/,
+    ]);
+  }
+
+  // Rejected, it leaves its sender's screen and reaches no one else.
+  await send(alice, "and bad.example too");
+  await expect(own.last()).toHaveText(/: and bad.example too \(waiting for review\)$/);
+  await expect(queue).toHaveText([/: and bad.example too \(link\)/]);
+  await queue.getByRole("button", { name: "Reject" }).click();
+  await expect(queue).toHaveCount(0);
+  await expect(own).toHaveCount(3);
+  await send(bob, "still here");
+  for (const page of [alice, bob]) {
+    await expect(page.getByRole("listitem")).toHaveText([
+      /: first$/,
+      /: deal at example.com\/x$/,
+      /: after$/,
+      /: still here$/,
+    ]);
+  }
+
+  // Both decisions are among the actions against alice.
+  const messages = mod.getByRole("list", { name: "Messages", exact: true }).getByRole("listitem");
+  await messages.first().getByRole("button", { name: aliceName }).click();
+  await expect(
+    mod.getByRole("list", { name: "Actions against them" }).getByRole("listitem"),
+  ).toHaveText([
+    new RegExp(`${modName} rejected a message from ${aliceName} in ${channel}$`),
+    new RegExp(`${modName} approved a message from ${aliceName} in ${channel}$`),
+  ]);
+
+  for (const page of [alice, bob, mod]) await page.context().close();
+});
