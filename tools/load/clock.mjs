@@ -1,9 +1,9 @@
 // How far a stream's capture clock is from the clock burned into its pictures.
 //
-// Headless viewers can only date media by the catalog's clock, which a publisher
-// places somewhat after the picture was drawn (#100). The difference is measured
-// by decoding the pictures themselves, and taken off the headless latencies, so
-// that they start where the browsers' do.
+// Headless viewers can only date media by the catalog's clock, which `moq import
+// ts` places somewhat after the picture was drawn, differently each session. The
+// difference is measured by decoding the pictures themselves, and taken off the
+// headless latencies, so that they start where the browsers' do.
 import { spawnSync } from "node:child_process";
 import { catalog, subscribe } from "../../services/transcode/subscribe.mjs";
 import { readBarcode, sinceBurned } from "../../web/e2e/burned.ts";

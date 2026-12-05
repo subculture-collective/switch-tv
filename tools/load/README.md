@@ -79,8 +79,10 @@ Only the measured window counts, which starts 5 s after the last viewer did.
 | Errors        | Failed sessions, subscriptions and requests                                             | Player and hls.js errors, fatal or not                          |
 
 Headless viewers know a picture's age only from the catalog clock (MoQ) or the
-playlist dates taken from it (LL-HLS), which run ahead of the picture by tens of
-milliseconds ([#100](https://github.com/subculture-collective/switch-tv/issues/100)).
+playlist dates taken from it (LL-HLS). Through `moq import ts`, which the test
+publishes with, that clock runs ahead of the picture by a different amount each
+session: 39 to 191 ms in runs on Kvant on 2026-12-05 (SRT ingest no longer does,
+since [#100](https://github.com/subculture-collective/switch-tv/issues/100)).
 [clock.mjs](clock.mjs) decodes each stream's barcode before and after the run,
 and the headless latencies have the first reading taken off. The report lists
 both readings.
