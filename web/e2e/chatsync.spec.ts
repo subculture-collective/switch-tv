@@ -1,0 +1,48 @@
+// When the watch page holds chat back and when it does not, on the test pattern.
+// wallclock.spec.ts compares the display time with a clock burned into the video.
+import { expect, type Page, test } from "@playwright/test";
+import { MAX_HOLD_MS } from "../chat/hold.ts";
+import { expectPlaying } from "./player.ts";
+
+async function watch(page: Page, broadcast: string): Promise<void> {
+  await page.goto(`/?broadcast=${broadcast}&name=viewer`);
+  await expect(page.locator("#chat-status")).toHaveText(`joined chat:${broadcast} as viewer`);
+}
+
+async function send(page: Page, text: string): Promise<void> {
+  await page.getByLabel("Message").fill(text);
+  await page.getByLabel("Message").press("Enter");
+}
+
+const message = (page: Page, text: string) => page.locator("#chat-log li", { hasText: text });
+
+test("with no video, the watch page shows messages at once", async ({ page }) => {
+  const tag = `no-video-${Date.now()}`;
+  await watch(page, `${tag}.hang`);
+  await send(page, tag);
+  await expect(message(page, tag)).toBeVisible({ timeout: 1000 });
+});
+
+test("a paused picture holds new messages until play, or until the cap", async ({ page }) => {
+  const tag = `paused-${Date.now()}`;
+  await watch(page, "test.hang");
+  await expectPlaying(page, 1280, 720);
+  await send(page, `${tag} playing`);
+  await expect(message(page, `${tag} playing`)).toBeVisible({ timeout: 5000 });
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  await send(page, `${tag} resumed`);
+  await page.waitForTimeout(3000);
+  await expect(message(page, `${tag} resumed`)).toHaveCount(0);
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(message(page, `${tag} resumed`)).toBeVisible({ timeout: 5000 });
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  const sent = Date.now();
+  await send(page, `${tag} capped`);
+  await expect(message(page, `${tag} capped`)).toBeVisible({ timeout: MAX_HOLD_MS + 5000 });
+  const held = Date.now() - sent;
+  console.log(`chat sync: paused, shown ${held} ms after sending`);
+  expect(held).toBeGreaterThanOrEqual(MAX_HOLD_MS);
+  expect(held).toBeLessThan(MAX_HOLD_MS + 2000);
+});

@@ -22,9 +22,10 @@ make chat   # nats-server, the chat service and one gateway
 make dev    # in a second terminal: the web app
 ```
 
-Open <http://127.0.0.1:5180/chat.html?name=ann> and
-<http://127.0.0.1:5180/chat.html?name=bob>. `?broadcast=live.hang` picks another
-stream's channel; the default is `test.hang`. Everything listens on 127.0.0.1.
+Open <http://127.0.0.1:5180/?name=ann>, the watch page with chat beside the video,
+and <http://127.0.0.1:5180/chat.html?name=bob>, chat alone. `?broadcast=live.hang`
+picks another stream's channel; the default is `test.hang`. Everything listens on
+127.0.0.1.
 
 | Variable | Default |
 |---|---|
@@ -68,7 +69,8 @@ A message, live, in history and in the reply to `chat:send`:
 ```
 
 `received_at_ms` is when the chat service received the message, in Unix
-milliseconds. Syncing chat to the video will use it.
+milliseconds. The watch page holds each message until the video frame of that
+moment is on screen ([web/chat](../../web/chat/README.md#in-step-with-the-video)).
 
 ## Pinned versions
 

@@ -1,11 +1,7 @@
+import { joinChat } from "../chat/panel.ts";
 import { createPlayer } from "../player/index.ts";
-import { watchConfig } from "./config.ts";
-
-function element<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (!found) throw new Error(`watch page has no #${id} element`);
-  return found as T;
-}
+import { chatConfig, guestName, watchConfig } from "./config.ts";
+import { element } from "./dom.ts";
 
 const playButton = element<HTMLButtonElement>("play");
 const muteButton = element<HTMLButtonElement>("mute");
@@ -17,6 +13,18 @@ const player = createPlayer(element("player"), {
   muted: true,
   volume: Number(volume.value),
 });
+
+// Chat waits for the picture: each message shows when the frame on screen passes it.
+joinChat(
+  chatConfig(import.meta.env, location.search, guestName()),
+  {
+    status: element("chat-status"),
+    log: element("chat-log"),
+    form: element("chat-send"),
+    input: element("chat-text"),
+  },
+  () => player.wallClock?.getTime(),
+);
 
 playButton.addEventListener("click", () => {
   if (player.paused) player.play();

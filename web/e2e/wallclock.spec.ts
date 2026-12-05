@@ -1,15 +1,18 @@
 // Capture wall-clock time end to end: an ffmpeg SRT stream draws the wall clock
-// into each frame as a barcode (as in spike S1), and the wall-clock time the
-// player derives for the frame on screen must match it.
+// into each frame as a barcode (as in spike S1). The wall-clock time the player
+// derives for the frame on screen must match it, and a chat message must appear
+// when the frame on screen reaches the message's server time. Both publish the same
+// stream, so they stay in one file, which runs them one at a time.
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type { Player } from "../player/index.ts";
 import { relayUrl, streams } from "./stack.ts";
 
 declare global {
   interface Window {
     clockPlayer: Player;
+    shownMessages: { offset: number | undefined; held: number }[];
   }
 }
 
@@ -26,18 +29,9 @@ test("the player's wall clock for an SRT frame matches the clock burned into it"
   page,
 }) => {
   ffmpeg = publishBarcode(streams.clock.srtUrl);
-  await page.goto("/e2e/blank.html");
-  await page.evaluate(
-    async ({ module, relayUrl, broadcast }) => {
-      const { createPlayer }: typeof import("../player/index.ts") = await import(module);
-      const container = document.getElementById("probe") as HTMLElement;
-      window.clockPlayer = createPlayer(container, { relayUrl, broadcast, muted: true });
-    },
-    { module: "/player/index.ts", relayUrl, broadcast: streams.clock.name },
-  );
-  await expect(page.locator("#probe canvas")).toHaveJSProperty("width", 1280, { timeout: 30_000 });
+  await openProbe(page);
 
-  const offsets = await page.evaluate(sampleOffsets, 60);
+  const offsets = await page.evaluate(sampleOffsets, { count: 60, module: "/e2e/burned.ts" });
   const sorted = offsets.toSorted((a, b) => a - b);
   const summary = `${offsets.length} frames, offset ms: min ${sorted[0]}, median ${sorted[sorted.length >> 1]}, max ${sorted.at(-1)}`;
   test.info().annotations.push({ type: "offsets", description: summary });
@@ -51,31 +45,134 @@ test("the player's wall clock for an SRT frame matches the clock burned into it"
   for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(150);
 });
 
+// A viewer close to live, and one about as far behind as on LL-HLS: the longer SRT
+// receive latency delays the picture without moving the clock burned into it.
+for (const latencyMs of [120, 3000]) {
+  test(`a chat message appears with its frame, ${latencyMs} ms of SRT latency`, async ({
+    page,
+    browser,
+  }) => {
+    const { name, srtUrl } = streams.clock;
+    ffmpeg = publishBarcode(srtUrl.replace(/latency=\d+/, `latency=${latencyMs * 1000}`));
+    await page.goto(`/?broadcast=${name}&name=viewer`);
+    await expect(page.locator("#player canvas")).toHaveJSProperty("width", 1280, {
+      timeout: 30_000,
+    });
+    await expect(page.locator("#chat-status")).toHaveText(`joined chat:${name} as viewer`);
+    // The relay can still be serving the previous test's stream when the page opens.
+    await page.waitForTimeout(latencyMs + 3000);
+
+    // How far the player's clock is from the burned one differs from one ffmpeg
+    // session to the next, and chat can only be as close as that clock.
+    const probe = await (await browser.newContext()).newPage();
+    await openProbe(probe);
+    const errors = await probe.evaluate(sampleOffsets, { count: 30, module: "/e2e/burned.ts" });
+    const clockError = errors.toSorted((a, b) => a - b)[errors.length >> 1];
+    await probe.context().close();
+
+    // The channel keeps history across runs, so this run's messages carry a tag.
+    const tag = `sync-${Date.now()}`;
+    await page.evaluate(watchChat, { tag, module: "/e2e/burned.ts" });
+    const sender = await (await browser.newContext()).newPage();
+    await sender.goto(`/chat.html?broadcast=${name}&name=sender`);
+    await expect(sender.getByRole("status")).toHaveText(`joined chat:${name} as sender`);
+    const count = 20;
+    for (let i = 0; i < count; i++) {
+      await sender.getByLabel("Message").fill(`${tag} ${i}`);
+      await sender.getByLabel("Message").press("Enter");
+      // Spread the messages over different points between frames and ticks.
+      await sender.waitForTimeout(137);
+    }
+    await expect(page.locator("#chat-log li", { hasText: tag })).toHaveCount(count, {
+      timeout: 15_000,
+    });
+    const shown = await page.evaluate(() => window.shownMessages);
+    await sender.context().close();
+
+    const offsets = shown.flatMap((message) => message.offset ?? []).toSorted((a, b) => a - b);
+    const held = shown.map((message) => message.held).toSorted((a, b) => a - b);
+    const range = (v: number[]) => `min ${v[0]}, median ${v[v.length >> 1]}, max ${v.at(-1)}`;
+    const summary = `${latencyMs} ms SRT latency, ${offsets.length} messages, ms: frame on screen minus message time ${range(offsets)}; shown after receipt ${range(held)}; player clock minus burned clock ${clockError}`;
+    test.info().annotations.push({ type: "offsets", description: summary });
+    console.log(`chat sync: ${summary}`);
+
+    // Far behind, every message waited for the picture. Close to live, a session
+    // whose clock runs far ahead can leave nothing to wait for.
+    if (latencyMs > 1000) expect(held[0]).toBeGreaterThan(latencyMs - 500);
+    // A frame whose barcode did not decode gives no offset; that should be rare.
+    expect(offsets.length).toBeGreaterThanOrEqual(count - 2);
+    // Frame on screen minus message time, with this session's clock error taken out
+    // (the test above bounds that error). The panel adds up to a 50 ms tick and a
+    // frame; the rest is slack for a loaded runner. Chat that did not wait would
+    // be early by the whole delay of the picture.
+    const late = offsets.map((offset) => offset + clockError);
+    expect(late[late.length >> 1]).toBeGreaterThanOrEqual(-20);
+    expect(late[late.length >> 1]).toBeLessThanOrEqual(100);
+    for (const ms of late) {
+      expect(ms).toBeGreaterThanOrEqual(-50);
+      expect(ms).toBeLessThanOrEqual(150);
+    }
+  });
+}
+
+/** Opens a bare player of the barcode stream as `window.clockPlayer`. */
+async function openProbe(page: Page): Promise<void> {
+  await page.goto("/e2e/blank.html");
+  await page.evaluate(
+    async ({ module, relayUrl, broadcast }) => {
+      const { createPlayer }: typeof import("../player/index.ts") = await import(module);
+      const container = document.getElementById("probe") as HTMLElement;
+      window.clockPlayer = createPlayer(container, { relayUrl, broadcast, muted: true });
+    },
+    { module: "/player/index.ts", relayUrl, broadcast: streams.clock.name },
+  );
+  await expect(page.locator("#probe canvas")).toHaveJSProperty("width", 1280, { timeout: 30_000 });
+}
+
+/**
+ * Runs in the page: as each chat message with `tag` appears, notes the time burned
+ * into the frame on screen minus the message's server time, and how long after that
+ * server time it appeared.
+ */
+async function watchChat({ tag, module }: { tag: string; module: string }): Promise<void> {
+  const canvas = document.querySelector<HTMLCanvasElement>("#player canvas");
+  const log = document.querySelector("#chat-log");
+  if (!canvas || !log) throw new Error("not the watch page");
+  const { burnedClock, sinceBurned }: typeof import("./burned.ts") = await import(module);
+  const burned = burnedClock(canvas);
+  window.shownMessages = [];
+  new MutationObserver((changes) => {
+    const frame = burned();
+    const now = Date.now();
+    for (const node of changes.flatMap((change) => [...change.addedNodes])) {
+      if (!(node instanceof HTMLElement) || !node.textContent?.includes(tag)) continue;
+      const received = Number(node.dataset.receivedAt);
+      window.shownMessages.push({
+        // The frame's time minus the message's: negative when chat ran early.
+        offset: frame === undefined ? undefined : -sinceBurned(received, frame),
+        held: now - received,
+      });
+    }
+  }).observe(log, { childList: true });
+}
+
 /**
  * Runs in the page: for `count` painted frames, the player's wall-clock time for the
  * frame minus the time burned into it, in milliseconds.
  */
-async function sampleOffsets(count: number): Promise<number[]> {
+async function sampleOffsets({
+  count,
+  module,
+}: {
+  count: number;
+  module: string;
+}): Promise<number[]> {
   const player = window.clockPlayer;
   const canvas = document.querySelector<HTMLCanvasElement>("#probe canvas");
-  const surface = new OffscreenCanvas(1280, 1).getContext("2d", { willReadFrequently: true });
-  if (!canvas || !surface) throw new Error("no player canvas");
+  if (!canvas) throw new Error("no player canvas");
+  const { burnedClock, sinceBurned }: typeof import("./burned.ts") = await import(module);
+  const burned = burnedClock(canvas);
 
-  // The barcode's 32 blocks along y 680-720: bits 0-23 are the Unix time in
-  // milliseconds mod 2^24, bits 24-31 a check byte, so a half-painted frame never decodes.
-  const burned = () => {
-    surface.drawImage(canvas, 0, 700, 1280, 1, 0, 0, 1280, 1);
-    const row = surface.getImageData(0, 0, 1280, 1).data;
-    let word = 0;
-    for (let i = 0; i < 32; i++) {
-      const green = row[(i * 40 + 20) * 4 + 1];
-      if (green > 80 && green < 175) return undefined;
-      if (green >= 175) word = (word | (1 << i)) >>> 0;
-    }
-    const value = word & 0xffffff;
-    const check = (value ^ (value >>> 8) ^ (value >>> 16) ^ 0xa5) & 0xff;
-    return check === word >>> 24 ? value : undefined;
-  };
   // A message posted from an animation frame runs after the player has painted in it.
   const painted = () =>
     new Promise<void>((resolve) =>
@@ -86,7 +183,6 @@ async function sampleOffsets(count: number): Promise<number[]> {
       }),
     );
 
-  const wrap = 2 ** 24;
   const offsets: number[] = [];
   let last: number | undefined;
   const deadline = performance.now() + 20_000;
@@ -97,7 +193,7 @@ async function sampleOffsets(count: number): Promise<number[]> {
     last = derived;
     const frame = burned();
     if (frame === undefined) continue;
-    offsets.push(Math.round(((derived % wrap) - frame + wrap * 1.5) % wrap) - wrap / 2);
+    offsets.push(sinceBurned(derived, frame));
   }
   return offsets;
 }
