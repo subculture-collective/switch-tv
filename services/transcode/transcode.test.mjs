@@ -44,7 +44,8 @@ test("each other stream is transcoded again whenever its transcoder exits", asyn
   for (const call of runs()) {
     assert.equal(
       call,
-      "--connect http://127.0.0.1:4480 --broadcast a.hang transcode " +
+      "--connect http://127.0.0.1:4480 --connect-websocket-enabled=false " +
+        "--broadcast a.hang transcode " +
         "--rung 720:3500000 --rung 480:1500000 --rung 360:800000 --encoder auto",
     );
   }

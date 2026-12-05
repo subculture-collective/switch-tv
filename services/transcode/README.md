@@ -30,7 +30,13 @@ make transcode TRANSCODE_STREAMS="alice.hang partner.hang:source-only"
 | `MOQ_BIN`           | `.tools/transcode/bin/moq`                              |
 
 A transcoder waits for its stream, ends with it, and is started again a second
-later. A transcoder that fails is also restarted, and logs its exit status.
+later. A transcoder that fails is also restarted, and logs its exit status; that
+includes one started before the relay is up.
+
+It connects over QUIC only. With the CLI's WebSocket fallback on, a transcoder
+launched just before the relay came up connected over WebSocket and moved to
+QUIC about 9 s later; everyone watching a rung at that moment stopped receiving
+it.
 
 ## The ladder
 
@@ -84,12 +90,12 @@ git, rustup, a C/C++ compiler and libclang.
 
 ## Added latency
 
-Measured 2026-12-04 on Kvant, VA-API, loopback, load average 11–15 on 24 cores.
+Measured 2026-12-04 on Kvant, VA-API, loopback, load average 7–15 on 24 cores.
 The limit is 250 ms.
 
 | Source                               | Rung frame arrives after the source frame (median / p95 / max) | Glass to glass, source tile | Glass to glass, rung tiles | Added                                                    |
 | ------------------------------------ | -------------------------------------------------------------- | --------------------------- | -------------------------- | -------------------------------------------------------- |
-| 720p30 test pattern over `import ts` | 4 / 6 / 13 ms                                                  | 151 ms                      | 151 ms                     | 0 ms: every tile showed the same frame in 6 of 6 samples |
+| 720p30 test pattern over `import ts` | 4 / 5 / 10 ms                                                  | 145–146 ms                  | 145–146 ms                 | 0 ms: every tile showed the same frame in 6 of 6 samples |
 | 1080p30 over SRT ingest              | 4–5 / 6 / 9 ms                                                 | 244–262 ms                  | 261–278 ms                 | 0 ms in 4 samples, 33 ms (one frame) in 2                |
 
 Glass to glass is spike S1's burned-in clock, read from screenshots of muted
@@ -105,7 +111,7 @@ node services/transcode/latency.mjs http://127.0.0.1:5180 http://127.0.0.1:4480 
 Spike S3 saw the 360p rung's statistics graph fall to zero between bursts in
 the moq-dev demo player. That did not happen here with the pinned `@moq/watch`:
 every tile took in bytes in all fifty 200 ms windows, and a CLI subscriber got
-a rung frame every 33 ms (longest gap 45 ms). The demo player was not rerun, so
+a rung frame every 33 ms (longest gap 40 ms). The demo player was not rerun, so
 the cause of its graph is still unknown.
 
 ## Limits

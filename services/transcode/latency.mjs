@@ -73,15 +73,25 @@ const page = await browser.newPage({
   viewport: { width: 1280, height: Math.ceil(tiles.length / 2) * 360 + 80 },
 });
 page.on("console", (m) => m.type() === "error" && console.error(`[page] ${m.text()}`));
-await page.goto(`${webUrl}/?broadcast=${source}`);
+// An empty page of the web app, and the engine's own element, whose rendition can
+// be chosen by name. switch-tv's player picks one itself.
+await page.goto(`${webUrl}/e2e/blank.html`);
+const loadElement = () => page.evaluate(() => import("/@id/@moq/watch/element").then(() => true));
+// Vite reloads the page when it first has to bundle this import.
+await loadElement().catch(async () => {
+  await page.waitForTimeout(3_000);
+  await loadElement();
+});
 await page.evaluate(
   ({ tiles, relayUrl }) => {
     document.body.replaceChildren();
     document.body.style.cssText = "margin:0;display:grid;grid-template-columns:640px 640px";
     for (const tile of tiles) {
       const player = document.createElement("moq-watch");
-      player.style.cssText = "width:640px;height:360px";
-      player.append(document.createElement("canvas"));
+      player.style.cssText = "display:block;width:640px;height:360px;overflow:hidden";
+      const canvas = document.createElement("canvas");
+      canvas.style.cssText = "width:100%;height:100%";
+      player.append(canvas);
       player.setAttribute("muted", "");
       player.controls.target.update((target) => ({ ...target, name: tile.track }));
       player.setAttribute("url", relayUrl);

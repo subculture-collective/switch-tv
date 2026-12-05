@@ -66,7 +66,9 @@ trap 'exit 130' INT TERM HUP
 # transcode_stream <name>: serve one stream's ladder, again after every exit.
 transcode_stream() {
   while true; do
-    "$moq" --connect "$relay_url" --broadcast "$1" \
+    # QUIC only: a dial that fails (relay not up yet) otherwise falls back to
+    # WebSocket, and moving back to QUIC later cuts off whoever is watching a rung.
+    "$moq" --connect "$relay_url" --connect-websocket-enabled=false --broadcast "$1" \
       transcode "${ladder[@]}" --encoder "$encoder" ||
       echo "transcode: $1 failed with status $?" >&2
     sleep 1
