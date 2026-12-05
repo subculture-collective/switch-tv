@@ -28,7 +28,8 @@ type Event struct {
 	Channel string `json:"channel"`
 	// ID is the deleted message.
 	ID string `json:"id,omitempty"`
-	// UserID is who was timed out, banned or unbanned.
+	// UserID is who was timed out, banned or unbanned, or whose message was
+	// deleted if the service still had it.
 	UserID string `json:"user_id,omitempty"`
 	// UntilMS is when a time-out ends, in Unix milliseconds.
 	UntilMS int64 `json:"until_ms,omitempty"`
@@ -51,9 +52,12 @@ type moderation struct {
 	ID      string `json:"id"`
 	UserID  string `json:"user_id"`
 	Seconds int    `json:"seconds"`
+	// Before asks for the page of the audit log before this entry.
+	Before uint64 `json:"before"`
 }
 
-// moderate carries out a moderator action and publishes it on the channel.
+// moderate carries out a moderator action, publishes it on the channel and
+// adds it to the audit log.
 func (s *Service) moderate(ctx context.Context, action string, by caller, args moderation, at time.Time) (Event, error) {
 	stream, err := streamFor(args.Channel)
 	if err != nil {
@@ -62,33 +66,65 @@ func (s *Service) moderate(ctx context.Context, action string, by caller, args m
 	if !by.moderator() {
 		return Event{}, &refusal{codeForbidden, "only moderators can do that"}
 	}
-	event := Event{Type: action, Channel: args.Channel, AtMS: at.UnixMilli()}
+	done := Action{Event: Event{Type: action, Channel: args.Channel, AtMS: at.UnixMilli()}, ModeratorID: by.id, Moderator: by.name}
 
-	if action == "delete" || action == "slow" {
-		if action == "delete" {
-			err = s.delete(ctx, stream, args.ID, &event)
-		} else {
-			err = s.setSlowMode(ctx, stream, args.Seconds, &event)
-		}
-	} else {
-		err = s.restrict(ctx, stream, by, args, at, &event)
+	switch action {
+	case "delete":
+		err = s.delete(ctx, stream, args, &done)
+	case "slow":
+		err = s.setSlowMode(ctx, stream, args.Seconds, &done.Event)
+	default:
+		err = s.restrict(ctx, stream, by, args, at, &done)
 	}
 	if err != nil {
 		return Event{}, err
 	}
 	log.Printf("chat: moderator %s: %s in %s (message %q, user %q, %d s)",
-		by.id, action, args.Channel, event.ID, event.UserID, args.Seconds)
-	return event, nil
+		by.id, action, args.Channel, done.ID, done.UserID, args.Seconds)
+	// The action has happened; if the audit log fails, the line above still has it.
+	if err := s.record(ctx, done); err != nil {
+		return Event{}, err
+	}
+	return done.Event, nil
 }
 
 // delete records the deletion, tells every client and erases the message from
-// the log. A message too old for the log is still removed from screens.
-func (s *Service) delete(ctx context.Context, stream, id string, event *Event) error {
-	if !messageIDPattern.MatchString(id) {
+// the channel's log and the user's. A message too old for the channel's log is
+// erased from the user's if the call names the user, and is still removed from
+// screens.
+func (s *Service) delete(ctx context.Context, stream string, args moderation, done *Action) error {
+	if !messageIDPattern.MatchString(args.ID) {
 		return &refusal{codeBadRequest, "invalid message id"}
 	}
-	event.ID = id
-	data, err := json.Marshal(event)
+	if args.UserID != "" && !userIDPattern.MatchString(args.UserID) {
+		return &refusal{codeBadRequest, "invalid user id"}
+	}
+	done.ID = args.ID
+	// Found before the deletion is published, so the event can say whose message it was.
+	logged, msg, err := find(ctx, s.history, logSubject+stream, args.ID)
+	if err != nil {
+		return err
+	}
+	owner := args.UserID
+	if msg != nil {
+		owner = msg.UserID
+	}
+	var copies []uint64
+	if userIDPattern.MatchString(owner) {
+		var copied *Message
+		if copies, copied, err = find(ctx, s.users, userSubject+owner, args.ID); err != nil {
+			return err
+		}
+		if msg == nil && copied != nil && copied.Channel == args.Channel {
+			msg = copied
+		} else if msg == nil {
+			copies = nil // Another channel's message, or none.
+		}
+	}
+	if msg != nil {
+		done.UserID, done.User = msg.UserID, msg.User
+	}
+	data, err := json.Marshal(done.Event)
 	if err != nil {
 		return err
 	}
@@ -97,30 +133,45 @@ func (s *Service) delete(ctx context.Context, stream, id string, event *Event) e
 		return fmt.Errorf("record deletion: %w", err)
 	}
 	// Out of the next batch first, so no batch holds it after the event.
-	s.batches.remove(stream, id)
-	if err := s.publish(stream, event); err != nil {
+	s.batches.remove(stream, args.ID)
+	if err := s.publish(stream, &done.Event); err != nil {
 		return err
 	}
-	logged, err := read(ctx, s.history, logSubject+stream)
+	return errors.Join(erase(ctx, s.history, logged), erase(ctx, s.users, copies))
+}
+
+// find returns the sequence numbers of the message with this ID on a subject,
+// and the message, or nil if the subject does not hold it.
+func find(ctx context.Context, stream jetstream.Stream, subject, id string) ([]uint64, *Message, error) {
+	logged, err := read(ctx, stream, subject)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
+	var seqs []uint64
+	var found *Message
 	for _, raw := range logged {
 		var msg Message
 		if err := json.Unmarshal(raw.Data(), &msg); err != nil {
-			return fmt.Errorf("decode log: %w", err)
+			return nil, nil, fmt.Errorf("decode %s: %w", subject, err)
 		}
 		if msg.ID != id {
 			continue
 		}
 		meta, err := raw.Metadata()
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
-		seq := meta.Sequence.Stream
-		if err := s.history.SecureDeleteMsg(ctx, seq); err != nil {
+		seqs, found = append(seqs, meta.Sequence.Stream), &msg
+	}
+	return seqs, found, nil
+}
+
+// erase overwrites and removes messages from a stream.
+func erase(ctx context.Context, stream jetstream.Stream, seqs []uint64) error {
+	for _, seq := range seqs {
+		if err := stream.SecureDeleteMsg(ctx, seq); err != nil {
 			// Newer messages, or another moderator, may have removed it already.
-			if _, got := s.history.GetMsg(ctx, seq); !errors.Is(got, jetstream.ErrMsgNotFound) {
+			if _, got := stream.GetMsg(ctx, seq); !errors.Is(got, jetstream.ErrMsgNotFound) {
 				return fmt.Errorf("erase message: %w", err)
 			}
 		}
@@ -129,13 +180,14 @@ func (s *Service) delete(ctx context.Context, stream, id string, event *Event) e
 }
 
 // restrict times out, bans or unbans a user in a channel.
-func (s *Service) restrict(ctx context.Context, stream string, by caller, args moderation, at time.Time, event *Event) error {
+func (s *Service) restrict(ctx context.Context, stream string, by caller, args moderation, at time.Time, done *Action) error {
 	if !userIDPattern.MatchString(args.UserID) {
 		return &refusal{codeBadRequest, "invalid user id"}
 	}
 	if args.UserID == by.id {
 		return &refusal{codeBadRequest, "you cannot do that to yourself"}
 	}
+	event := &done.Event
 	event.UserID = args.UserID
 	ban, timeout := banKey(stream, args.UserID), timeoutKey(stream, args.UserID)
 	var err error
@@ -155,6 +207,7 @@ func (s *Service) restrict(ctx context.Context, stream string, by caller, args m
 	if err != nil {
 		return fmt.Errorf("%s: %w", event.Type, err)
 	}
+	done.User = s.userName(ctx, args.UserID)
 	return s.publish(stream, event)
 }
 

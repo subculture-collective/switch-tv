@@ -56,6 +56,10 @@ func TestProxyReplies(t *testing.T) {
 		{"endless time-out", call("chat:timeout", "moderator", `"channel":"chat:a","user_id":"u2","seconds":1209601`), badRequest("seconds must be 1 to 1209600")},
 		{"time-out without a length", call("chat:timeout", "moderator", `"channel":"chat:a","user_id":"u2"`), badRequest("seconds must be 1 to 1209600")},
 		{"negative slow mode", call("chat:slow", "moderator", `"channel":"chat:a","seconds":-1`), badRequest("seconds must be 0 to 600")},
+		{"user history for a viewer", call("chat:user", "viewer", `"user_id":"u2"`), refused(codeForbidden, "only moderators can do that")},
+		{"user history of a wildcard", call("chat:user", "moderator", `"user_id":"u2.>"`), badRequest("invalid user id")},
+		{"audit log for a moderator", call("chat:audit", "moderator", ""), refused(codeForbidden, "only admins can do that")},
+		{"audit log for a guest", call("chat:audit", "", ""), refused(codeForbidden, "only admins can do that")},
 	}
 	service, err := newService(Config{UserBurst: 100})
 	if err != nil {

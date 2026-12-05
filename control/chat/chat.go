@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"log"
 	"regexp"
 	"slices"
 	"strings"
@@ -33,6 +34,10 @@ const (
 	// deletionsSize is how many of a channel's latest deletions history lists.
 	deletionsSize  = 500
 	deletionsBytes = 16 << 20
+	// UserHistorySize is how many of a user's latest messages, in any channel,
+	// moderators see.
+	UserHistorySize = 50
+	userLogBytes    = 64 << 20
 
 	// DefaultUserInterval and DefaultUserBurst are the per-user rate limit when
 	// Config leaves it zero.
@@ -44,6 +49,8 @@ const (
 
 	logStream       = "CHAT"
 	deletionsStream = "CHAT_DELETIONS"
+	userLogStream   = "CHAT_USERS"
+	auditStream     = "CHAT_AUDIT"
 	stateBucket     = "CHAT_MODERATION"
 	// Channel chat:<stream> is NATS subject chat.<stream>, which the gateways
 	// subscribe to; deploy/chat/centrifugo.json maps it the same way. The two
@@ -52,6 +59,8 @@ const (
 	liveSubject    = "chat."
 	logSubject     = "chatlog."
 	deletedSubject = "chatdel."
+	userSubject    = "chatuser."
+	auditSubject   = "chataudit."
 )
 
 // Stream names are dot-separated words, so each one is a literal NATS subject.
@@ -100,6 +109,8 @@ type Service struct {
 	nc                 *nats.Conn
 	js                 jetstream.JetStream
 	history, deletions jetstream.Stream
+	// users holds each user's latest messages, and audit every moderator action.
+	users, audit jetstream.Stream
 	// state holds bans, time-outs and slow mode settings.
 	state     jetstream.KeyValue
 	blocklist blocklist
@@ -142,6 +153,25 @@ func New(ctx context.Context, nc *nats.Conn, cfg Config) (*Service, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create stream %s: %w", deletionsStream, err)
+	}
+	s.users, err = s.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+		Name:              userLogStream,
+		Subjects:          []string{userSubject + ">"},
+		MaxMsgsPerSubject: UserHistorySize,
+		MaxAge:            historyAge,
+		MaxBytes:          userLogBytes,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create stream %s: %w", userLogStream, err)
+	}
+	s.audit, err = s.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+		Name:     auditStream,
+		Subjects: []string{auditSubject + ">"},
+		MaxAge:   auditAge,
+		MaxBytes: auditBytes,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create stream %s: %w", auditStream, err)
 	}
 	s.state, err = s.js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: stateBucket})
 	if err != nil {
@@ -225,6 +255,12 @@ func (s *Service) send(ctx context.Context, channel string, from caller, text st
 	if _, err := s.js.Publish(ctx, logSubject+stream, data); err != nil {
 		return Message{}, fmt.Errorf("log message in %s: %w", channel, err)
 	}
+	// History does not need the user's copy, so the message goes out without it.
+	if userIDPattern.MatchString(from.id) {
+		if _, err := s.js.Publish(ctx, userSubject+from.id, data); err != nil {
+			log.Printf("log message of user %s: %v", from.id, err)
+		}
+	}
 	s.batches.add(stream, msg, time.Now())
 	return msg, nil
 }
@@ -266,12 +302,17 @@ func (s *Service) recent(ctx context.Context, channel string) (History, error) {
 
 // read returns what a stream holds on one subject, oldest first.
 func read(ctx context.Context, stream jetstream.Stream, subject string) ([]jetstream.Msg, error) {
-	consumer, err := stream.CreateConsumer(ctx, jetstream.ConsumerConfig{
-		FilterSubject:     subject,
-		AckPolicy:         jetstream.AckNonePolicy,
-		MemoryStorage:     true,
-		InactiveThreshold: 10 * time.Second,
-	})
+	return consume(ctx, stream, jetstream.ConsumerConfig{FilterSubject: subject}, 0)
+}
+
+// consume returns up to limit messages, or with 0 all, that a consumer with
+// this filter and start delivers, oldest first.
+func consume(ctx context.Context, stream jetstream.Stream, config jetstream.ConsumerConfig, limit int) ([]jetstream.Msg, error) {
+	subject := config.FilterSubject
+	config.AckPolicy = jetstream.AckNonePolicy
+	config.MemoryStorage = true
+	config.InactiveThreshold = 10 * time.Second
+	consumer, err := stream.CreateConsumer(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", subject, err)
 	}
@@ -279,10 +320,14 @@ func read(ctx context.Context, stream jetstream.Stream, subject string) ([]jetst
 	// If this fails, the server drops the consumer after InactiveThreshold.
 	defer func() { _ = stream.DeleteConsumer(ctx, info.Name) }()
 
-	if info.NumPending == 0 {
+	n := int(info.NumPending)
+	if limit > 0 {
+		n = min(n, limit)
+	}
+	if n == 0 {
 		return nil, nil
 	}
-	batch, err := consumer.Fetch(int(info.NumPending), jetstream.FetchMaxWait(time.Second))
+	batch, err := consumer.Fetch(n, jetstream.FetchMaxWait(time.Second))
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", subject, err)
 	}
