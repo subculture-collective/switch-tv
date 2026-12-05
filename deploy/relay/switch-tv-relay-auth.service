@@ -1,0 +1,17 @@
+[Unit]
+Description=switch-tv relay auth server (anonymous watch, token publish)
+After=network.target
+
+[Service]
+User=switch-relay
+Group=switch-relay
+ExecStart=/usr/local/lib/switch-tv/bin/moq auth serve --listen 127.0.0.1:4440 --key /etc/switch-tv/relay-auth/public.jwk --public-subscribe ""
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
