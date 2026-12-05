@@ -1,0 +1,34 @@
+# moq-relay on Kvant (issue #21). Installed to /etc/switch-tv/relay.toml by install.sh.
+#
+# LAN browsers reach relay.subcult.tv at 10.0.0.50 through a Technitium record
+# and use WebTransport on UDP 443, or the WebSocket fallback on TCP 443.
+# Viewers outside the LAN reach the same name through the Cloudflare tunnel:
+# Almaz Caddy forwards it to the plain HTTP listener on 10.0.0.50:4460, so they
+# get the WebSocket fallback only.
+
+[log]
+level = "info"
+
+[listen]
+bind = "10.0.0.50:443"
+
+[listen.tls]
+cert = "/var/lib/switch-tv/acme/certificates/relay.subcult.tv.crt"
+key = "/var/lib/switch-tv/acme/certificates/relay.subcult.tv.key"
+
+[web.https]
+listen = "10.0.0.50:443"
+cert = "/var/lib/switch-tv/acme/certificates/relay.subcult.tv.crt"
+key = "/var/lib/switch-tv/acme/certificates/relay.subcult.tv.key"
+
+# Plain HTTP and WebSocket for the tunnel. ufw admits Almaz (10.0.0.200) only.
+[web.http]
+listen = "10.0.0.50:4460"
+
+# Anyone may watch; publishing needs a token signed by the key in
+# /etc/switch-tv/relay-auth. See README.md.
+[auth]
+url = "http://127.0.0.1:4440/"
+
+[internal]
+listen = "127.0.0.1:9101"

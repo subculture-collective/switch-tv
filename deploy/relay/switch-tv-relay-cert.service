@@ -1,0 +1,17 @@
+[Unit]
+Description=Obtain or renew the relay.subcult.tv certificate (HTTP-01 through the Cloudflare tunnel)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=switch-relay
+Group=switch-relay
+# Almaz Caddy forwards /.well-known/acme-challenge/ for relay.subcult.tv here.
+# The relay watches the files and picks up a renewed certificate by itself.
+ExecStart=/usr/local/lib/switch-tv/bin/lego run --accept-tos --email info@subcult.tv --domains relay.subcult.tv --http --http.address 10.0.0.50:4461 --path /var/lib/switch-tv/acme
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/switch-tv/acme

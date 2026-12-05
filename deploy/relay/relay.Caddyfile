@@ -1,0 +1,13 @@
+# switch-tv MoQ relay on Kvant (subculture-collective/switch-tv, deploy/relay).
+# Reached through the Cloudflare tunnel. Outside viewers get the WebSocket
+# fallback; LAN clients resolve relay.subcult.tv to 10.0.0.50 and skip this.
+# ACME HTTP-01 challenges go to lego on Kvant during issuance and renewal.
+http://relay.subcult.tv {
+	header -Server
+	handle /.well-known/acme-challenge/* {
+		reverse_proxy 10.0.0.50:4461
+	}
+	handle {
+		reverse_proxy 10.0.0.50:4460
+	}
+}
