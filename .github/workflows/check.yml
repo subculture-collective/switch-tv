@@ -14,6 +14,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - name: Restore the embedded Postgres binaries
+        # control/internal/pgtest downloads them from Maven Central, which sometimes
+        # answers "no version found"; a cached copy skips the download.
+        uses: actions/cache@v6
+        with:
+          path: ~/.embedded-postgres-go
+          key: embedded-postgres-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('control/go.sum', 'control/internal/pgtest/pgtest.go') }}
       - uses: actions/setup-go@v7
         with:
           go-version-file: control/go.mod
@@ -43,6 +50,13 @@ jobs:
           key: moq-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-moq.sh', 'scripts/moq-srt-send-time.patch') }}
       - name: Build the pinned moq and moq-relay
         run: scripts/install-moq.sh
+      - name: Restore the embedded Postgres binaries
+        # control/internal/pgtest downloads them from Maven Central, which sometimes
+        # answers "no version found"; a cached copy skips the download.
+        uses: actions/cache@v6
+        with:
+          path: ~/.embedded-postgres-go
+          key: embedded-postgres-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('control/go.sum', 'control/internal/pgtest/pgtest.go') }}
       - uses: actions/setup-go@v7
         with:
           go-version-file: control/go.mod
