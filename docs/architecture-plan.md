@@ -80,7 +80,7 @@ The player picks the tier itself. Viewers never choose a protocol. The only visi
 
 Decided in S3 (2026-12-04): the moq-dev `moq` CLI is the ingest gateway (`import srt` and `import webrtc` for WHIP both tested). Streamers must send 1 s keyframes; a browser WHIP publisher sent one about every 4 s. See [spikes/s3-pipeline](../spikes/s3-pipeline/README.md).
 
-Built in [services/ingest](../services/ingest/README.md), one `moq` process per stream and protocol. The capture wall-clock time is not delivered yet: moq-cli 0.14.20 advertises the catalog `clock` but does not place ingested frames on it.
+Built in [services/ingest](../services/ingest/README.md), one `moq` process per stream and protocol. Stream keys are checked by `ingestd`, a small Go gateway on the public ports, because the `moq` CLI has no hook for them: it asks the control plane about the SRT stream id or the WHIP bearer token before the connection reaches the listener. The capture wall-clock time is not delivered yet: moq-cli 0.14.20 advertises the catalog `clock` but does not place ingested frames on it.
 
 ### 4.2 Transcoder
 
@@ -156,7 +156,7 @@ over a link too slow for the current rung.
 ### 4.9 Control plane
 
 - Accounts, roles (viewer, streamer, moderator, admin), stream keys.
-- **Built so far** ([control](../control/README.md)): accounts in Postgres with email and password (argon2id) or passkeys, email verification and password reset through Brevo, server-side sessions in a `__Host-` cookie, and the four roles gating the moderator and admin endpoints. Stream keys and chat identity are still to do.
+- **Built so far** ([control](../control/README.md)): accounts in Postgres with email and password (argon2id) or passkeys, email verification and password reset through Brevo, server-side sessions in a `__Host-` cookie, and the four roles gating the moderator and admin endpoints. Stream keys: one per streamer, stored as a SHA-256, replaced in one statement so the old key stops at once, checked by ingest through an internal API. Chat identity is still to do.
 - Stream directory and live status.
 - Session broker: issues MoQ relay tokens, CDN URLs and Stage room tokens; picks vendor and region.
 - Viewer counts: players send a heartbeat every 30 s; counts are aggregated per stream in Redis or ClickHouse.

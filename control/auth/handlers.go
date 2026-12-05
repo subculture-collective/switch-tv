@@ -56,6 +56,10 @@ func (s *Service) Handler() http.Handler {
 	mux.Handle("POST /api/passkeys/register/finish", signedIn(s.passkeyRegisterFinish))
 	mux.Handle("DELETE /api/passkeys/{id}", signedIn(s.deletePasskey))
 
+	streamer := s.require(Streamer, Admin)
+	mux.Handle("GET /api/stream-key", streamer(s.getStreamKey))
+	mux.Handle("POST /api/stream-key", streamer(s.newStreamKey))
+
 	mux.Handle("GET /api/moderation/users/{name}", s.require(Moderator, Admin)(s.lookupUser))
 	mux.Handle("GET /api/admin/users", s.require(Admin)(s.listUsers))
 	mux.Handle("PUT /api/admin/users/{id}/role", s.require(Admin)(s.setRole))

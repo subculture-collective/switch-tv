@@ -2,26 +2,92 @@
 
 Accepts WHIP and SRT from a streamer and publishes each stream to the relay as a
 MoQ broadcast. Spike S3 chose the moq-dev `moq` CLI for this, so the gateway is
-[ingest.sh](ingest.sh), which starts and stops `moq import` listeners.
+[ingest.sh](ingest.sh), which starts and stops `moq import` listeners, with
+`ingestd` ([control/cmd/ingestd](../../control/cmd/ingestd/main.go)) in front of
+them to check stream keys.
 
-There are no stream keys yet: anyone who can reach a port can publish to it. The
-listeners bind 127.0.0.1 unless `INGEST_BIND` names another IPv4 address (use one
-real address, not `0.0.0.0`, because WHIP advertises it to the streamer).
+The public ports bind 127.0.0.1 unless `INGEST_BIND` names another IPv4 address
+(use one real address, not `0.0.0.0`, because WHIP advertises it to the
+streamer).
+
+## Stream keys
+
+A streamer goes live only with their current stream key. Streamers and admins
+make a key on the account page, or with `POST /api/stream-key`
+([control](../../control/README.md#stream-keys)). A key publishes one broadcast,
+`<name>.hang`, where `<name>` is the owner's display name in lower case. Making a
+new key replaces the old one, which stops working for the next connection.
+
+| Protocol | Where the key goes |
+|---|---|
+| SRT | the stream id: `srt://host:port?streamid=<key>` |
+| WHIP | the bearer token: `Authorization: Bearer <key>` (OBS: Bearer Token) |
+
+How the check works:
+
+- The `moq` CLI has no hook for checking keys: `import srt --listen` ignores the
+  stream id, and the WHIP listener authenticates nothing. So the listeners bind
+  `INGEST_BACKEND` (127.0.0.2) on the same port numbers, and `ingestd` takes the
+  public ports.
+- `ingestd` asks controld's internal API (`INGEST_AUTH_URL`, default
+  `http://127.0.0.1:4485`) whether the key may publish this broadcast. If the
+  answer is no, or controld cannot be reached, it refuses the connection.
+- **SRT:** `ingestd` relays UDP between each caller and the listener. Handshake
+  packets that come before the key (the induction) pass, so the listener can
+  hand out its cookie. When the conclusion handshake, which carries the stream
+  id, holds a valid key, `ingestd` replaces the stream id with the broadcast
+  name and passes it on. Otherwise it answers with an SRT rejection: 1401
+  (unauthorized) for a missing or wrong key, 1403 for another channel's key, or
+  1503 if controld did not answer. ffmpeg reports the rejection and exits. Media
+  from a caller whose key was not accepted never reaches the listener.
+- **WHIP:** `ingestd` is an HTTP reverse proxy. A `POST` without a valid bearer
+  token gets 401 (403 for another channel's key, 503 if controld did not answer).
+  The token is removed before the offer goes on. `DELETE` on the session URL
+  needs no key, since the URL ends in a random UUID. Media goes straight to the
+  listener's UDP port, which accepts only peers whose offer it answered.
+  `ingestd` also answers CORS for `INGEST_CORS_ORIGIN`, because the listener's
+  `Access-Control-Allow-Headers: *` does not cover `Authorization`, and it
+  exposes `Location` to the page.
+- Only the SHA-256 of a key is stored, and neither `ingestd` nor controld logs a
+  key. The listener never sees one.
+
+Limits:
+
+- The key is checked when a connection starts. A stream already live with a key
+  that is then replaced continues until it ends.
+- Each stream keeps its own ports, so a key for `alice.hang` only works on the
+  ports configured for `alice.hang`. Routing every stream through one port by
+  key needs listeners started on demand; that is left for later.
+- `INGEST_AUTH=off` accepts any stream id and no bearer token, as before keys
+  existed. Use it only for local tests; `make e2e` uses it for the streams that
+  test media.
+
+Relay publish tokens (#26): ingest publishes with whatever `RELAY_URL` carries,
+such as a prefix-scoped `?jwt=`. The control plane's answer to a key check
+(`user_id`, `name`, `broadcast`) is where a per-broadcast publish token can be
+added; since the CLI fixes its relay URL at start, using a per-session token
+also needs listeners started on demand.
 
 ## Run
 
 ```sh
-make dev      # relay, test pattern and web app
-make ingest   # in a second terminal
+make dev       # relay, test pattern and web app
+make control   # in a second terminal: accounts and the key check
+make ingest STREAMS=<name>.hang:4481:4482   # in a third, with your lower-case name
 ```
 
-Stream to either URL, then open
-<http://127.0.0.1:5180/?broadcast=live.hang>.
+Sign up on <http://localhost:5180/account.html>, give yourself the streamer role
+(see [control](../../control/README.md#run-locally)), and make a stream key.
+Stream to either URL with the key, then open
+<http://127.0.0.1:5180/?broadcast=<name>.hang>.
 
 | Protocol | URL |
 |---|---|
-| WHIP (preferred) | `http://127.0.0.1:4482/live.hang` |
-| SRT | `srt://127.0.0.1:4481?streamid=live.hang` |
+| WHIP (preferred) | `http://127.0.0.1:4482/<name>.hang`, key as the bearer token |
+| SRT | `srt://127.0.0.1:4481?streamid=<key>` |
+
+To try ingest without accounts, run `INGEST_AUTH=off make ingest` and stream to
+`live.hang` with any SRT stream id and no bearer token.
 
 ## Streamer settings
 
@@ -31,27 +97,28 @@ and the relay warns that groups exceed the join interval. A browser WHIP
 publisher sent one only about every 4 s in spike S3.
 
 - **OBS 30 or later, WHIP:** Settings → Stream → Service `WHIP`, Server
-  `http://127.0.0.1:4482/live.hang`, Bearer Token empty. Settings → Output →
+  `http://127.0.0.1:4482/<name>.hang`, Bearer Token your stream key. Settings → Output →
   Output Mode `Advanced` → Streaming: an H.264 encoder, Keyframe Interval `1 s`,
   B-frames `0`.
   Checked with OBS 33.0.3 as packaged by Arch. Debian's 30.2.3, the OBS PPA's
   32.2.0 and the official 33.0.3 Ubuntu 26.04 `.deb` have no WHIP plugin
   (`obs-webrtc`), so with those builds use SRT (not tried from OBS here).
-- **SRT:** the URL must carry a `streamid`. The listener refuses a caller
-  without one; its value does not choose the broadcast.
+- **SRT:** the URL must carry your stream key as its `streamid`. It does not
+  choose the broadcast: the ports do.
 
 ```sh
 ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine \
   -c:v libx264 -preset veryfast -tune zerolatency -g 30 -bf 0 -c:a aac \
   -f mpegts -pcr_period 20 \
-  "srt://127.0.0.1:4481?mode=caller&latency=120000&streamid=live.hang"
+  "srt://127.0.0.1:4481?mode=caller&latency=120000&streamid=$STREAM_KEY"
 ```
 
 ## Several streams
 
 A `moq import` listener bridges exactly one `--broadcast`: it ignores the SRT
 stream id for routing, and a WHIP listener is scoped to its one broadcast. So
-every stream gets its own ports, and one SRT and one WHIP process:
+every stream gets its own ports, and one SRT and one WHIP process. One `ingestd`
+serves the public ports of all of them:
 
 ```sh
 make ingest STREAMS="alice.hang:4481:4482 bob.hang:4483:4484"
@@ -64,7 +131,7 @@ The CLI can run several listeners in one process (stages separated by `--`).
 Separate processes keep one stream's fault away from the others and need no
 router. The script still stops every listener when one exits, so a port clash or
 a crash is loud; the caller restarts it. Routing many streams through one public
-port by stream id or WHIP path belongs with stream keys in the control plane.
+port by key would need listeners started on demand (see [Limits](#stream-keys)).
 
 ## When a stream ends
 
@@ -152,10 +219,17 @@ Not checked again on the pinned build:
 
 ## Test
 
-`make e2e` runs [ingest.spec.ts](../../web/e2e/ingest.spec.ts): two ffmpeg SRT
-streams at once, and a Chromium WHIP stream with an H.264-only offer. It checks
-that SRT and WHIP play on the watch page, that a `moq` CLI subscriber receives
-them, and that stopping ends the broadcast within 5 s. It also runs
-[wallclock.spec.ts](../../web/e2e/wallclock.spec.ts), which checks that the
+`make e2e` runs [streamkey.spec.ts](../../web/e2e/streamkey.spec.ts): a streamer
+makes a key on the account page and replaces it, then publishes over SRT (ffmpeg)
+and WHIP (Chromium) with no key, the replaced key and the current key; only the
+current key goes live. The Go tests in `control/ingest` check the SRT handshake
+handling and the WHIP proxy without the `moq` CLI, and `control/auth` checks
+making, replacing and checking keys against Postgres.
+
+[ingest.spec.ts](../../web/e2e/ingest.spec.ts) runs on a second ingest with
+`INGEST_AUTH=off`: two ffmpeg SRT streams at once, and a Chromium WHIP stream
+with an H.264-only offer. It checks that SRT and WHIP play on the watch page,
+that a `moq` CLI subscriber receives them, and that stopping ends the broadcast
+within 5 s. [wallclock.spec.ts](../../web/e2e/wallclock.spec.ts), which checks that the
 player's wall clock for 60 frames of an SRT stream is within 100 ms of the time
 burned into each frame. OBS is not part of the automated run.
