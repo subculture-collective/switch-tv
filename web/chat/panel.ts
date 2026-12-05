@@ -14,6 +14,8 @@ interface Message {
 export interface ChatElements {
   status: HTMLElement;
   log: HTMLUListElement;
+  /** Says how many messages a busy channel's batches left out. */
+  dropped: HTMLElement;
   form: HTMLFormElement;
   input: HTMLInputElement;
 }
@@ -29,7 +31,7 @@ const TICK_MS = 50;
  */
 export async function joinChat(
   { gatewayUrl, channel }: ChatConfig,
-  { status, log, form, input }: ChatElements,
+  { status, log, dropped: droppedNote, form, input }: ChatElements,
   frameTime: () => number | undefined = () => undefined,
 ): Promise<void> {
   const { client, name } = await openSession(gatewayUrl);
@@ -91,11 +93,17 @@ export async function joinChat(
   sub.on("subscribing", () => {
     status.textContent = "connecting";
   });
-  // A publication with a type is a moderator's action; without one, a message.
+  // A busy channel's batches are samples; this counts what they left out.
+  let dropped = 0;
+  // A publication is a batch of messages or a moderator's action.
   sub.on("publication", ({ data }) => {
-    if (!data.type) receive(data);
-    else if (data.type === "delete") remove(data.id);
+    if (data.type === "delete") remove(data.id);
+    if (data.type !== "batch") return;
+    for (const message of data.messages as Message[]) receive(message);
     showDue();
+    dropped += data.dropped;
+    droppedNote.hidden = dropped === 0;
+    droppedNote.textContent = `${dropped} messages not shown while chat was busy`;
   });
   // History is read after subscribing, so no message can fall between the two. This runs again
   // after a reconnect and fills the gap.
@@ -118,7 +126,9 @@ export async function joinChat(
     const text = input.value;
     input.value = "";
     try {
-      await client.rpc("chat:send", { channel, text });
+      // Taken from the reply, as a busy channel's batch may leave it out.
+      receive((await client.rpc("chat:send", { channel, text })).data);
+      showDue();
     } catch (error) {
       input.value ||= text;
       status.textContent = `not sent: ${(error as { message: string }).message}`;

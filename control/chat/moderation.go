@@ -20,8 +20,8 @@ const (
 	MaxSlowMode = 10 * time.Minute
 )
 
-// Event is a moderator action. It is published on the channel it applies to,
-// and its Type tells it apart from a message.
+// Event is a moderator action. It is published on the channel it applies to at
+// once, and its Type tells it apart from a batch of messages.
 type Event struct {
 	// Type is "delete", "timeout", "ban", "unban" or "slow".
 	Type    string `json:"type"`
@@ -96,6 +96,8 @@ func (s *Service) delete(ctx context.Context, stream, id string, event *Event) e
 	if _, err := s.js.Publish(ctx, deletedSubject+stream, data); err != nil {
 		return fmt.Errorf("record deletion: %w", err)
 	}
+	// Out of the next batch first, so no batch holds it after the event.
+	s.batches.remove(stream, id)
 	if err := s.publish(stream, event); err != nil {
 		return err
 	}
