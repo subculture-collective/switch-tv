@@ -13,6 +13,8 @@ set -euo pipefail
 relay="$1"
 broadcast="$2"
 moq="${MOQ_BIN:?set MOQ_BIN}"
+# The pinned moq refuses to start with an unknown MOQ_* variable set.
+unset MOQ_BIN
 
 # geq runs on a 32x2 image, one pixel per bit, which is then scaled up. T is the
 # frame's pts in seconds, which setpts=RTCTIME makes the wall clock.
