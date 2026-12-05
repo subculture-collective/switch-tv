@@ -155,6 +155,7 @@ over a link too slow for the current rung.
 ### 4.9 Control plane
 
 - Accounts, roles (viewer, streamer, moderator, admin), stream keys.
+- **Built so far** ([control](../control/README.md)): accounts in Postgres with email and password (argon2id) or passkeys, email verification and password reset through Brevo, server-side sessions in a `__Host-` cookie, and the four roles gating the moderator and admin endpoints. Stream keys and chat identity are still to do.
 - Stream directory and live status.
 - Session broker: issues MoQ relay tokens, CDN URLs and Stage room tokens; picks vendor and region.
 - Viewer counts: players send a heartbeat every 30 s; counts are aggregated per stream in Redis or ClickHouse.

@@ -4,14 +4,16 @@ A live streaming platform built on Media over QUIC (MoQ). The design and deliver
 plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far a local
 relay plays a test pattern, or a WHIP or SRT stream, into a watch page, and a
 chat page lets browsers talk in a stream's channel. A transcoder publishes a
-rendition ladder for each stream.
+rendition ladder for each stream. Users can sign up, sign in with a password or a
+passkey, and hold a role.
 
 | Directory | Contents |
 |---|---|
 | `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md) and the [transcoder](services/transcode/README.md) |
-| `control/` | Go module for the control plane and the chat service |
+| `control/` | Go module for the control plane ([accounts](control/README.md)) and the chat service |
 | `web/` | TypeScript web app (watch and chat pages) and the [player component](web/player/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
+| `deploy/control/` | Local runner for Postgres and `controld` |
 | `scripts/`, `dev/` | Local stack: tool installer, test publisher, relay config |
 | `spikes/` | Time-boxed experiments |
 
@@ -58,6 +60,10 @@ To chat, run `make chat` in another terminal and open
 <http://127.0.0.1:5180/chat.html>. Ports and the client protocol are in
 [deploy/chat](deploy/chat/README.md).
 
+For accounts, run `make control` in another terminal and open
+<http://localhost:5180/account.html>. Emails are written to
+`.tools/control/mail-4484/` instead of sent. See [control](control/README.md).
+
 ## Check
 
 ```sh
@@ -67,9 +73,10 @@ make e2e-transcode   # checks the rendition ladder; needs a hardware H.264 encod
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490, 5190, 4491–4498 and 4499–4501 (`E2E_RELAY_PORT`,
-`E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`) and downloads Playwright's
-Chromium on first use. On a fresh machine its system libraries may need
+`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501 and 4502–4503
+(`E2E_RELAY_PORT`, `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`,
+`E2E_CONTROL_PORT`) and downloads Playwright's Chromium on first use. `make check`
+and `make e2e` download Postgres 18 for the account tests on first use. On a fresh machine its system libraries may need
 `cd web && npx playwright install-deps chromium`.
 GitHub Actions runs `make check` and `make e2e`.
 

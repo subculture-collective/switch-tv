@@ -8,8 +8,12 @@ const headers = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
+// The account page calls the control plane on the same origin, as CrossOriginProtection in
+// control/auth requires. CONTROL_URL is controld, `make control` by default.
+const proxy = { "/api": process.env.CONTROL_URL || "http://127.0.0.1:4484" };
+
 // scripts/dev.sh passes the host and port on the command line.
 export default defineConfig({
-  server: { host: "127.0.0.1", headers },
+  server: { host: "127.0.0.1", headers, proxy },
   preview: { host: "127.0.0.1", headers },
 });

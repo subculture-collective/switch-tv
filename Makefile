@@ -3,7 +3,7 @@ STREAMS ?= live.hang:4481:4482
 # Streams to transcode. <name>.hang:source-only publishes no ladder for one.
 TRANSCODE_STREAMS ?= live.hang
 
-.PHONY: dev ingest chat transcode check check-rust check-go check-transcode check-web e2e e2e-transcode fmt
+.PHONY: dev ingest chat control transcode check check-rust check-go check-transcode check-web e2e e2e-transcode fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -24,6 +24,10 @@ ingest:
 chat:
 	scripts/install-chat.sh
 	deploy/chat/dev.sh
+
+# Postgres and controld, the account API. See control/README.md.
+control:
+	deploy/control/dev.sh
 
 # Rendition ladders on the same relay. See services/transcode/README.md.
 transcode:

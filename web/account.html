@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>switch-tv account</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 32rem;
+        background: #000;
+        color: #ddd;
+        font-family: system-ui, sans-serif;
+      }
+      form,
+      section {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+      }
+      ul {
+        padding-left: 1.2em;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>switch-tv account</h1>
+    <p id="status" role="status">loading</p>
+
+    <div id="signed-out" hidden>
+      <form id="sign-in" aria-labelledby="sign-in-title">
+        <h2 id="sign-in-title">Sign in</h2>
+        <label>Email <input name="email" type="email" autocomplete="username webauthn" required /></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">Sign in</button>
+        <button id="passkey-sign-in" type="button">Sign in with a passkey</button>
+      </form>
+
+      <form id="sign-up" aria-labelledby="sign-up-title">
+        <h2 id="sign-up-title">Sign up</h2>
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <label>Name <input name="name" autocomplete="nickname" pattern="[A-Za-z0-9_]{3,25}" required /></label>
+        <label>Password <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+        <button type="submit">Sign up</button>
+      </form>
+
+      <form id="reset-request" aria-labelledby="reset-request-title">
+        <h2 id="reset-request-title">Forgot your password?</h2>
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <button type="submit">Send a reset link</button>
+      </form>
+    </div>
+
+    <form id="reset" aria-labelledby="reset-title" hidden>
+      <h2 id="reset-title">Choose a new password</h2>
+      <label>New password <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+      <button type="submit">Set password</button>
+    </form>
+
+    <section id="signed-in" aria-labelledby="passkeys-title" hidden>
+      <h2 id="passkeys-title">Passkeys</h2>
+      <ul id="passkeys"></ul>
+      <button id="add-passkey" type="button">Add a passkey</button>
+      <button id="sign-out" type="button">Sign out</button>
+    </section>
+
+    <script type="module" src="/src/account.ts"></script>
+  </body>
+</html>
