@@ -24,6 +24,9 @@ use tokio::sync::mpsc;
 const JOIN_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long a late group is waited for before it is skipped: `moq export`'s default.
 const MAX_DELAY: Duration = Duration::from_millis(500);
+/// How long a viewer keeps media it has read. A session keeps 30 s by default,
+/// which is about 20 MB a viewer; nothing here reads it twice.
+const CACHE: Duration = Duration::from_secs(2);
 
 type Lines = mpsc::UnboundedSender<String>;
 
@@ -127,7 +130,9 @@ async fn watch(
     viewer: u32,
     lines: &Lines,
 ) -> anyhow::Result<()> {
-    let origin = moq_tokio::origin::spawn();
+    let mut cache = moq_net::origin::Config::default();
+    cache.pool = moq_net::cache::Pool::new(moq_net::cache::Config::default().with_expiry(CACHE));
+    let origin = moq_tokio::origin::spawn_config(cache);
     let connection = client
         .clone()
         .with_subscriber(origin.clone())

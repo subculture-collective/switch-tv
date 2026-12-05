@@ -53,11 +53,12 @@ It exits with status 1 if a process of the stack died or a viewer never got medi
   client built from the moq-dev revision the relay is. Each has a WebTransport
   session and token of the kind a browser has, reads the catalog and follows the
   first video and audio renditions at the live edge, skipping a group that is more
-  than 500 ms late. A `moq` CLI process per viewer would take about 18 MB and 27
-  threads each; these share a process per 100.
+  than 500 ms late. Up to 100 share a process. On Kvant, at 3 Mbps, one costs
+  about 4 MB of memory and 0.5% of a core, where a `moq` CLI process per viewer
+  cost about 18 MB, 27 threads and 1.3%.
 - **Headless LL-HLS** viewers ([hls-viewers.mjs](hls-viewers.mjs)) follow the
   source rendition and the sound with blocking playlist reloads, and download
-  every part.
+  every part; about 4 MB and 0.4% of a core each in the same run.
 - **Browsers** ([browsers.mjs](browsers.mjs)) are headless Chromium pages with
   the [player](../../web/player/README.md) on MoQ and hls.js in low-latency mode
   on LL-HLS.

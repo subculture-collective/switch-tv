@@ -359,7 +359,11 @@ async function main() {
   );
   const tiers = await watch(from, end, offsets);
   const loadAtEnd = load();
-  const offsetsAtEnd = await clockOffsets();
+  // A stream that has died by now still leaves the run's figures to report.
+  const offsetsAtEnd = await clockOffsets().catch((error) => {
+    failures.push(`clock after the run: ${error.message}`);
+    return new Map();
+  });
   const run = {
     startedAt,
     commit: commit(),

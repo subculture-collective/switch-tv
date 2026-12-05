@@ -15,7 +15,13 @@ export async function watchInBrowsers(webUrl, views, { from, until }) {
   if (views.length === 0) return [];
   const { chromium } = createRequire(new URL("package.json", web))("@playwright/test");
   const hlsJs = fileURLToPath(new URL("node_modules/hls.js/dist/hls.min.js", web));
-  const browser = await chromium.launch();
+  // load.mjs handles signals: Playwright's own handlers would exit before it had
+  // stopped the rest of the stack. The browser is still closed on exit.
+  const browser = await chromium.launch({
+    handleSIGHUP: false,
+    handleSIGINT: false,
+    handleSIGTERM: false,
+  });
   try {
     return await Promise.all(
       views.map(async (view) => {

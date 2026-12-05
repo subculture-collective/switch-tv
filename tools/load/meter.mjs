@@ -194,7 +194,7 @@ export function markdown({ run, tiers, failures }) {
     t.errors.slice(0, 10).map((e) => `- ${t.name}: ${e.count} × ${e.message}`),
   );
   const offsets = (run.clockOffsetMs ?? [])
-    .map((o) => `${o.stream} ${o.atStart} ms before the run, ${o.atEnd} ms after`)
+    .map((o) => `${o.stream} ${o.atStart} ms before the run, ${o.atEnd ?? "–"} ms after`)
     .join("; ");
   return `# switch-tv load test, ${run.startedAt}
 
