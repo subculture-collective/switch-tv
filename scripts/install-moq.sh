@@ -9,22 +9,30 @@
 #
 # Why a commit and not a release: releases up to moq-cli 0.14.20 and moq-relay
 # 0.17.19 publish ingested frames on another timeline than the catalog clock, and
-# 0.14.20 has no `transcode` command. The patch makes the SRT importer place the
-# clock by when the sender sent the stream's frames, from the frame that waited
-# least among the first 0.5 s, not by when SRT's receive latency released the
-# first one (services/ingest/README.md#capture-wall-clock-time). To return to
-# releases once one carries both, restore the release download in this script
-# from commit 56e54ae with the new versions and sums, and rerun `make e2e`.
+# 0.14.20 has no `transcode` command. Two patches go on top:
+#
+# - moq-srt-send-time.patch makes the SRT importer place the clock by when the
+#   sender sent the stream's frames, from the frame that waited least among the
+#   first 0.5 s, not by when SRT's receive latency released the first one
+#   (services/ingest/README.md#capture-wall-clock-time).
+# - moq-webrtc-keyframe.patch makes the WHIP importer ask the publisher for a
+#   keyframe when a video line has gone 1 s without one. A browser keys only when
+#   asked, so without it the Stage mix (services/mixer/README.md) would be
+#   one MoQ group that every late viewer downloads from the start (spike S7).
+#
+# To return to releases once one carries all of this, restore the release
+# download in this script from commit 56e54ae with the new versions and sums, and
+# rerun `make e2e`.
 set -euo pipefail
 
 rev=650aae78153aace7a8d13f2a297ea02b9cdb9ffa
 scripts="$(cd "$(dirname "$0")" && pwd)"
-patch="$scripts/moq-srt-send-time.patch"
+patches=("$scripts/moq-srt-send-time.patch" "$scripts/moq-webrtc-keyframe.patch")
 
 tools="$scripts/../.tools"
 bin="$tools/bin"
 stamp="$tools/moq-rev"
-want="$rev $(sha256sum <"$patch" | cut -c1-16)"
+want="$rev $(cat "${patches[@]}" | sha256sum | cut -c1-16)"
 if [[ -x "$bin/moq" && -x "$bin/moq-relay" && "$(cat "$stamp" 2>/dev/null)" == "$want" ]]; then
   exit 0
 fi
@@ -39,7 +47,9 @@ if [[ "$(git -C "$src" rev-parse HEAD 2>/dev/null)" != "$rev" ]]; then
 fi
 # Keeps target/, so a changed patch rebuilds only what it touches.
 git -C "$src" checkout --quiet -- .
-git -C "$src" apply "$patch"
+for patch in "${patches[@]}"; do
+  git -C "$src" apply "$patch"
+done
 
 echo "install-moq: building moq and moq-relay (10 minutes or more the first time)"
 # `transcode` and the OpenH264 software encoder are for services/transcode; the

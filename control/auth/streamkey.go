@@ -105,6 +105,7 @@ func (s *Service) InternalHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health.Handler)
 	mux.HandleFunc("POST /internal/ingest/authorize", s.authorizeIngest)
+	mux.HandleFunc("POST /internal/stage/compositor", s.compositorToken)
 	return mux
 }
 

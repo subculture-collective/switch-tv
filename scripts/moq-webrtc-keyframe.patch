@@ -1,0 +1,76 @@
+diff --git i/rs/moq-webrtc/src/session.rs w/rs/moq-webrtc/src/session.rs
+index 70fca24..eebd10f 100644
+--- i/rs/moq-webrtc/src/session.rs
++++ w/rs/moq-webrtc/src/session.rs
+@@ -334,6 +334,11 @@ impl Session {
+ 							return Ok(());
+ 						}
+ 					}
++					// A publisher that keys only when asked (a browser) would otherwise make one
++					// group that grows for the whole stream, which every late viewer downloads.
++					if self.ingest_order.group_stale(data.mid, media_us, Instant::now()) {
++						request_keyframe(&mut self.agent, data.mid, data.rid)?;
++					}
+ 					let opens_group = data.is_keyframe() || self.ingest_order.is_audio(data.mid);
+ 					let mapped = self.ingest_clock.normalize(data.mid, arrival, media_us, opens_group);
+ 					// A video step waits for a keyframe, which a publisher that sends one only
+@@ -590,6 +595,21 @@ impl IngestOrder {
+ 		}
+ 	}
+ 
++	/// Whether `mid`, a video line with PLI, has gone a request interval since its last keyframe,
++	/// at most once an interval.
++	fn group_stale(&mut self, mid: str0m::media::Mid, timestamp_us: u64, now: Instant) -> bool {
++		match self.lines.get_mut(&mid) {
++			Some(IngestLine::Video {
++				keyframe,
++				request_at: Some(at),
++			}) if now >= *at && timestamp_us.saturating_sub(*keyframe) >= KEYFRAME_REQUEST_INTERVAL.as_micros() as u64 => {
++				*at = now.saturating_add(KEYFRAME_REQUEST_INTERVAL);
++				true
++			}
++			_ => false,
++		}
++	}
++
+ 	/// Whether a frame on `mid` at its line's RTP time `timestamp_us` reaches the sink, and whether
+ 	/// to ask for a keyframe.
+ 	fn admit(&mut self, mid: str0m::media::Mid, keyframe: bool, timestamp_us: u64, now: Instant) -> Admit {
+@@ -1336,6 +1356,37 @@ mod tests {
+ 		assert!(!order.keyframe_due(audio, late), "audio opens a group on every frame");
+ 	}
+ 
++	/// A video line with PLI asks for a keyframe once its group has run a request interval, then at
++	/// most once an interval until one arrives; a keyframe starts the count again. A line without
++	/// PLI and an audio line never ask.
++	#[test]
++	fn a_long_group_asks_for_a_keyframe() {
++		let mut order = IngestOrder::default();
++		let (video, silent, audio) = (Mid::from("1"), Mid::from("2"), Mid::from("0"));
++		let t0 = Instant::now();
++		order.open(video, true, true, t0);
++		order.open(silent, true, false, t0);
++		order.open(audio, false, true, t0);
++		for mid in [video, silent] {
++			assert_eq!(order.admit(mid, true, 0, t0), Admit::Forward);
++		}
++		let interval = KEYFRAME_REQUEST_INTERVAL.as_micros() as u64;
++		let at = |n: u32| t0.saturating_add(KEYFRAME_REQUEST_INTERVAL * n);
++
++		assert!(!order.group_stale(video, interval - 33_000, at(1)), "the group is still short");
++		assert!(order.group_stale(video, interval, at(1)));
++		let soon = at(1).saturating_add(Duration::from_millis(33));
++		assert!(!order.group_stale(video, interval + 33_000, soon), "at most once an interval");
++		assert!(order.group_stale(video, 2 * interval, at(2)));
++
++		assert_eq!(order.admit(video, true, 2 * interval + 33_000, at(2)), Admit::Forward);
++		assert!(!order.group_stale(video, 3 * interval, at(3)), "a keyframe starts the count again");
++		assert!(order.group_stale(video, 3 * interval + 33_000, at(3)));
++
++		assert!(!order.group_stale(silent, 5 * interval, at(5)), "no PLI, no request");
++		assert!(!order.group_stale(audio, 5 * interval, at(5)), "audio opens a group on every frame");
++	}
++
+ 	/// A reordered picture, which decodes before the one sent ahead of it, lands where its own media
+ 	/// time puts it before the reports, and is no step after them.
+ 	#[test]

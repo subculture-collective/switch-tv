@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"slices"
 	"strings"
@@ -188,4 +189,23 @@ func TestStageConfig(t *testing.T) {
 			t.Errorf("accepted %+v", c.URL)
 		}
 	}
+}
+
+func TestCompositorToken(t *testing.T) {
+	e := newEnv(t, withStage)
+	server := httptest.NewServer(e.service.InternalHandler())
+	t.Cleanup(server.Close)
+	internal := &client{t: t, http: server.Client(), base: server.URL}
+
+	got := internal.post("/internal/stage/compositor", map[string]string{"room": "alice"})
+	expect(t, "compositor token", got, http.StatusOK)
+	claims := joinClaims(t, got, "alice")
+	video := claims["video"].(map[string]any)
+	if claims["sub"] != "compositor" || role(claims) != "compositor" || video["hidden"] != true || video["canPublish"] != false {
+		t.Fatalf("compositor claims = %v", claims)
+	}
+	expect(t, "bad room", internal.post("/internal/stage/compositor", map[string]string{"room": "Alice"}), http.StatusBadRequest)
+	expect(t, "no room", internal.post("/internal/stage/compositor", map[string]string{}), http.StatusBadRequest)
+	// Not on the public API.
+	expect(t, "public", e.client(t).post("/internal/stage/compositor", map[string]string{"room": "alice"}), http.StatusNotFound)
 }

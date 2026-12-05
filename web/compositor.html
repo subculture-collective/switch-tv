@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>switch-tv stage mix</title>
+    <style>
+      body {
+        margin: 0;
+        background: #000;
+        color: #ddd;
+        font-family: system-ui, sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        max-width: 1280px;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Headless Chromium runs this page for services/mixer; nobody watches it. -->
+    <p id="status" role="status">loading</p>
+    <canvas id="mix" width="1280" height="720"></canvas>
+    <div id="media" hidden></div>
+    <script type="module" src="/src/compositor.ts"></script>
+  </body>
+</html>

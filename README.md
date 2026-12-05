@@ -8,11 +8,12 @@ moderation. A transcoder publishes a rendition ladder for each stream, and a
 packager serves it as LL-HLS too. Users can sign up, sign in with a password or a
 passkey, and hold a role. Streamers go live with a stream key, and a directory
 page lists the live channels with their viewer counts. A streamer can invite guests
-into a LiveKit room to talk with them on camera.
+into a LiveKit room to talk with them on camera, and the room's mix replaces the
+stream's picture while guests are on.
 
 | Directory | Contents |
 |---|---|
-| `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md), the [transcoder](services/transcode/README.md) and the [LL-HLS packager](services/packager/README.md) |
+| `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md), the [transcoder](services/transcode/README.md) and the [LL-HLS packager](services/packager/README.md); the [Stage mixer](services/mixer/README.md) is Node |
 | `control/` | Go module for the control plane ([accounts, stream keys and the directory](control/README.md)), the ingest gateway's key check and the chat service |
 | `web/` | TypeScript web app (watch, directory, account and chat pages), the [player component](web/player/README.md) and the [chat panel](web/chat/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
@@ -84,7 +85,9 @@ but its viewer heartbeats fail and the web server logs a proxy error for each.
 
 To try a Stage room, run `make stage` and `make control` in two more terminals, make
 an account a streamer (above) and open <http://localhost:5180/stage.html>. Invite
-links open the same page. See [deploy/stage](deploy/stage/README.md).
+links open the same page. See [deploy/stage](deploy/stage/README.md). To mix the room
+into the stream, give the stream a mix port in `make ingest` and run `make mix`
+([services/mixer](services/mixer/README.md)).
 
 ## Check
 
@@ -98,10 +101,10 @@ make probe-alert     # stops a test stream and waits for the probe's alert; need
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501, 4502–4509, 4510–4516 and
-4517 (`E2E_RELAY_PORT`, `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`,
-`E2E_CONTROL_PORT`, `E2E_HLS_PORT`, `E2E_RTMP_PORT`; the 4502 range includes the
-relay's auth server). Its relay refuses anonymous sessions, as the managed one does, with a
+`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501, 4502–4509, 4510–4516,
+4517, 4518–4519 and 4520–4522 (`E2E_RELAY_PORT`, `E2E_WEB_PORT`, `E2E_INGEST_PORT`,
+`E2E_CHAT_PORT`, `E2E_CONTROL_PORT`, `E2E_HLS_PORT`, `E2E_RTMP_PORT`,
+`E2E_STAGE_PORT`, `E2E_MIX_PORT`; the 4502 range includes the relay's auth server). Its relay refuses anonymous sessions, as the managed one does, with a
 test signing key in `.tools/e2e/`. It downloads Playwright's Chromium and
 MediaMTX on first use. Its LL-HLS test needs `ffprobe`, and the transcoder it
 starts falls back to a software encoder without a GPU. `make check` and
@@ -114,8 +117,8 @@ GitHub Actions runs `make check` and `make e2e`.
 
 | Component | Version | Pinned in |
 |---|---|---|
-| moq-relay, built from source | moq-dev `650aae7` (unreleased, 2026-12-04) plus one patch | `scripts/install-moq.sh` |
-| moq-cli, the `moq` command, built from source with `transcode` | moq-dev `650aae7` plus one patch | `scripts/install-moq.sh` |
+| moq-relay, built from source | moq-dev `650aae7` (unreleased, 2026-12-04) plus two patches | `scripts/install-moq.sh` |
+| moq-cli, the `moq` command, built from source with `transcode` | moq-dev `650aae7` plus two patches | `scripts/install-moq.sh` |
 | `moq-net`, `moq-tokio`, `hang`, in the load test's viewer | moq-dev `650aae7` | `tools/load/viewer/Cargo.toml` |
 | `@moq/watch` (player) | 0.6.6, the latest release | `web/package.json` |
 | `@moq/hang`, `@moq/net` (via `@moq/watch`) | 0.5.4, 0.4.8 | `web/package-lock.json` |

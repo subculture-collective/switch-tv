@@ -141,13 +141,15 @@ All bodies are JSON. Errors are `{"error": "…"}`.
   role loses the key at once.
 - Keys are not logged; making one is logged with the user ID.
 
-The ingest gateway checks keys through the internal API, which `controld` serves
-on `INTERNAL_ADDR`. It has no authentication of its own: bind it where only
-ingest can reach it, and never route it through the public proxy.
+The ingest gateway checks keys, and the Stage mixer gets its join tokens, through
+the internal API, which `controld` serves on `INTERNAL_ADDR`. It has no
+authentication of its own: bind it where only those services can reach it, and
+never route it through the public proxy.
 
 | Method and path | Body | Result |
 |---|---|---|
 | `POST /internal/ingest/authorize` | `key` | 200 `user_id`, `name`, `broadcast`; 403 for a missing, unknown or replaced key, or a user who is no longer a streamer or admin |
+| `POST /internal/stage/compositor` | `room` | 200 `room`, `url`, `token`, `identity`, `expires_at`: a `compositor` token for that room; 400 for a room name that is not a lower-case display name; 503 without LiveKit |
 | `GET /healthz` | | 200 |
 
 ## Directory and viewer counts
@@ -324,7 +326,7 @@ and `controld` issues them, in `auth/stage.go` and `internal/livekit`:
   |---|---|---|---|
   | `streamer` | camera, microphone, screen share, data | yes | to the streamer |
   | `guest` | camera, microphone, data | yes | for an invite |
-  | `compositor` | nothing | no | not yet (#66 mixes the room) |
+  | `compositor` | nothing | no | to the [Stage mixer](../services/mixer/README.md), on the internal API |
   | `front_row` | nothing | no | for a front-row seat |
 
   The role is also the participant attribute `role`, which the stage page shows.
@@ -362,7 +364,7 @@ MoQ or LL-HLS. `auth/frontrow.go` hands out the seats:
 | `DATABASE_URL` | Postgres connection URL; migrations run at start | required |
 | `PUBLIC_URL` | The web app's origin, for email links and passkeys | `http://localhost:5180` |
 | `CONTROL_ADDR` | Listen address | `127.0.0.1:4484` |
-| `INTERNAL_ADDR` | Listen address of the internal API, for the ingest gateway | `127.0.0.1:4485` |
+| `INTERNAL_ADDR` | Listen address of the internal API, for the ingest gateway and the Stage mixer | `127.0.0.1:4485` |
 | `DIRECTORY_RELAY_URL` | The relay's HTTP listener, which the directory reads live broadcasts from | `http://127.0.0.1:4480` |
 | `VIEWER_HEARTBEAT` | How often players report that they are watching; a Go duration of 1s or more | `30s` |
 | `SESSION_TTL` | Session lifetime, a Go duration | `336h` |
