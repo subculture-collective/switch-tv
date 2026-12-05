@@ -20,7 +20,23 @@ import (
 type memStore struct {
 	objects  map[string][]byte
 	modified map[string]time.Time
-	gets     int
+	// meta holds objects' x-amz-meta-* headers.
+	meta map[string]http.Header
+	gets int
+}
+
+func (m *memStore) Head(_ context.Context, key string) (http.Header, error) {
+	if _, ok := m.objects[key]; !ok {
+		return nil, s3.ErrNotFound
+	}
+	header := m.meta[key].Clone()
+	if header == nil {
+		header = http.Header{}
+	}
+	if at, ok := m.modified[key]; ok {
+		header.Set("Last-Modified", at.UTC().Format(http.TimeFormat))
+	}
+	return header, nil
 }
 
 func (m *memStore) Get(_ context.Context, key string, header http.Header) (*http.Response, error) {
@@ -91,7 +107,7 @@ func audioInit() []byte {
 }
 
 func TestReadsInitSegments(t *testing.T) {
-	if got := readInit(videoInit(1280, 720)); got != (track{"avc1.64001f", 1280, 720}) {
+	if got := readInit(videoInit(1280, 720)); got != (track{codec: "avc1.64001f", width: 1280, height: 720}) {
 		t.Errorf("video = %+v", got)
 	}
 	if got := readInit(audioInit()); got != (track{codec: "mp4a.40.2"}) {
@@ -156,7 +172,7 @@ func serve(h *Handler, path string, header http.Header) *httptest.ResponseRecord
 
 func newTest(t *testing.T) (*memStore, *Handler) {
 	t.Helper()
-	m := &memStore{objects: map[string][]byte{}, modified: map[string]time.Time{}}
+	m := &memStore{objects: map[string][]byte{}, modified: map[string]time.Time{}, meta: map[string]http.Header{}}
 	h := New(m, "rec/", func(*http.Request) string { return "192.0.2.1" })
 	return m, h
 }

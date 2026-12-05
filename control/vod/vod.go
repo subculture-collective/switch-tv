@@ -26,6 +26,7 @@ import (
 // Store is the bucket the recorder writes to.
 type Store interface {
 	Get(ctx context.Context, key string, header http.Header) (*http.Response, error)
+	Head(ctx context.Context, key string) (http.Header, error)
 	ReadAll(ctx context.Context, key string, limit int64) ([]byte, http.Header, error)
 	Folders(ctx context.Context, prefix string) ([]string, error)
 }
@@ -274,18 +275,28 @@ func (h *Handler) finishedIndex(ctx context.Context, broadcast, recording, rendi
 }
 
 func (h *Handler) initTrack(ctx context.Context, broadcast, recording, rendition, init string) (track, error) {
+	i, err := h.readInitSegment(ctx, broadcast, recording, rendition, init)
+	return i.track, err
+}
+
+type initInfo struct {
+	track
+	defaults
+}
+
+func (h *Handler) readInitSegment(ctx context.Context, broadcast, recording, rendition, init string) (initInfo, error) {
 	key := h.prefix + broadcast + "/" + recording + "/" + rendition + "/" + init
 	if v, ok := h.cached(key); ok {
-		return v.(track), nil
+		return v.(initInfo), nil
 	}
 	data, _, err := h.store.ReadAll(ctx, key, initLimit)
 	if err != nil {
-		return track{}, err
+		return initInfo{}, err
 	}
-	t := readInit(data)
+	i := initInfo{readInit(data), readDefaults(data)}
 	// Named by its content, so it never changes.
-	h.keep(key, t, finishedTTL)
-	return t, nil
+	h.keep(key, i, finishedTTL)
+	return i, nil
 }
 
 func (h *Handler) cached(key string) (any, bool) {
@@ -378,7 +389,12 @@ func (h *Handler) multivariant(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, &httpError{http.StatusNotFound, "no such finished recording"})
 		return
 	}
-	// The source first, so players start on it, then the rungs from the top.
+	playlist(w, multivariantPlaylist(videos, audio))
+}
+
+// sortVariants puts the source first, so players start on it, then the rungs
+// from the top.
+func sortVariants(videos []variant) {
 	slices.SortStableFunc(videos, func(a, b variant) int {
 		if (a.name == sourceRendition) != (b.name == sourceRendition) {
 			if a.name == sourceRendition {
@@ -388,7 +404,6 @@ func (h *Handler) multivariant(w http.ResponseWriter, r *http.Request) {
 		}
 		return b.height - a.height
 	})
-	playlist(w, multivariantPlaylist(videos, audio))
 }
 
 type variant struct {
@@ -398,6 +413,7 @@ type variant struct {
 }
 
 func multivariantPlaylist(videos []variant, audio *variant) string {
+	sortVariants(videos)
 	var b strings.Builder
 	b.WriteString("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n")
 	if audio != nil {
@@ -529,25 +545,46 @@ func playable(segments []Segment) time.Duration {
 }
 
 func mediaPlaylist(segments []Segment) string {
+	entries := make([]entry, len(segments))
+	for i, s := range segments {
+		entries[i] = entry{uri: s.URI, init: s.Init, seconds: seconds(segments, i), capture: s.Capture}
+	}
+	return writeMedia(entries)
+}
+
+// entry is one segment of a media playlist, or a byte range of one.
+type entry struct {
+	uri, init string
+	seconds   float64
+	capture   *time.Time
+	// offset and length are the range; a zero length is the whole segment.
+	offset, length int64
+}
+
+func writeMedia(entries []entry) string {
 	target := 1.0
-	for i := range segments {
-		target = max(target, math.Ceil(seconds(segments, i)))
+	for _, e := range entries {
+		target = max(target, math.Ceil(e.seconds))
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:%d\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-INDEPENDENT-SEGMENTS\n", int(target))
 	init := ""
-	for i, s := range segments {
-		if s.Init != init {
+	for _, e := range entries {
+		if e.init != init {
 			if init != "" {
 				b.WriteString("#EXT-X-DISCONTINUITY\n")
 			}
-			init = s.Init
-			fmt.Fprintf(&b, "#EXT-X-MAP:URI=\"%s\"\n", s.Init)
+			init = e.init
+			fmt.Fprintf(&b, "#EXT-X-MAP:URI=\"%s\"\n", e.init)
 		}
-		if s.Capture != nil {
-			fmt.Fprintf(&b, "#EXT-X-PROGRAM-DATE-TIME:%s\n", s.Capture.UTC().Format("2006-01-02T15:04:05.000Z"))
+		if e.capture != nil {
+			fmt.Fprintf(&b, "#EXT-X-PROGRAM-DATE-TIME:%s\n", e.capture.UTC().Format("2006-01-02T15:04:05.000Z"))
 		}
-		fmt.Fprintf(&b, "#EXTINF:%.5f,\n%s\n", seconds(segments, i), s.URI)
+		fmt.Fprintf(&b, "#EXTINF:%.5f,\n", e.seconds)
+		if e.length > 0 {
+			fmt.Fprintf(&b, "#EXT-X-BYTERANGE:%d@%d\n", e.length, e.offset)
+		}
+		fmt.Fprintf(&b, "%s\n", e.uri)
 	}
 	b.WriteString("#EXT-X-ENDLIST\n")
 	return b.String()

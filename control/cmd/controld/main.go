@@ -48,6 +48,9 @@ func main() {
 	if err == nil {
 		err = qoe.Migrate(migrateCtx, db)
 	}
+	if err == nil {
+		err = vod.Migrate(migrateCtx, db)
+	}
 	cancel()
 	if err != nil {
 		log.Fatal(err)
@@ -76,6 +79,17 @@ func main() {
 		log.Fatal(err)
 	}
 	qoeStore := qoe.NewDB(db)
+	recordings, err := vodHandler(service.ClientIP)
+	if err != nil {
+		log.Fatal(err)
+	}
+	clips := vod.NewClips(recordings, db, func(r *http.Request) (string, error) {
+		u, err := service.SessionUser(r)
+		if u == nil {
+			return "", err
+		}
+		return u.ID, nil
+	})
 	go func() {
 		for range time.Tick(time.Hour) {
 			if err := service.PruneExpired(ctx); err != nil {
@@ -83,6 +97,9 @@ func main() {
 			}
 			if _, err := qoeStore.Prune(ctx, time.Now().Add(-retention)); err != nil {
 				log.Printf("qoe: prune: %v", err)
+			}
+			if err := clips.Sweep(ctx, 1000); err != nil {
+				log.Printf("vod: sweep clips: %v", err)
 			}
 		}
 	}()
@@ -106,11 +123,8 @@ func main() {
 	}
 	public.Handle("GET /api/session", sessions)
 	public.Handle("POST /api/qoe", qoe.New(service.ClientIP, qoeStore))
-	recordings, err := vodHandler(service.ClientIP)
-	if err != nil {
-		log.Fatal(err)
-	}
 	recordings.Routes(public)
+	clips.Routes(public)
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}

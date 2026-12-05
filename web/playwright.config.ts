@@ -40,6 +40,7 @@ export default defineConfig({
         "frontrow.spec.ts",
         "mix.spec.ts",
         "vod.spec.ts",
+        "clip.spec.ts",
       ],
     },
     // Every copy publishes to the one clock stream, so `--repeat-each` must not run two at once.
@@ -68,6 +69,8 @@ export default defineConfig({
     },
     // It encodes and records a stream of its own, so it runs on its own, last.
     { name: "vod", testMatch: "vod.spec.ts", dependencies: ["mix"] },
+    // The same for clips, after it.
+    { name: "clip", testMatch: "clip.spec.ts", dependencies: ["vod"] },
   ],
   webServer: [
     {
@@ -146,7 +149,7 @@ export default defineConfig({
         // The API key and secret are deploy/stage/dev.sh's defaults.
         LIVEKIT_URL: stage.url,
         STAGE_FRONT_ROW_SEATS: String(frontRowSeats),
-        // Past broadcasts, from the store vod.spec.ts records to.
+        // Past broadcasts and clips, from the store vod.spec.ts and clip.spec.ts record to.
         ...recordings.env,
       },
       url: control.healthUrl,
