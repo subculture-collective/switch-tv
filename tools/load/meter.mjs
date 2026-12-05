@@ -179,8 +179,28 @@ export function summarize(name, asked, viewers, latency) {
   };
 }
 
+/** The MoQ browser players' moves to LL-HLS, when they could make them. */
+function fallbacks(run, browserTiers) {
+  if (!run.control) return "";
+  const players = browserTiers.filter((b) => b.tier === "moq");
+  const fell = players.filter((b) => b.changes.some((c) => c.tier === "fallback"));
+  const reasons = new Map();
+  for (const b of players) {
+    for (const c of b.changes) {
+      const key = `${c.tier} (${c.reason})`;
+      reasons.set(key, (reasons.get(key) ?? 0) + 1);
+    }
+  }
+  const list = [...reasons].map(([key, n]) => `${key} ${n}`).join(", ");
+  return `## Fallback
+
+MoQ browser players could fall back to LL-HLS and reported QoE to ${run.control}. ${fell.length} of ${players.length} fell back. Tier changes: ${list || "none"}.
+
+`;
+}
+
 /** The report as Markdown, from the object that is also written as JSON. */
-export function markdown({ run, tiers, failures }) {
+export function markdown({ run, tiers, browserTiers = [], failures }) {
   const ms = (v) => (v === undefined ? "–" : `${v}`);
   const percent = (v) => (v === undefined ? "–" : `${(v * 100).toFixed(2)}%`);
   const rows = tiers.map(
@@ -211,7 +231,7 @@ ${rows.join("\n")}
 - **Browser latency** is glass to glass: when the frame was painted minus the clock burned into it.
 - **Headless stalls** are those of a player holding ${run.bufferMs.moq} ms (MoQ) or ${run.bufferMs.hls} ms (LL-HLS) of media. **Browser stalls** are the picture standing still for more than ${FREEZE_MS} ms.
 
-## Errors
+${fallbacks(run, browserTiers)}## Errors
 
 ${errors.length ? errors.join("\n") : "None."}
 ${failures.length ? `\n## The run failed\n\n${failures.map((f) => `- ${f}`).join("\n")}\n` : ""}`;

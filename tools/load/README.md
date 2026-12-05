@@ -46,6 +46,8 @@ It exits with status 1 if a process of the stack died or a viewer never got medi
 | `--hls-buffer` | 1000    | The same on LL-HLS                                          |
 | `--port`       | 4800    | First of six ports: relay, auth, web, HLS, two for MediaMTX |
 | `--out`        |         | Report directory                                            |
+| `--control`    |         | controld's URL; see [Fallback and QoE](#fallback-and-qoe)   |
+| `--metrics`    | off     | Relay and packager metrics on the two ports after the six   |
 
 ## The viewers
 
@@ -64,6 +66,27 @@ It exits with status 1 if a process of the stack died or a viewer never got medi
   on LL-HLS.
 
 Neither headless kind decodes anything.
+
+## Fallback and QoE
+
+By default the browsers measure each tier on its own: the MoQ player is given no
+LL-HLS playlist, so it cannot fall back. With `--control URL`, the web server
+passes `/api` to that controld, and each MoQ browser player gets its stream's
+playlist and reports QoE to `/api/qoe`, as on the watch page. The report then
+counts the players that fell back and why, and controld's Postgres holds their
+events ([control](../../control/README.md#player-qoe)). A player that fell back
+paints into a video element, which the burned-clock reader does not follow, so
+its glass-to-glass figures stop at the fallback. Start the control plane on
+ports of its own first, such as:
+
+```sh
+CONTROL_PORT=4810 CONTROL_INTERNAL_PORT=4811 CONTROL_DB_PORT=4812 CONTROL_DB_DIR= \
+  WEB_PORT=4802 METRICS_ADDR=127.0.0.1:4813 make control
+make load LOAD_ARGS="--control http://127.0.0.1:4810 --metrics"
+```
+
+With `--metrics`, [deploy/monitoring/local.sh](../../deploy/monitoring/local.sh)
+can scrape the run: `local.sh relay=127.0.0.1:4806 packager=127.0.0.1:4807 control=127.0.0.1:4813`.
 
 ## The figures
 

@@ -7,9 +7,11 @@ import { fileURLToPath } from "node:url";
 const web = new URL("../../web/", import.meta.url);
 
 /**
- * Opens a page for each of `views` ({ tier: "moq" | "hls", url, broadcast }) and
- * watches until `until`. Returns, in the same order, what meter.mjs's
- * browserViewer takes.
+ * Opens a page for each of `views` ({ tier: "moq" | "hls", url, broadcast, and
+ * on MoQ optionally hlsUrl and qoe }) and watches until `until`. With `hlsUrl` the
+ * player may fall back to LL-HLS; with `qoe` it reports QoE to that path of the
+ * web server. Returns, in the same order, what meter.mjs's browserViewer takes,
+ * and the player's tier changes.
  */
 export async function watchInBrowsers(webUrl, views, { from, until }) {
   if (views.length === 0) return [];
@@ -47,12 +49,13 @@ export async function watchInBrowsers(webUrl, views, { from, until }) {
 }
 
 /** Runs in the page. */
-async function play({ tier, url, broadcast, from, until }) {
+async function play({ tier, url, broadcast, hlsUrl, qoe, from, until }) {
   // Not literals, so Node does not try to resolve them.
   const modules = { burned: "/e2e/burned.ts", player: "/player/index.ts" };
   const { burnedClock, sinceBurned } = await import(modules.burned);
   const errors = [];
   const shown = [];
+  const tiers = [];
   let firstAt;
   let last;
   const see = (burned, at) => {
@@ -64,9 +67,14 @@ async function play({ tier, url, broadcast, from, until }) {
   const container = document.getElementById("probe");
 
   if (tier === "moq") {
-    const { createPlayer } = await import(modules.player);
-    const player = createPlayer(container, { relayUrl: url, broadcast, muted: true });
+    const { createPlayer, reportQoE } = await import(modules.player);
+    const player = createPlayer(container, { relayUrl: url, broadcast, hlsUrl, muted: true });
     player.on("error", (error) => errors.push(error.message));
+    player.on("tier", ({ tier, reason }) => tiers.push({ at: Date.now(), tier, reason }));
+    if (qoe) {
+      const stopReporting = reportQoE(player, { url: qoe, broadcast });
+      setTimeout(stopReporting, until - Date.now());
+    }
     const burned = burnedClock(container.querySelector("canvas"));
     // A message posted from an animation frame runs after the player has painted in it.
     const channel = new MessageChannel();
@@ -92,6 +100,7 @@ async function play({ tier, url, broadcast, from, until }) {
     video.requestVideoFrameCallback(onFrame);
   }
 
-  await new Promise((resolve) => setTimeout(resolve, until - Date.now()));
-  return { firstAt, shown, errors };
+  // A second more, for the last QoE batch.
+  await new Promise((resolve) => setTimeout(resolve, until - Date.now() + (qoe ? 1_000 : 0)));
+  return { firstAt, shown, errors, tiers };
 }
