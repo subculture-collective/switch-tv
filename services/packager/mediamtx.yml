@@ -1,0 +1,31 @@
+# MediaMTX as the LL-HLS cutter behind the packager (spike S3). Everything it
+# does not need is off. The packager sets the listen addresses and the secret
+# its own requests carry through MTX_* environment variables; the loopback
+# values here are what MediaMTX falls back to.
+logLevel: warn
+api: false
+metrics: false
+pprof: false
+playback: false
+rtsp: false
+rtmp: false
+webrtc: false
+# MediaMTX's MoQ server is on by default, on every interface.
+moq: false
+
+srt: true
+srtAddress: 127.0.0.1:4472
+
+hls: true
+hlsAddress: 127.0.0.1:4471
+# Cut segments as soon as a stream arrives, not when someone first asks.
+hlsAlwaysRemux: true
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+# One segment per 1 s keyframe interval. MediaMTX rounds the part up to a whole
+# number of frames: 0.333 s at 30 fps.
+hlsSegmentDuration: 1s
+hlsPartDuration: 333ms
+
+paths:
+  all_others:

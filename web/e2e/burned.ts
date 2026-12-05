@@ -1,22 +1,28 @@
 // Runs in the page: reads the clock burned into the video frame on screen by
-// publishBarcode in wallclock.spec.ts.
+// publish-barcode.ts.
 
 const wrap = 2 ** 24;
 
 /**
- * Returns a reader of the barcode on the player's 1280x720 canvas. The 32 blocks
- * along y 680-720 hold in bits 0-23 the Unix time in milliseconds mod 2^24, and in
- * bits 24-31 a check byte, so a half-painted frame never decodes.
+ * Returns a reader of the barcode on a canvas or video showing the picture at the
+ * given size, by default the player's 1280x720 canvas. The 32 blocks in the bottom
+ * 1/18 of the picture hold in bits 0-23 the Unix time in milliseconds mod 2^24, and
+ * in bits 24-31 a check byte, so a half-painted frame never decodes.
  */
-export function burnedClock(canvas: HTMLCanvasElement): () => number | undefined {
-  const surface = new OffscreenCanvas(1280, 1).getContext("2d", { willReadFrequently: true });
+export function burnedClock(
+  picture: CanvasImageSource,
+  width = 1280,
+  height = 720,
+): () => number | undefined {
+  const surface = new OffscreenCanvas(width, 1).getContext("2d", { willReadFrequently: true });
   if (!surface) throw new Error("no 2d context");
   return () => {
-    surface.drawImage(canvas, 0, 700, 1280, 1, 0, 0, 1280, 1);
-    const row = surface.getImageData(0, 0, 1280, 1).data;
+    // One row through the middle of the strip.
+    surface.drawImage(picture, 0, height - Math.round(height / 36), width, 1, 0, 0, width, 1);
+    const row = surface.getImageData(0, 0, width, 1).data;
     let word = 0;
     for (let i = 0; i < 32; i++) {
-      const green = row[(i * 40 + 20) * 4 + 1];
+      const green = row[Math.floor(((i + 0.5) * width) / 32) * 4 + 1];
       if (green > 80 && green < 175) return undefined;
       if (green >= 175) word = (word | (1 << i)) >>> 0;
     }

@@ -14,6 +14,8 @@ const chatPort = port("E2E_CHAT_PORT", 4499);
 // Eight ports from here up: controld, its Postgres, controld's internal API, the SRT
 // and WHIP ports of two streams that need keys, and the relay's auth server.
 const controlPort = port("E2E_CONTROL_PORT", 4502);
+// Three ports from here up: the packager's origin, and MediaMTX's HLS and SRT (UDP).
+const hlsPort = port("E2E_HLS_PORT", 4510);
 
 export const relayUrl = `http://127.0.0.1:${relayPort}`;
 export const webUrl = `http://127.0.0.1:${webPort}`;
@@ -40,6 +42,18 @@ export const control = {
   mailDir: path.resolve(import.meta.dirname, `../../.tools/control/e2e-mail-${controlPort}`),
   webUrl: signedInUrl,
   accountUrl: `${signedInUrl}/account.html`,
+};
+
+// A stream the HLS test publishes, transcodes and packages itself.
+const hlsStream = "hls.hang";
+export const hls = {
+  stream: hlsStream,
+  url: `http://127.0.0.1:${hlsPort}/${hlsStream}/index.m3u8`,
+  env: {
+    HLS_LISTEN: `127.0.0.1:${hlsPort}`,
+    MEDIAMTX_HLS_PORT: String(hlsPort + 1),
+    MEDIAMTX_SRT_PORT: String(hlsPort + 2),
+  },
 };
 
 function stream(name: string, index: number) {

@@ -2,8 +2,10 @@
 STREAMS ?= live.hang:4481:4482
 # Streams to transcode. <name>.hang:source-only publishes no ladder for one.
 TRANSCODE_STREAMS ?= live.hang
+# Streams to serve as LL-HLS too, marked the same way.
+HLS_STREAMS ?= $(TRANSCODE_STREAMS)
 
-.PHONY: dev ingest chat control transcode check check-rust check-go check-transcode check-web e2e e2e-transcode load-chat fmt
+.PHONY: dev ingest chat control transcode packager check check-rust check-go check-transcode check-web e2e e2e-transcode load-chat fmt
 
 # Web dependencies, reinstalled when the lockfile changes.
 web_deps = web/node_modules/.package-lock.json
@@ -34,6 +36,12 @@ transcode:
 	scripts/install-moq.sh
 	services/transcode/transcode.sh $(TRANSCODE_STREAMS)
 
+# LL-HLS of the same streams. See services/packager/README.md.
+packager:
+	scripts/install-moq.sh
+	scripts/install-mediamtx.sh
+	services/packager/packager.sh $(HLS_STREAMS)
+
 check: check-rust check-go check-transcode check-web
 
 check-rust:
@@ -56,7 +64,9 @@ check-web: $(web_deps)
 
 e2e: $(web_deps)
 	scripts/install-moq.sh
+	scripts/install-mediamtx.sh
 	scripts/install-chat.sh
+	cd services && cargo build --release --locked -p switch-tv-packager
 	cd web && npx playwright install chromium
 	cd web && npm run e2e
 

@@ -4,14 +4,14 @@ A live streaming platform built on Media over QUIC (MoQ). The design and deliver
 plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far a local
 relay plays a test pattern, or a WHIP or SRT stream, into a watch page, with the
 stream's chat beside it held to the frame on screen. Signed-in users chat, with
-moderation. A transcoder publishes a rendition ladder for each stream. Users can
-sign up, sign in with a password or a passkey, and hold a role. Streamers go live
-with a stream key, and a directory page lists the live channels with their viewer
-counts.
+moderation. A transcoder publishes a rendition ladder for each stream, and a
+packager serves it as LL-HLS too. Users can sign up, sign in with a password or a
+passkey, and hold a role. Streamers go live with a stream key, and a directory
+page lists the live channels with their viewer counts.
 
 | Directory | Contents |
 |---|---|
-| `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md) and the [transcoder](services/transcode/README.md) |
+| `services/` | Rust workspace for the media services, the [ingest gateway](services/ingest/README.md), the [transcoder](services/transcode/README.md) and the [LL-HLS packager](services/packager/README.md) |
 | `control/` | Go module for the control plane ([accounts, stream keys and the directory](control/README.md)), the ingest gateway's key check and the chat service |
 | `web/` | TypeScript web app (watch, directory, account and chat pages), the [player component](web/player/README.md) and the [chat panel](web/chat/README.md) |
 | `deploy/chat/` | [Chat](deploy/chat/README.md): Centrifugo gateway and NATS config, local runner |
@@ -60,6 +60,10 @@ For 720p, 480p and 360p rungs of `live.hang`, run `make transcode` in another
 terminal and open <http://127.0.0.1:5180/?broadcast=live.hang/transcode.hang>.
 See [services/transcode](services/transcode/README.md).
 
+To serve that stream and its rungs as LL-HLS, run `make packager` in another
+terminal and play <http://127.0.0.1:4470/live.hang/index.m3u8>. See
+[services/packager](services/packager/README.md).
+
 To chat, run `make chat` and `make control` in two more terminals and sign up at
 <http://localhost:5180/account.html>. The watch page
 (<http://localhost:5180/?broadcast=test.hang>) shows the stream's chat beside the
@@ -84,12 +88,15 @@ make load-chat       # 50 chat messages a second to 1,000 connections, for a min
 make fmt     # apply formatters
 ```
 
-`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501 and 4502–4509
+`make e2e` uses ports 4490, 5190, 4491–4498, 4499–4501, 4502–4509 and 4510–4512
 (`E2E_RELAY_PORT`, `E2E_WEB_PORT`, `E2E_INGEST_PORT`, `E2E_CHAT_PORT`,
-`E2E_CONTROL_PORT`; the last range includes the relay's auth server). Its relay
-refuses anonymous sessions, as the managed one does, with a test signing key in
-`.tools/e2e/`. It downloads Playwright's Chromium on first use. `make check`
-and `make e2e` download Postgres 18 for the account tests on first use. On a fresh machine its system libraries may need
+`E2E_CONTROL_PORT`, `E2E_HLS_PORT`; the 4502 range includes the relay's auth
+server). Its relay refuses anonymous sessions, as the managed one does, with a
+test signing key in `.tools/e2e/`. It downloads Playwright's Chromium and
+MediaMTX on first use. Its LL-HLS test needs `ffprobe`, and the transcoder it
+starts falls back to a software encoder without a GPU. `make check` and
+`make e2e` download Postgres 18 for the account tests on first use. On a fresh
+machine Chromium's system libraries may need
 `cd web && npx playwright install-deps chromium`.
 GitHub Actions runs `make check` and `make e2e`.
 
@@ -112,6 +119,10 @@ To return to releases once one carries the fix, restore the release download in
 Upgrade these together and rerun `make e2e`.
 
 Chat versions are listed in [deploy/chat](deploy/chat/README.md#pinned-versions).
+
+MediaMTX 1.22.1, which cuts LL-HLS, is a release binary pinned by SHA-256 in
+`scripts/install-mediamtx.sh`; hls.js 1.7.4, in `web/package.json`, plays it in
+tests.
 
 The published npm packages install and run as they are. The Nix-built
 `@moq/libav` workaround from spike S1 is only needed in the upstream checkout.

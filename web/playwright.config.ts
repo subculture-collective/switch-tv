@@ -23,6 +23,12 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
   use: { ...devices["Desktop Chrome"], baseURL: webUrl },
+  projects: [
+    { name: "main", testIgnore: "hls.spec.ts" },
+    // It encodes a ladder of its own, and beside it the tests that read a clock
+    // burned into the picture drift past their limits. So it runs after them.
+    { name: "llhls", testMatch: "hls.spec.ts", dependencies: ["main"] },
+  ],
   webServer: [
     {
       command: "../scripts/dev.sh",
