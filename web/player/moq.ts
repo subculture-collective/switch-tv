@@ -15,6 +15,17 @@ const STALL_MS = 500;
 // How long a renewed connection may take to see the broadcast before the player switches anyway.
 const HANDOVER_TIMEOUT_MS = 5000;
 
+// @moq/watch 0.6.6 marks only the first audio frame of each group as a key chunk. After it
+// configures the decoder on any other frame, Chrome refuses that chunk with a DataError, the
+// audio task ends, and the sound never starts (#144). Every AAC and Opus frame decodes on its
+// own, so each audio chunk is a key chunk.
+class KeyAudioChunk extends EncodedAudioChunk {
+  constructor(init: EncodedAudioChunkInit) {
+    super({ ...init, type: "key" });
+  }
+}
+if (typeof EncodedAudioChunk !== "undefined") globalThis.EncodedAudioChunk = KeyAudioChunk;
+
 export const moqEngine: EngineFactory = (container, options, emit) => {
   const { Effect, Signal } = Watch.Signals;
 
@@ -64,11 +75,17 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   // subscription does not reset it. On a later timeline (the mix) it would keep the old one:
   // frames would play as soon as they decode and the latency read seconds high (#136). A new
   // clock in the catalog marks the change, so the reference starts again there.
+  //
+  // That is the only reset kept. The engine's audio resets the reference each time it skips a
+  // group, about 8 times a second, and each reset lets every waiting frame out at once: the
+  // picture drops to about 23 frames a second while the sound is on (#144).
+  const reset = player.sync.reset.bind(player.sync);
+  player.sync.reset = () => {};
   let timeline: Clock | undefined;
   signals.run((effect) => {
     const clock = catalogClock(effect.get(player.broadcast.out.catalog));
     if (!clock) return;
-    if (newTimeline(timeline, clock)) player.sync.reset();
+    if (newTimeline(timeline, clock)) reset();
     timeline = clock;
   });
 

@@ -159,7 +159,13 @@ from 200 ms off on MoQ and 500 ms off on LL-HLS. Readings within 25 ms (MoQ) or
   stayed stalled, the audio track skipped a group about every 100 ms, and each
   skip reset the engine's clock, which let every waiting frame out at once. With
   the sound on, the picture fell to 5–10 frames a second and nothing was heard
-  (#143). Whether the sound starts at all is still unreliable (#144).
+  (#143). Two more `@moq/watch` 0.6.6 faults stopped the sound (#144). It marks only the
+  first audio frame of each group as a key chunk, so a decoder configured on any other
+  frame refused it and the audio task ended; the engine makes every audio chunk a key
+  chunk. And its audio resets the clock each time it skips a group, about 8 times a
+  second, which let waiting frames out at once; the engine keeps only its own reset on a
+  new timeline. With the sound on, the picture draws 30 frames a second and the tone in
+  `make e2e` plays over 90% of the time ([web/e2e/audio.spec.ts](../e2e/audio.spec.ts)).
 
 After a stall, MoQ comes back on its own: frames that arrive late are shown as
 soon as they decode, so the picture skips back to the target. LL-HLS plays the
