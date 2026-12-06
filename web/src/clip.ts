@@ -2,6 +2,7 @@
 import type { ILogger } from "hls.js";
 import type { Clip } from "./clips.ts";
 import { element } from "./dom.ts";
+import { endAtLastFragments } from "./ending.ts";
 import { formatDuration, vodPage } from "./past.ts";
 
 const video = element<HTMLVideoElement>("video");
@@ -36,6 +37,7 @@ async function start(): Promise<void> {
     hls.on(HlsClass.Events.ERROR, (_, data) => {
       if (data.fatal) status.textContent = `cannot play: ${data.details}`;
     });
+    endAtLastFragments(hls, HlsClass.Events, video);
     hls.loadSource(clip.playlist);
     hls.attachMedia(video);
   } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
