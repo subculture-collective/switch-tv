@@ -193,9 +193,9 @@ test("a Stage room is mixed into the stream's broadcast, and the streamer's feed
   await testInfo.attach("mixer log", { body: log.join("\n"), contentType: "text/plain" });
 
   expect(mix.length, "frames of the mix").toBeGreaterThan(150);
-  // Guest to guest is under 300 ms (stage.spec.ts). Since #136 the player holds mix frames for
-  // its 300 ms target like the feed's, so guest to viewer is that hold plus what LiveKit and the
-  // compositor take; spike S7's 100 ms to a MoQ viewer had no hold. CI measured 346–408 ms.
+  // Guest to guest is under 300 ms (stage.spec.ts). Guest to viewer adds the player's delay to
+  // what LiveKit and the compositor take; CI measured 346–408 ms with the 300 ms hold that #143
+  // removed, and spike S7 100 ms to a MoQ viewer without it.
   expect(result.guestToViewer.median).toBeLessThan(500);
   expect(result.guestToViewer.median - result.compositorToViewer.median).toBeLessThan(200);
   // The mix's clock is the time the compositor drew the frame: after the guest's camera by
@@ -204,9 +204,10 @@ test("a Stage room is mixed into the stream's broadcast, and the streamer's feed
   expect(result.mixClockMinusGuest.median).toBeLessThan(300);
   expect(Math.abs(result.mixClockMinusCompositor.median)).toBeLessThanOrEqual(100);
   expect(Math.abs(result.feedClockAfter.median)).toBeLessThanOrEqual(100);
-  // The latency reading holds the 300 ms target through the mix, as on the feed: the mix's
+  // The latency reading stays close behind through the mix, as on the feed: the mix's
   // timestamps count from its own zero, and the player starts its reference again (#136).
-  expect(Math.abs(result.latencyMix.median - 300)).toBeLessThanOrEqual(100);
+  // Without that it reads seconds high.
+  expect(result.latencyMix.median).toBeLessThan(400);
   expect(result.latencyMix.p95).toBeLessThan(1_000);
   // The broadcast never ended for the viewer: no error, no fallback, and the picture moved on.
   expect(events.filter((e) => e.type === "error")).toEqual([]);

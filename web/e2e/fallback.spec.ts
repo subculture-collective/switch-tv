@@ -8,7 +8,7 @@ import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import type { Player, QoEBatch, TierChange } from "../player/index.ts";
-import { HLS_HOLD, MOQ_HOLD } from "../player/latency.ts";
+import { HLS_HOLD } from "../player/latency.ts";
 import { barcodeArgs } from "./publish-barcode.ts";
 import {
   fallback,
@@ -173,11 +173,12 @@ async function mount(page: Page, { hls = true } = {}): Promise<void> {
   );
 }
 
-test("holds MoQ about 300 ms behind, back after a 2 s stall, and reports QoE", async ({ page }) => {
+test("plays MoQ close behind, back after a 2 s stall, and reports QoE", async ({ page }) => {
   test.setTimeout(90_000);
   const batches = qoeBatches(page);
   await mount(page, { hls: false });
-  await expectNear(page, MOQ_HOLD.targetMs, 50, 20_000);
+  // The engine's "auto" delay, about 100 ms on loopback; below 300 ms counts as close.
+  await expectNear(page, 150, 150, 20_000);
 
   proxy.block();
   await page.waitForTimeout(2_000);
@@ -188,8 +189,8 @@ test("holds MoQ about 300 ms behind, back after a 2 s stall, and reports QoE", a
   expect(stall).toBeGreaterThan(1_000);
   const peak = Math.max(...(await page.evaluate(() => window.fallbackProbe.latencies)));
   expect(peak).toBeGreaterThan(1_500);
-  await expectNear(page, MOQ_HOLD.targetMs, 50, 20_000);
-  const summary = `MoQ stalled ${stall} ms, latency peaked at ${peak} ms, back within 50 ms of ${MOQ_HOLD.targetMs} ms ${Date.now() - resumedAt} ms after the relay returned`;
+  await expectNear(page, 150, 150, 20_000);
+  const summary = `MoQ stalled ${stall} ms, latency peaked at ${peak} ms, back under 300 ms ${Date.now() - resumedAt} ms after the relay returned`;
   test.info().annotations.push({ type: "latency", description: summary });
   console.log(`latency: ${summary}`);
   expect(await tiers(page)).toEqual([{ tier: "live", reason: "start" }]);
@@ -200,7 +201,8 @@ test("holds MoQ about 300 ms behind, back after a 2 s stall, and reports QoE", a
     .toEqual(expect.arrayContaining(["tier", "rung", "startup", "latency", "rebuffer"]));
   expect(batches.refused).toEqual([]);
   const latency = batches.accepted.flatMap((b) => b.events).find((e) => e.type === "latency");
-  expect(latency).toMatchObject({ tier: "live", target_ms: MOQ_HOLD.targetMs });
+  expect(latency).toMatchObject({ tier: "live", target_ms: expect.any(Number) });
+  expect(latency?.target_ms).toBeGreaterThan(0);
 });
 
 test("holds LL-HLS 2.5 s behind by changing the rate at most 5%, back after a 2 s stall", async ({

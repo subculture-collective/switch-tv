@@ -24,6 +24,8 @@ declare global {
     probe: Probe;
     /** The gain of each audio node connected to the speakers. */
     speakers: Set<GainNode>;
+    /** Pictures drawn on any canvas. */
+    draws: number;
   }
 }
 
@@ -111,6 +113,37 @@ test("mute and volume control what reaches the speakers", async ({ page }) => {
     window.probe.player.muted = false;
   });
   await expect.poll(gains).toEqual([expect.closeTo(0.25, 2)]);
+});
+
+test("unmuting keeps the picture at its frame rate (#143)", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.draws = 0;
+    const { drawImage } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.drawImage = function (
+      this: CanvasRenderingContext2D,
+      ...args: unknown[]
+    ) {
+      window.draws++;
+      return Reflect.apply(drawImage, this, args);
+    } as typeof drawImage;
+  });
+  await mount(page);
+  await expect.poll(() => readings(page), { timeout: 30_000 }).toBeGreaterThan(4);
+  const drawn = async (ms: number) => {
+    const before = await page.evaluate(() => window.draws);
+    await page.waitForTimeout(ms);
+    return ((await page.evaluate(() => window.draws)) - before) / (ms / 1_000);
+  };
+  const muted = await drawn(3_000);
+  await page.evaluate(() => {
+    window.probe.player.muted = false;
+  });
+  await page.waitForTimeout(1_000);
+  const unmuted = await drawn(5_000);
+  console.log(`frames drawn a second: ${muted} muted, ${unmuted} unmuted`);
+  // The test broadcast is 30 fps. A fixed 300 ms delay drew 5–10 a second once unmuted.
+  expect(muted).toBeGreaterThan(25);
+  expect(unmuted).toBeGreaterThan(20);
 });
 
 test("switches rung on screen as the size it is shown at changes", async ({ page }) => {
