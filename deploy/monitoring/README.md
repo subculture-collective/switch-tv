@@ -50,8 +50,11 @@ so its listener's address and the firewall decide who can.
 
 Nothing here changes a live host by itself. On Kvant, [deploy/tv](../tv/README.md)
 starts every component on the addresses below, installs the probe, adds the
-firewall rules of steps 3 and 5 and makes the Grafana login of step 4. Steps 1
-and the Dozor side are still to do by hand.
+firewall rules of steps 3 and 5 and makes the Grafana login of step 4;
+[deploy/relay](../relay/README.md) does step 1. Both sides were applied on
+2026-12-06. On Dozor, Grafana loads the dashboards and the PostgreSQL data source
+from its provisioning directory instead of an import, and the NUC probe target is
+left out until the probe runs there.
 
 On Kvant:
 
