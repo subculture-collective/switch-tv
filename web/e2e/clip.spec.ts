@@ -231,7 +231,48 @@ async function playerState(page: Page, clip: Clip): Promise<string> {
           .join("/");
         return `${type} buffered ${entity.buffered} ${partial}`;
       });
-      return `${name} state ${c.state}, end lists: ${ends.join(", ") || "none"}`;
+      // What `_streamEnded` in hls.js's base-stream-controller.ts sees on each tick.
+      type Info = { start: number; end: number; len: number; nextStart?: number };
+      type Controller = {
+        getMainFwdBufferInfo?: () => Info | null;
+        getFwdBufferInfo: (b: unknown, type: string) => Info | null;
+        getLevelDetails: () => { live: boolean; edge: number; fragments: unknown[] } | undefined;
+        _streamEnded: (b: Info, d: unknown) => boolean;
+        mediaBuffer: unknown;
+        levels?: { details?: { live: boolean; edge: number } }[];
+        trackId?: number;
+      };
+      const k = c as unknown as Controller;
+      let checks: string;
+      try {
+        const info = k.getMainFwdBufferInfo
+          ? k.getMainFwdBufferInfo()
+          : k.getFwdBufferInfo(k.mediaBuffer, "audio");
+        const details =
+          k.trackId === undefined ? k.getLevelDetails() : k.levels?.[k.trackId]?.details;
+        const ended = info && details ? k._streamEnded(info, details) : "n/a";
+        checks = `info ${JSON.stringify(info && { ...info, buffered: undefined })}, edge ${details?.edge}, live ${details?.live}, streamEnded ${ended}`;
+      } catch (error) {
+        checks = `checks threw ${error}`;
+      }
+      const flags = [
+        "altAudio",
+        "audioOnly",
+        "buffering",
+        "switchingTrack",
+        "bufferFlushed",
+        "flushing",
+        "lastCurrentTime",
+        "nextLoadPosition",
+        "startPosition",
+        "loadingParts",
+      ]
+        .map(
+          (f) =>
+            `${f}=${((v) => (v && typeof v === "object" ? "object" : String(v)))((c as Record<string, unknown>)[f])}`,
+        )
+        .join(" ");
+      return `${name} state ${c.state}, end lists: ${ends.join(", ") || "none"}; ${checks}; ${flags}`;
     });
     return [
       `at ${video.currentTime} of ${video.duration}, readyState ${video.readyState}, paused ${video.paused}`,

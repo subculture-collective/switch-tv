@@ -6,6 +6,7 @@ import { loadReplay, type ReplayMessage, reached } from "../chat/replay.ts";
 import { createClip, MAX_CLIP_MS, showClip, signedIn } from "./clips.ts";
 import { chatConfig } from "./config.ts";
 import { element } from "./dom.ts";
+import { endAtLastFragments } from "./ending.ts";
 import { formatDuration, pastBroadcasts } from "./past.ts";
 
 const video = element<HTMLVideoElement>("video");
@@ -53,6 +54,7 @@ async function start(): Promise<void> {
     hls.on(HlsClass.Events.ERROR, (_, data) => {
       if (data.fatal) status.textContent = `cannot play: ${data.details}`;
     });
+    endAtLastFragments(hls, HlsClass.Events, video);
     hls.loadSource(recording.playlist);
     hls.attachMedia(video);
   } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
