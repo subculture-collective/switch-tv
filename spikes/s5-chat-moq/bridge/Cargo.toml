@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-async-nats = "0.46"
+async-nats = "0.53"
 futures-util = "0.3"
 # The revision scripts/install-moq.sh builds the relay from.
 moq-json = { git = "https://github.com/moq-dev/moq.git", rev = "650aae78153aace7a8d13f2a297ea02b9cdb9ffa" }
