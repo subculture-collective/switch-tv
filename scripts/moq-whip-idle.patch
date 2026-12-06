@@ -1,0 +1,174 @@
+diff --git a/rs/moq-webrtc/src/ice/agent.rs b/rs/moq-webrtc/src/ice/agent.rs
+index c80cbbc..90f8511 100644
+--- a/rs/moq-webrtc/src/ice/agent.rs
++++ b/rs/moq-webrtc/src/ice/agent.rs
+@@ -86,6 +86,10 @@ pub struct Agent {
+ 	phase: Phase,
+ 	/// Close once connected with nothing due, which [`Agent::close`] asked for.
+ 	closing: bool,
++	/// End a connected session after this long without a datagram from the peer.
++	idle: Option<Duration>,
++	/// When the last datagram from the peer arrived.
++	heard: Instant,
+ }
+ 
+ impl Agent {
+@@ -113,6 +117,8 @@ impl Agent {
+ 				answered: Vec::new(),
+ 			},
+ 			closing: false,
++			idle: None,
++			heard: now,
+ 		};
+ 		// str0m's ICE has no clock, and asks for no timeout, until its first one. Without
+ 		// it a side that hears no checks, such as one facing an ICE-lite peer, would never
+@@ -125,6 +131,14 @@ impl Agent {
+ 		Ok(agent)
+ 	}
+ 
++	/// End the connection with [`Error::Closed`] once it is connected and the peer has sent
++	/// nothing for `idle`. For a peer that always sends, such as a publisher's media: str0m
++	/// keeps a pair alive for 15 s after the peer's last binding request, so a publisher
++	/// that vanishes without ending the session otherwise takes about 16 s or more to go.
++	pub fn set_idle_timeout(&mut self, idle: Duration) {
++		self.idle = Some(idle);
++	}
++
+ 	/// The connection being driven, read only.
+ 	pub fn rtc(&self) -> &Rtc {
+ 		&self.rtc
+@@ -184,9 +198,18 @@ impl Agent {
+ 				self.fail(Error::Timeout);
+ 				continue;
+ 			}
+-			let deadline = establish.map_or(self.timeout, |at| at.min(self.timeout));
++			let mut deadline = establish.map_or(self.timeout, |at| at.min(self.timeout));
+ 
+ 			let now = Instant::now();
++			if let (Phase::Connected, Some(idle)) = (&self.phase, self.idle) {
++				let quiet = self.heard.saturating_add(idle);
++				if quiet <= now {
++					tracing::info!(?idle, "peer went quiet");
++					self.fail(Error::Closed);
++					continue;
++				}
++				deadline = deadline.min(quiet);
++			}
+ 			// Once SRTP is up with nothing due, str0m has packetized and sent every frame
+ 			// written to it.
+ 			if deadline > now && self.rtc.is_connected() && std::mem::take(&mut self.closing) {
+@@ -306,6 +329,7 @@ impl Agent {
+ 	}
+ 
+ 	fn receive(&mut self, data: &[u8], src: SocketAddr) {
++		self.heard = Instant::now();
+ 		let local = pick_local(&self.locals, src);
+ 		// Anything can arrive on a public socket, so a datagram that is not STUN,
+ 		// DTLS, or RTP is noise, not a failure.
+@@ -608,6 +632,62 @@ mod tests {
+ 		assert_eq!(received, FRAMES, "frames written before the close were lost");
+ 	}
+ 
++	/// A connected agent with an idle timeout ends once its peer goes silent, long before
++	/// str0m's ICE would notice.
++	#[tokio::test]
++	async fn a_silent_peer_ends_the_connection_after_the_idle_timeout() {
++		use str0m::media::{Direction, MediaKind};
++		const IDLE: Duration = Duration::from_millis(500);
++
++		let now = Instant::now().into_std();
++		let mut sender = crate::session::rtc_config().build(now);
++		let mut receiver = crate::session::rtc_config().build(now);
++		let sender_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
++		let receiver_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
++		for (rtc, socket) in [(&mut sender, &sender_socket), (&mut receiver, &receiver_socket)] {
++			let local = socket.local_addr().unwrap();
++			rtc.add_local_candidate(str0m::Candidate::host(local, "udp").unwrap());
++		}
++		let mut api = sender.sdp_api();
++		api.add_media(MediaKind::Audio, Direction::SendOnly, None, None, None);
++		let (offer, pending) = api.apply().unwrap();
++		let answer = receiver.sdp_api().accept_offer(offer).unwrap();
++		sender.sdp_api().accept_answer(pending, answer).unwrap();
++		let agent = |rtc, socket: Arc<UdpSocket>| {
++			let local = socket.local_addr().unwrap();
++			Agent::new(
++				rtc,
++				Socket::new(socket.clone(), vec![local], crate::ice::reader(socket)).unwrap(),
++			)
++			.unwrap()
++		};
++		let mut sender = agent(sender, sender_socket);
++		let mut receiver = agent(receiver, receiver_socket);
++		receiver.set_idle_timeout(IDLE);
++
++		while !(sender.rtc().is_connected() && receiver.rtc().is_connected()) {
++			tokio::select! {
++				event = sender.next() => { event.unwrap(); }
++				event = receiver.next() => { event.unwrap(); }
++			}
++		}
++
++		// The sender stops, as a closed tab does: no close_notify, nothing more.
++		drop(sender);
++		let silent = std::time::Instant::now();
++		let ended = tokio::time::timeout(Duration::from_secs(5), async {
++			loop {
++				if let Err(err) = receiver.next().await {
++					break err;
++				}
++			}
++		})
++		.await
++		.expect("the receiver outlived its idle timeout");
++		assert!(matches!(ended, Error::Closed), "{ended:?}");
++		assert!(silent.elapsed() < IDLE * 3, "ended after {:?}", silent.elapsed());
++	}
++
+ 	#[test]
+ 	fn mapped_addresses_round_trip() {
+ 		let v4: SocketAddr = "1.2.3.4:5000".parse().unwrap();
+diff --git a/rs/moq-webrtc/src/server/whip.rs b/rs/moq-webrtc/src/server/whip.rs
+index 57898b0..4bf0081 100644
+--- a/rs/moq-webrtc/src/server/whip.rs
++++ b/rs/moq-webrtc/src/server/whip.rs
+@@ -194,7 +194,9 @@ pub async fn accept(server: &Server, request: Request<'_>) -> Result<Response> {
+ 
+ 	let resource_id = sdp::new_resource_id();
+ 	let socket = crate::ice::Socket::new(mux.socket(), mux.candidates().to_vec(), inbound)?;
+-	let mut session = session::Session::ingest(rtc, socket, sink)?;
++	// A publisher sends media many times a second, so 5 s of silence means it is gone: a
++	// closed tab or a lost network, which sends no DELETE (switch-tv #103).
++	let mut session = session::Session::ingest(rtc, socket, sink)?.with_idle_timeout(PUBLISHER_IDLE);
+ 	let mut cap = None;
+ 	if let Some(mut rate) = ingest.rate.take() {
+ 		cap = rate.get();
+@@ -225,6 +227,10 @@ pub async fn accept(server: &Server, request: Request<'_>) -> Result<Response> {
+ 	})
+ }
+ 
++#[cfg(feature = "server")]
++/// How long a WHIP publisher may send nothing before its session ends.
++const PUBLISHER_IDLE: std::time::Duration = std::time::Duration::from_secs(5);
++
+ #[cfg(feature = "server")]
+ fn status_for(err: &Error) -> StatusCode {
+ 	match err {
+diff --git a/rs/moq-webrtc/src/session.rs b/rs/moq-webrtc/src/session.rs
+index eebd10f..7821d8d 100644
+--- a/rs/moq-webrtc/src/session.rs
++++ b/rs/moq-webrtc/src/session.rs
+@@ -140,6 +140,13 @@ impl Session {
+ 		})
+ 	}
+ 
++	/// End the session once the peer has sent nothing for `idle`; see
++	/// [`crate::ice::Agent::set_idle_timeout`].
++	pub fn with_idle_timeout(mut self, idle: std::time::Duration) -> Self {
++		self.agent.set_idle_timeout(idle);
++		self
++	}
++
+ 	/// Convenience for the egress case (WHEP server, WHIP client). The socket's
+ 	/// `inbound` comes from the server mux, or [`crate::ice::reader`] for a 1:1 client socket.
+ 	pub fn egress(rtc: Rtc, socket: crate::ice::Socket, mut source: EgressSource) -> Result<Self> {

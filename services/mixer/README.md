@@ -65,7 +65,7 @@ It uses Playwright's Chromium from `web/node_modules` (`cd web && npm ci && npx 
 - One Chromium per stream that can mix. It stays in the room while no guest is on camera, and draws and encodes only while on air. S7 measured 0.7 of a core and about 1 GB per room while on air at 720p30. Idle cost was not measured.
 - The relay prefers the newest publisher. A streamer whose own feed reconnects while the mix is on air (a new SRT, WHIP or RTMP session) takes the broadcast back from the mix until the mix restarts.
 - A guest who loses their connection without leaving stays in the room until LiveKit gives up on them, about 20 s, with their tile frozen. A guest who presses Leave is gone at once, and the mix ends 2 s after the last guest.
-- If the mixer itself is killed without stopping cleanly, the WHIP session ends only when ICE times out, about 22 s ([services/ingest](../ingest/README.md#when-a-stream-ends)). The viewer sees the last mix frame until then.
+- If the mixer itself is killed without stopping cleanly, the WHIP session ends once it has sent nothing for 5 s ([services/ingest](../ingest/README.md#when-a-stream-ends)). The viewer sees the last mix frame until then.
 - The mix listener has no key. It binds 127.0.0.1, so only processes on the ingest host can publish through it.
 - The compositor sends at most 4 Mbps of H.264 Constrained Baseline. With `degradationPreference: "maintain-resolution"`, Chrome drops frames rather than resolution under load. The mixer logs the sent resolution, Chrome's quality limit and each camera's size when they change.
 - Not tested: real cameras or networks, more than two guests, the LL-HLS packager and the transcoder across a switch, and the patch under packet loss.
