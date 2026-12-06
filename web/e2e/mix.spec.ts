@@ -27,6 +27,8 @@ interface Sample {
   tile: number | undefined;
   /** The mix's dark background shows above the tiles. */
   mixed: boolean;
+  /** The player's latest latency reading, in ms. */
+  latency: number | undefined;
 }
 
 declare global {
@@ -169,6 +171,10 @@ test("a Stage room is mixed into the stream's broadcast, and the streamer's feed
     feedToViewer: ms(before.map((s) => since(s.at, s.strip as number))),
     feedClockBefore: ms(before.map((s) => since(s.wall, s.strip as number))),
     feedClockAfter: ms(after.map((s) => since(s.wall, s.strip as number))),
+    // The player's latency readings: on the feed, during the mix and on the feed again.
+    latencyBefore: ms(before.flatMap((s) => s.latency ?? [])),
+    latencyMix: ms(mix.flatMap((s) => s.latency ?? [])),
+    latencyAfter: ms(after.flatMap((s) => s.latency ?? [])),
     // Longest time between two frames on screen around each switch.
     gapToMix: gaps(Math.max(0, firstMix - 5), firstMix + 5),
     gapToFeed: gaps(lastMix - 5, lastMix + 6),
@@ -195,6 +201,10 @@ test("a Stage room is mixed into the stream's broadcast, and the streamer's feed
   expect(result.mixClockMinusGuest.median).toBeLessThan(300);
   expect(Math.abs(result.mixClockMinusCompositor.median)).toBeLessThanOrEqual(100);
   expect(Math.abs(result.feedClockAfter.median)).toBeLessThanOrEqual(100);
+  // The latency reading holds the 300 ms target through the mix, as on the feed: the mix's
+  // timestamps count from its own zero, and the player starts its reference again (#136).
+  expect(Math.abs(result.latencyMix.median - 300)).toBeLessThanOrEqual(100);
+  expect(result.latencyMix.p95).toBeLessThan(1_000);
   // The broadcast never ended for the viewer: no error, no fallback, and the picture moved on.
   expect(events.filter((e) => e.type === "error")).toEqual([]);
   expect(
@@ -270,6 +280,7 @@ async function sample({ module, tile }: { module: string; tile: Tile }): Promise
             strip: strip(),
             tile: inTile(),
             mixed: background(),
+            latency: player.latency?.ms,
           });
         }
         next();

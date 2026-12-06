@@ -33,6 +33,20 @@ export function catalogClock(catalog: unknown): Clock | undefined {
 }
 
 /**
+ * Whether `next` is another timeline than `previous`: a new publisher has taken the broadcast
+ * over (the Stage mix, or the streamer's feed back after it), and its timestamps count from
+ * another zero. A catalog without a clock tells nothing, and a renewal's reload carries the
+ * same clock.
+ */
+export function newTimeline(previous: Clock | undefined, next: Clock | undefined): boolean {
+  return (
+    previous !== undefined &&
+    next !== undefined &&
+    (next.wall !== previous.wall || next.timescale !== previous.timescale)
+  );
+}
+
+/**
  * How far a frame's wall-clock time may be from the viewer's clock. A live frame is
  * seconds old; WHIP from OBS 33 comes out decades off (services/ingest/README.md).
  */
