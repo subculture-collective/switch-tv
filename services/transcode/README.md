@@ -122,6 +122,34 @@ every tile took in bytes in all fifty 200 ms windows, and a CLI subscriber got
 a rung frame every 33 ms (longest gap 40 ms). The demo player was not rerun, so
 the cause of its graph is still unknown.
 
+## Aged-out groups
+
+A subscriber that joins a rung nobody is encoding, such as the
+[recorder's](../recorder/README.md) `moq export fmp4`, asks for the groups
+from its `--max-delay` behind the live edge. The transcoder serves those
+by fetching the matching source groups. A rung's group keys are timestamps in
+microseconds, and the source no longer holds the oldest of them, so it answers
+`old`. The pinned `moq` refused only the one key that failed and then fetched
+the key one microsecond lower, logging `transcode fetch failed err=old` each
+time: about 1,500 warnings a second, until the export ended (#137).
+[`moq-transcode-old.patch`](../../scripts/moq-transcode-old.patch) refuses
+every key from the fill's floor through the failed one together, since a key
+below an aged-out key is older still. It logs that refusal at debug level:
+it is the source's answer, not a failure. A live join still asks once for the
+gap below each new group, which is one refusal a second per rung.
+
+To reproduce, run a relay, the test pattern and `transcode.sh` on a stream,
+wait 8 s, then export its 360p rung for 10 s and count the warnings:
+
+```sh
+moq --connect http://127.0.0.1:4480 --broadcast live.hang/transcode.hang \
+  export --video-name video/360p --audio off fmp4 >/dev/null
+```
+
+Without the patch that gave 15,730 warnings in 10 s. With it there were none,
+and with `RUST_LOG=moq_transcode::rung=debug`, 12 refusals. `make e2e-record`
+checks the count across the recorder's restarts.
+
 ## Limits
 
 - **Software encoding is OpenH264, not x264** (`moq transcode` has no x264), and

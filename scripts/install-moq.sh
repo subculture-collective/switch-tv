@@ -9,7 +9,7 @@
 #
 # Why a commit and not a release: releases up to moq-cli 0.14.20 and moq-relay
 # 0.17.19 publish ingested frames on another timeline than the catalog clock, and
-# 0.14.20 has no `transcode` command. Two patches go on top:
+# 0.14.20 has no `transcode` command. Three patches go on top:
 #
 # - moq-srt-send-time.patch makes the SRT importer place the clock by when the
 #   sender sent the stream's frames, from the frame that waited least among the
@@ -19,6 +19,12 @@
 #   keyframe when a video line has gone 1 s without one. A browser keys only when
 #   asked, so without it the Stage mix (services/mixer/README.md) would be
 #   one MoQ group that every late viewer downloads from the start (spike S7).
+# - moq-transcode-old.patch makes the transcoder refuse every group below one the
+#   source has aged out, not that one alone. A rung's group keys are timestamps
+#   in microseconds, so a live join that reached past the source's oldest group
+#   (the recorder's export, #137) cost one fetch and one `fetch failed err=old`
+#   warning per microsecond, about 1,500 a second. It logs the refusal at
+#   debug level (services/transcode/README.md#aged-out-groups).
 #
 # To return to releases once one carries all of this, restore the release
 # download in this script from commit 56e54ae with the new versions and sums, and
@@ -27,7 +33,7 @@ set -euo pipefail
 
 rev=650aae78153aace7a8d13f2a297ea02b9cdb9ffa
 scripts="$(cd "$(dirname "$0")" && pwd)"
-patches=("$scripts/moq-srt-send-time.patch" "$scripts/moq-webrtc-keyframe.patch")
+patches=("$scripts/moq-srt-send-time.patch" "$scripts/moq-webrtc-keyframe.patch" "$scripts/moq-transcode-old.patch")
 
 tools="$scripts/../.tools"
 bin="$tools/bin"

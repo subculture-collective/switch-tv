@@ -1,0 +1,20 @@
+diff --git i/rs/moq-transcode/src/rung.rs w/rs/moq-transcode/src/rung.rs
+index 05f3b1a..dd39883 100644
+--- i/rs/moq-transcode/src/rung.rs
++++ w/rs/moq-transcode/src/rung.rs
+@@ -844,6 +844,15 @@ async fn fetch(rung: &Rung, fill: &moq_net::track::FillGroups, sequence: u64, li
+ 			return Ok(());
+ 		}
+ 		Ok(None) => return drop_gap(rung, &track, fill, sequence).await,
++		// Too old for the source, so is every key below it: refuse them together. On a timed
++		// track keys are timestamps, and refusing one at a time walked a live join's span
++		// microsecond by microsecond, one fetch and one warning each. The source's answer, as
++		// a miss is, not a failure: a live join asks for each gap below a new group.
++		Err(err @ moq_net::Error::Stream(moq_net::StreamError::Old)) => {
++			tracing::debug!(sequence, floor = fill.floor(), "refusing groups the source aged out");
++			fill.refuse_groups(fill.floor().min(sequence)..sequence + 1, err);
++			return Ok(());
++		}
+ 		Err(err) => {
+ 			refuse(err.clone());
+ 			return Err(err.into());
