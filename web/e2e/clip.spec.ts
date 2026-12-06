@@ -16,8 +16,30 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const log: string[] = [];
     const sources: [string, SourceBuffer][] = [];
-    const w = window as unknown as { mse: { log: string[]; sources: typeof sources } };
+    const w = window as unknown as {
+      mse: { log: string[]; sources: typeof sources };
+      hlsTest: { debug: object; log: string[] };
+    };
     w.mse = { log, sources };
+    // hls.js's own log, which the clip page passes to it under test.
+    const hlsLog: string[] = [];
+    const keep =
+      (level: string) =>
+      (...args: unknown[]) => {
+        hlsLog.push(`${performance.now().toFixed(0)} ${level} ${args.map(String).join(" ")}`);
+        if (hlsLog.length > 3000) hlsLog.splice(0, 1000);
+      };
+    w.hlsTest = {
+      debug: {
+        trace: keep("trace"),
+        debug: keep("debug"),
+        log: keep("log"),
+        info: keep("info"),
+        warn: keep("warn"),
+        error: keep("error"),
+      },
+      log: hlsLog,
+    };
     const at = () =>
       (document.querySelector("video") as HTMLVideoElement | null)?.currentTime.toFixed(3);
     const add = MediaSource.prototype.addSourceBuffer;
@@ -185,8 +207,9 @@ async function playerState(page: Page, clip: Clip): Promise<string> {
       [...Array(b.length).keys()]
         .map((i) => `${b.start(i).toFixed(3)}-${b.end(i).toFixed(3)}`)
         .join(", ");
-    const { mse } = window as unknown as {
+    const { mse, hlsTest } = window as unknown as {
       mse: { log: string[]; sources: [string, SourceBuffer][] };
+      hlsTest: { log: string[]; hls?: Record<string, unknown> };
     };
     const buffers = mse.sources.map(([kind, b]) => {
       try {
@@ -195,10 +218,28 @@ async function playerState(page: Page, clip: Clip): Promise<string> {
         return `${kind} removed`;
       }
     });
+    // Both stream controllers must reach the end of their playlist before hls.js ends the
+    // MediaSource.
+    const controllers = ["streamController", "audioStreamController"].map((name) => {
+      const c = hlsTest.hls?.[name] as Record<string, unknown> | undefined;
+      if (!c) return `${name} none`;
+      const tracker = c.fragmentTracker as { endListFragments?: Record<string, unknown> };
+      const ends = Object.entries(tracker?.endListFragments ?? {}).map(([type, e]) => {
+        const entity = e as { buffered: boolean; range: Record<string, { partial: boolean }> };
+        const partial = Object.entries(entity.range)
+          .map(([k, r]) => `${k}${r.partial ? " partial" : ""}`)
+          .join("/");
+        return `${type} buffered ${entity.buffered} ${partial}`;
+      });
+      return `${name} state ${c.state}, end lists: ${ends.join(", ") || "none"}`;
+    });
     return [
       `at ${video.currentTime} of ${video.duration}, readyState ${video.readyState}, paused ${video.paused}`,
       `buffered ${ranges(video.buffered)}; ${buffers.join("; ")}`,
+      ...controllers,
       ...mse.log.slice(-40),
+      "hls.js:",
+      ...hlsTest.log.slice(-400),
     ].join("\n");
   });
   return `${state}\n${playlists.join("\n")}`;

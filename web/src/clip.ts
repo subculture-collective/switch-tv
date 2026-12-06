@@ -1,4 +1,5 @@
 // The page of one clip: its HLS playlist from controld, which plays byte ranges of the recording.
+import type { ILogger } from "hls.js";
 import type { Clip } from "./clips.ts";
 import { element } from "./dom.ts";
 import { formatDuration, vodPage } from "./past.ts";
@@ -28,7 +29,10 @@ async function start(): Promise<void> {
 
   const { default: HlsClass } = await import("hls.js");
   if (HlsClass.isSupported()) {
-    const hls = new HlsClass();
+    // The end-to-end test sets a logger to read what hls.js does; pages otherwise log nothing.
+    const test = (window as { hlsTest?: { debug: ILogger; hls?: unknown } }).hlsTest;
+    const hls = new HlsClass(test ? { debug: test.debug } : {});
+    if (test) test.hls = hls;
     hls.on(HlsClass.Events.ERROR, (_, data) => {
       if (data.fatal) status.textContent = `cannot play: ${data.details}`;
     });
