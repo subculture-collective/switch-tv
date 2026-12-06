@@ -138,10 +138,10 @@ A failed renewal is reported as a non-fatal `connection` error and retried after
 
 ## Latency
 
-Each engine holds a target latency by playing up to 5% faster or slower, never by
-jumping ([latency.ts](latency.ts)). `targetMs` is that target: 300 ms on MoQ and
-2.5 s on LL-HLS, as section 4.7 of the
-[architecture plan](../../docs/architecture-plan.md) asks. The rate is in
+LL-HLS holds a target latency by playing up to 5% faster or slower, never by
+jumping ([latency.ts](latency.ts)). `targetMs` is that target: 2.5 s, as section
+4.7 of the [architecture plan](../../docs/architecture-plan.md) asks. On MoQ,
+`targetMs` is the engine's own delay; nothing holds 300 ms there (#143). The rate is in
 proportion to the distance from the target, rounded to 1% steps, at the full 5%
 from 200 ms off on MoQ and 500 ms off on LL-HLS. Readings within 25 ms (MoQ) or
 100 ms (LL-HLS) of the target leave the rate alone.
@@ -152,13 +152,14 @@ from 200 ms off on MoQ and 500 ms off on LL-HLS. Readings within 25 ms (MoQ) or
   (`liveSyncDuration`), and its own rate control, which only speeds up, is off. It
   does not raise the target after a stall (`liveSyncOnStallIncrease: 0`).
 - **MoQ**: `@moq/watch` 0.6.6 has no playback rate. It presents each frame a set
-  delay after the earliest arrival it has seen for that timestamp. The engine
-  replaces the default delay (`"auto"`, sized from the round trip, about 100 ms on
-  loopback) with a fixed 300 ms, and twice a second shortens or lengthens it by at
-  most 5% of the time that passed, at most 25 ms. That plays the picture up to 5%
-  fast or slow. It does so only while the picture moves, since a stall is not
-  drift. Each change sends the relay a subscription update. How audio sounds
-  while the delay changes has not been checked by ear.
+  delay after the earliest arrival it has seen for that timestamp, and the engine
+  leaves that delay on `"auto"`, sized from the round trip: about 100 ms on
+  loopback. Until 2026-12-06 the engine used a fixed 300 ms instead and moved it
+  to hold that target. With any fixed delay above about 100 ms the audio buffer
+  stayed stalled, the audio track skipped a group about every 100 ms, and each
+  skip reset the engine's clock, which let every waiting frame out at once. With
+  the sound on, the picture fell to 5–10 frames a second and nothing was heard
+  (#143). Whether the sound starts at all is still unreliable (#144).
 
 After a stall, MoQ comes back on its own: frames that arrive late are shown as
 soon as they decode, so the picture skips back to the target. LL-HLS plays the
@@ -167,10 +168,10 @@ stalled time back, and catches up at 5% faster: 20 s per second behind.
 `make e2e` checks both in [web/e2e/fallback.spec.ts](../e2e/fallback.spec.ts)
 (Kvant, 2026-12-05, one run each):
 
-| Tier   | Injected stall                                                         | Result                                                                                            |
-| ------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| MoQ    | The relay cut off for 2 s                                              | Latency peaked at 2.0 s, and was within 50 ms of 300 ms 1.9 s after the relay returned            |
-| LL-HLS | Every LL-HLS request held until the video had waited 2 s; 2.5 s in all | 4.9 s behind afterwards, within 200 ms of 2.5 s 53 s later. The rate stayed between 1.00 and 1.05 |
+| Tier   | Injected stall                                                         | Result                                                                                                                                            |
+| ------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MoQ    | The relay cut off for 2 s                                              | Latency peaked at 2.0 s, and was within 50 ms of 300 ms 1.9 s after the relay returned (with the 300 ms hold; the test now asks for under 300 ms) |
+| LL-HLS | Every LL-HLS request held until the video had waited 2 s; 2.5 s in all | 4.9 s behind afterwards, within 200 ms of 2.5 s 53 s later. The rate stayed between 1.00 and 1.05                                                 |
 
 ### What the reading measures
 
@@ -180,11 +181,11 @@ timestamp. It includes the player's delay. It leaves out capture, encoding, the 
 the network's one-way delay, so it is not glass-to-glass time; `wallClock` gives
 that.
 
-On loopback on 2026-12-04, with the `"auto"` delay used before the 300 ms hold,
+On loopback on 2026-12-04, with the `"auto"` delay the engine uses again since #143,
 against the burned-in clock of `spikes/s1-impairment/publish-barcode.sh`, median
 readings of 90–121 ms went with median glass-to-glass times of 109–141 ms (six
-15 s runs, muted and audible). The hold adds about 200 ms to both on loopback;
-this was not measured again.
+15 s runs, muted and audible). The 300 ms hold used in between added about 200 ms
+to both.
 
 ### Program switches
 
@@ -194,7 +195,7 @@ and gives it back. Each publisher counts its timestamps from its own zero, which
 catalog clock places. `@moq/watch` 0.6.6 keeps the earliest arrival it has seen per
 timestamp and starts it again only when a track reports a discontinuity, which a
 new publisher's track does not. On a later timeline it kept the old reference: the
-picture played as soon as it decoded, without the 300 ms hold, and the latency
+picture played as soon as it decoded, without the delay, and the latency
 reading was off by the time between the two publishers' zeros (#136). The player
 therefore resets the reference when the catalog's clock changes to another value
 (`newTimeline` in [clock.ts](clock.ts)). A token renewal's new connection loads the

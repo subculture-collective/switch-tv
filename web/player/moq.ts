@@ -2,7 +2,6 @@
 // of the wrapped player is made here. See README.md for what the engine does.
 import * as Watch from "@moq/watch";
 import { type Clock, catalogClock, frameWallClock, newTimeline } from "./clock.ts";
-import { MOQ_HOLD, nextDelay } from "./latency.ts";
 import type { EngineFactory, RelayGrant, Rung } from "./player.ts";
 import { renewDelay, retryDelay } from "./renew.ts";
 import { overdueDownswitch, shownRung } from "./rungs.ts";
@@ -44,10 +43,9 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   const volume = new Signal(options.volume);
   const visible = new Signal<Watch.Video.Visible>(VISIBLE_MARGIN);
   const target = new Signal<Watch.Video.Target | undefined>(undefined);
-  // A fixed delay in place of the engine's "auto", which sizes it from the round trip. The
-  // latency timer moves it to hold the target; see README.md.
-  let delayMs = MOQ_HOLD.targetMs;
-  const delay = new Signal(Watch.Net.Time.Milli(delayMs));
+  // The engine's own "auto" delay, sized from the round trip. A fixed one longer than about
+  // 100 ms left the audio buffer stalled, and each audio skip let the waiting frames out at
+  // once, so the picture fell to a few frames a second whenever the sound was on (#143).
   const player = new Watch.Player({
     origin,
     probe,
@@ -58,7 +56,6 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     volume,
     visible,
     target,
-    delay,
   });
 
   // The relay serves the newest publisher of the name, so the Stage mix takes the broadcast over
@@ -229,26 +226,16 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     }
   }, RUNG_INTERVAL_MS);
 
-  // The engine's clock maps a frame's timestamp to the earliest moment such a
-  // frame has arrived. The age of the frame on screen against that is how far the
-  // picture trails the live edge. While the picture moves, the delay is shortened or
-  // lengthened to bring that back to the target; a stall is not drift.
-  let lastReading = performance.now();
+  // The engine's clock maps a frame's timestamp to the earliest moment such a frame has
+  // arrived. The age of the frame on screen against that is how far the picture trails the
+  // live edge; the engine aims for its delay.
   const latencyTimer = setInterval(() => {
-    const now = performance.now();
-    const elapsed = Math.min(now - lastReading, 2 * LATENCY_INTERVAL_MS);
-    lastReading = now;
     if (paused.peek() || !player.renderer.out.visible.peek()) return;
     const reference = player.sync.out.reference.peek();
     const shown = player.renderer.out.timestamp.peek();
     if (reference === undefined || shown === undefined) return;
     const ms = Watch.Net.Time.Milli.now() - reference - shown;
-    emit("latency", { ms: Math.round(ms), targetMs: MOQ_HOLD.targetMs });
-    if (!moving) return;
-    const next = nextDelay(delayMs, ms, elapsed, MOQ_HOLD);
-    if (next === delayMs) return;
-    delayMs = next;
-    delay.set(Watch.Net.Time.Milli(next));
+    emit("latency", { ms: Math.round(ms), targetMs: Math.round(player.sync.out.delay.peek()) });
   }, LATENCY_INTERVAL_MS);
 
   return {
