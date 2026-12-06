@@ -1,0 +1,40 @@
+[Unit]
+Description=switch-tv control plane (controld): API on 127.0.0.1:4701, internal API on 127.0.0.1:4702
+Wants=network-online.target postgresql.service
+After=network-online.target postgresql.service tailscaled.service
+
+[Service]
+# Also its Postgres role, by peer authentication on the socket.
+User=switchtv
+Group=switchtv
+Environment=DATABASE_URL=postgres://switchtv@/switchtv?host=/run/postgresql
+Environment=CONTROL_ADDR=127.0.0.1:4701
+Environment=INTERNAL_ADDR=127.0.0.1:4702
+Environment=PUBLIC_URL=https://tv.subcult.tv
+Environment=TRUST_PROXY=true
+Environment=METRICS_ADDR=100.89.86.53:9102
+Environment=RELAY_URL=https://relay.subcult.tv
+Environment=RELAY_SIGNING_KEY=%d/signing.jwk
+Environment=HLS_URL=/hls/{broadcast}/index.m3u8
+Environment=LIVEKIT_URL=wss://stage.subcult.tv
+Environment=LIVEKIT_API_KEY=switch-tv
+# Emails go to files here until /etc/switch-tv/control/mail.env sets BREVO_API_KEY.
+Environment=MAIL_DIR=/var/lib/switch-tv-control/mail
+StateDirectory=switch-tv-control
+StateDirectoryMode=0700
+LoadCredential=signing.jwk:/etc/switch-tv/relay-auth/signing.jwk
+# CHAT_TOKEN_SECRET, LIVEKIT_API_SECRET and DIRECTORY_RELAY_URL with its token.
+EnvironmentFile=/etc/switch-tv/control/control.env
+# The bucket of past broadcasts. TODO for the owner: a read-only R2 token (README.md).
+EnvironmentFile=/etc/switch-tv/recorder/r2.env
+EnvironmentFile=-/etc/switch-tv/control/mail.env
+ExecStart=/usr/local/lib/switch-tv/bin/controld
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

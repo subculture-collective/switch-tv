@@ -17,6 +17,7 @@
 #                      at /metrics, such as 127.0.0.1:9104  default none
 #   MOQ_BIN            moq CLI binary                    default .tools/bin/moq
 #   MEDIAMTX_BIN       MediaMTX binary                   default .tools/bin/mediamtx
+#   PACKAGER_BIN       a built switch-tv-packager; unset builds one
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -27,7 +28,12 @@ if [[ -n "${MEDIAMTX_METRICS_ADDR:-}" ]]; then
   export MTX_METRICS=yes MTX_METRICSADDRESS="$MEDIAMTX_METRICS_ADDR"
 fi
 
-(cd "$root/services" && cargo build --release --locked --quiet -p switch-tv-packager)
+packager="${PACKAGER_BIN:-}"
+unset PACKAGER_BIN
+if [[ -z "$packager" ]]; then
+  (cd "$root/services" && cargo build --release --locked --quiet -p switch-tv-packager)
+  packager="${CARGO_TARGET_DIR:-$root/services/target}/release/switch-tv-packager"
+fi
 if [[ -n "${RELAY_SIGNING_KEY:-}" ]]; then
   scopes=()
   for stream in "${@:-live.hang}"; do
@@ -40,4 +46,4 @@ if [[ -n "${RELAY_SIGNING_KEY:-}" ]]; then
   export MOQ_CONNECT_TOKEN
 fi
 # exec, so that a signal reaches the packager, which stops its children.
-exec "${CARGO_TARGET_DIR:-$root/services/target}/release/switch-tv-packager" "$@"
+exec "$packager" "$@"

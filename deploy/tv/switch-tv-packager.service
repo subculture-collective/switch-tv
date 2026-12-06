@@ -1,0 +1,29 @@
+[Unit]
+Description=switch-tv LL-HLS packager, on 127.0.0.1:4707 behind the web front
+Wants=network-online.target
+After=network-online.target switch-tv-relay.service tailscaled.service
+
+[Service]
+DynamicUser=yes
+Environment=RELAY_URL=https://relay.subcult.tv
+Environment=RELAY_SIGNING_KEY=%d/signing.jwk
+Environment=HLS_LISTEN=127.0.0.1:4707
+Environment=MEDIAMTX_HLS_PORT=4708
+Environment=MEDIAMTX_SRT_PORT=4709
+Environment=MEDIAMTX_METRICS_ADDR=100.89.86.53:9104
+Environment=MOQ_BIN=/usr/local/lib/switch-tv/bin/moq
+Environment=MEDIAMTX_BIN=/usr/local/lib/switch-tv/bin/mediamtx
+Environment=PACKAGER_BIN=/usr/local/lib/switch-tv/bin/switch-tv-packager
+LoadCredential=signing.jwk:/etc/switch-tv/relay-auth/signing.jwk
+EnvironmentFile=/etc/switch-tv/streams.env
+ExecStart=/usr/local/lib/switch-tv/services/packager/packager.sh $HLS_STREAMS
+KillMode=mixed
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

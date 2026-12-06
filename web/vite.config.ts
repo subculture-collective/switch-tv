@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 // Cross-origin isolation gives the player SharedArrayBuffer, and with it a smaller
@@ -12,8 +13,25 @@ const headers = {
 // control/auth requires. CONTROL_URL is controld, `make control` by default.
 const proxy = { "/api": process.env.CONTROL_URL || "http://127.0.0.1:4484" };
 
+// `vite build` builds every page, not only index.html (deploy/web).
+const pages = [
+  "index",
+  "account",
+  "chat",
+  "clip",
+  "compositor",
+  "directory",
+  "moderate",
+  "stage",
+  "vod",
+];
+const input = Object.fromEntries(
+  pages.map((page) => [page, fileURLToPath(new URL(`${page}.html`, import.meta.url))]),
+);
+
 // scripts/dev.sh passes the host and port on the command line.
 export default defineConfig({
   server: { host: "127.0.0.1", headers, proxy },
   preview: { host: "127.0.0.1", headers },
+  build: { rollupOptions: { input } },
 });

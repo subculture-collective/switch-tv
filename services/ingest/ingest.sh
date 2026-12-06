@@ -31,6 +31,7 @@
 #                       with a token for its own broadcast only (deploy/relay)
 #   RELAY_PUBLISH_TTL   lifetime of those tokens        default 720h
 #   MOQ_BIN             moq CLI binary                 default .tools/bin/moq
+#   INGESTD_BIN         a built ingestd; unset builds one from control/
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -62,11 +63,16 @@ for stream in "${streams[@]}"; do
   }
 done
 
-# Named by port, so several instances can build at once.
-IFS=: read -r _ first_port _ <<<"${streams[0]}"
-ingestd="$root/.tools/bin/ingestd-$first_port"
-mkdir -p "$root/.tools/bin"
-(cd "$root/control" && go build -o "$ingestd" ./cmd/ingestd)
+if [[ -n "${INGESTD_BIN:-}" ]]; then
+  ingestd="$INGESTD_BIN"
+else
+  # Named by port, so several instances can build at once.
+  IFS=: read -r _ first_port _ <<<"${streams[0]}"
+  ingestd="$root/.tools/bin/ingestd-$first_port"
+  mkdir -p "$root/.tools/bin"
+  (cd "$root/control" && go build -o "$ingestd" ./cmd/ingestd)
+fi
+unset INGESTD_BIN
 
 listening() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null; }
 

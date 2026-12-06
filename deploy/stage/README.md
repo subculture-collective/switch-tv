@@ -45,7 +45,7 @@ TLS for signalling, as for the relay's WebSocket fallback:
 1. On Almaz, copy `stage.Caddyfile` to `/srv/apps/management/config/caddy/sites/stage.Caddyfile`, keep a copy of the Caddyfile as `Caddyfile.before-switch-stage-<timestamp>`, import the new site at its end and reload Caddy.
 2. Add the public hostname `stage.subcult.tv` to the Cloudflare tunnel, pointing at Almaz Caddy as `relay.subcult.tv` does.
 
-Give the control plane the server and its secret. controld has no production unit yet; when it runs, its environment needs:
+Give the control plane the server and its secret. [deploy/tv](../tv/README.md) runs controld on Kvant with these settings:
 
 ```sh
 LIVEKIT_URL=wss://stage.subcult.tv
@@ -86,7 +86,7 @@ On Almaz, restore `Caddyfile.before-switch-stage-<timestamp>`, delete `sites/sta
 
 ## The mix
 
-While guests are on camera, [services/mixer](../../services/mixer/README.md) mixes the room into the stream's broadcast through a mix port on the ingest; the streamer's own feed returns when they leave (#66). It is not installed on Kvant yet: it needs a unit for the mixer and a built web app that serves `compositor.html`.
+While guests are on camera, [services/mixer](../../services/mixer/README.md) mixes the room into the stream's broadcast through a mix port on the ingest; the streamer's own feed returns when they leave (#66). On Kvant it runs as `switch-tv-mixer.service`, from [deploy/tv](../tv/README.md).
 
 ## Run locally
 

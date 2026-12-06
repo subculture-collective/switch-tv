@@ -70,4 +70,4 @@ It uses Playwright's Chromium from `web/node_modules` (`cd web && npm ci && npx 
 - The compositor sends at most 4 Mbps of H.264 Constrained Baseline. With `degradationPreference: "maintain-resolution"`, Chrome drops frames rather than resolution under load. The mixer logs the sent resolution, Chrome's quality limit and each camera's size when they change.
 - Not tested: real cameras or networks, more than two guests, the LL-HLS packager and the transcoder across a switch, and the patch under packet loss.
 
-There is no production unit yet. Running it on Kvant needs a built web app to serve `compositor.html`, and a unit for `mixer.mjs` beside the ingest.
+On Kvant it runs as `switch-tv-mixer.service`, installed by [deploy/tv](../../deploy/tv/README.md).

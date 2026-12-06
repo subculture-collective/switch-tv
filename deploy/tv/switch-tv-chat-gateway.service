@@ -1,0 +1,28 @@
+[Unit]
+Description=switch-tv chat gateway (Centrifugo), WebSocket on 127.0.0.1:4705
+Wants=switch-tv-nats.service switch-tv-chat.service
+After=network.target switch-tv-nats.service switch-tv-chat.service tailscaled.service
+
+[Service]
+DynamicUser=yes
+Environment=CENTRIFUGO_HTTP_SERVER_ADDRESS=127.0.0.1
+Environment=CENTRIFUGO_HTTP_SERVER_PORT=4705
+# /metrics and /health move off the client port, to the tailnet for Dozor.
+Environment=CENTRIFUGO_HTTP_SERVER_INTERNAL_ADDRESS=100.89.86.53
+Environment=CENTRIFUGO_HTTP_SERVER_INTERNAL_PORT=9105
+Environment=CENTRIFUGO_CLIENT_ALLOWED_ORIGINS=https://tv.subcult.tv
+Environment=CENTRIFUGO_RPC_PROXY_ENDPOINT=http://127.0.0.1:4706/centrifugo/rpc
+Environment=CENTRIFUGO_BROKER_NATS_URL=nats://127.0.0.1:4704
+# The chat token secret, shared with controld.
+EnvironmentFile=/etc/switch-tv/chat/gateway.env
+ExecStart=/usr/local/lib/switch-tv/bin/centrifugo --config /etc/switch-tv/chat/centrifugo.json
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

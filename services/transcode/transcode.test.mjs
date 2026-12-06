@@ -60,6 +60,29 @@ test("each other stream is transcoded again whenever its transcoder exits", asyn
   }
 });
 
+test("with the relay's signing key, each transcoder gets a token for its own stream", async () => {
+  const moq = fakeMoq('[[ "$1" == auth ]] && echo signed-token\n[[ -z "${MOQ_CONNECT_TOKEN:-}" ]] || echo "token=$MOQ_CONNECT_TOKEN" >>"${0%/moq}/calls"');
+  const child = spawn(script, ["a.hang"], {
+    env: { ...moq.env, RELAY_SIGNING_KEY: "/keys/signing.jwk" },
+    stdio: "ignore",
+  });
+  try {
+    for (let i = 0; i < 100 && !moq.calls().includes("token=signed-token"); i++) await sleep(100);
+  } finally {
+    const exited = once(child, "exit");
+    child.kill("SIGTERM");
+    await exited;
+  }
+  const calls = moq.calls();
+  assert.ok(
+    calls.includes(
+      "auth sign --key /keys/signing.jwk --subscribe a.hang --publish a.hang/transcode.hang --ttl 720h",
+    ),
+    calls.join("\n"),
+  );
+  assert.ok(calls.includes("token=signed-token"), calls.join("\n"));
+});
+
 test("each stream's starts and failures go to node-exporter's textfile directory", async () => {
   // The transcoder fails; the --help probe before it succeeds.
   const moq = fakeMoq('[[ "$*" == *--help* ]] || exit 3');

@@ -48,8 +48,10 @@ so its listener's address and the firewall decide who can.
 
 ## Apply on Dozor and Kvant
 
-Nothing here changes a live host. Today only the relay runs on Kvant as a service
-(`deploy/relay`); the steps for the other components apply once they run there.
+Nothing here changes a live host by itself. On Kvant, [deploy/tv](../tv/README.md)
+starts every component on the addresses below, installs the probe, adds the
+firewall rules of steps 3 and 5 and makes the Grafana login of step 4. Steps 1
+and the Dozor side are still to do by hand.
 
 On Kvant:
 
