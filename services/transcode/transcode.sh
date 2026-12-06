@@ -16,6 +16,11 @@
 #   TRANSCODE_METRICS_DIR  node-exporter's textfile collector directory; each
 #                      stream's Prometheus metrics go in a .prom file there
 #                                                          default none
+#   RELAY_SIGNING_KEY  the relay's signing key, if it needs tokens; each
+#                      transcoder then gets one that may only read its stream
+#                      and publish <name>/transcode.hang
+#   RELAY_PUBLISH_TTL  lifetime of those tokens, signed anew at each start
+#                                                          default 720h
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -25,6 +30,8 @@ moq="${MOQ_BIN:-$root/.tools/bin/moq}"
 # Newer builds of the CLI reject MOQ_ variables they do not know.
 unset MOQ_BIN
 metrics_dir="${TRANSCODE_METRICS_DIR:-}"
+signing_key="${RELAY_SIGNING_KEY:-}"
+publish_ttl="${RELAY_PUBLISH_TTL:-720h}"
 # Rungs taller than the source are dropped, and so is a same-height rung unless
 # the source is known to use more bits. So a 720p source is its own 720p rung,
 # and a 1080p source keeps 1080p and gains all three.
@@ -99,14 +106,20 @@ trap 'exit 130' INT TERM HUP
 
 # transcode_stream <name>: serve one stream's ladder, again after every exit.
 transcode_stream() {
-  local starts=0 failures=0 status
+  local starts=0 failures=0 status token
   while true; do
     starts=$((starts + 1))
     write_metrics "$1" 1 "$starts" "$failures"
     # QUIC only: a dial that fails (relay not up yet) otherwise falls back to
     # WebSocket, and moving back to QUIC later cuts off whoever is watching a rung.
     status=0
-    "$moq" --connect "$relay_url" --connect-websocket-enabled=false --broadcast "$1" \
+    # A token in the environment stays out of the process list.
+    token=()
+    if [[ -n "$signing_key" ]]; then
+      token=("MOQ_CONNECT_TOKEN=$("$moq" auth sign --key "$signing_key" \
+        --subscribe "$1" --publish "$1/transcode.hang" --ttl "$publish_ttl")")
+    fi
+    env "${token[@]}" "$moq" --connect "$relay_url" --connect-websocket-enabled=false --broadcast "$1" \
       transcode "${ladder[@]}" --encoder "$encoder" || status=$?
     if ((status)); then
       failures=$((failures + 1))

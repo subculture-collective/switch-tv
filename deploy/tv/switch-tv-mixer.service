@@ -1,0 +1,25 @@
+[Unit]
+Description=switch-tv Stage mixer: each streamer's Stage room into their broadcast
+Wants=network-online.target switch-tv-control.service switch-tv-web.service switch-tv-ingest.service
+After=network-online.target switch-tv-control.service switch-tv-web.service switch-tv-ingest.service switch-tv-stage.service
+
+[Service]
+DynamicUser=yes
+StateDirectory=switch-tv-mixer
+Environment=HOME=%S/switch-tv-mixer
+Environment=MIXER_CONTROL_URL=http://127.0.0.1:4702
+Environment=MIXER_PAGE_URL=http://10.0.0.50:4700/compositor.html
+Environment=PLAYWRIGHT_BROWSERS_PATH=/usr/local/lib/switch-tv/playwright
+EnvironmentFile=/etc/switch-tv/streams.env
+ExecStart=/usr/local/lib/switch-tv/bin/node /usr/local/lib/switch-tv/services/mixer/mixer.mjs $MIX_STREAMS
+Restart=always
+RestartSec=5
+# One headless Chromium a stream; S7 measured about 1 GB a room on air.
+MemoryMax=3G
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

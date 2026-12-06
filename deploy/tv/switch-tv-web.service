@@ -1,0 +1,22 @@
+[Unit]
+Description=switch-tv web front (Caddy) for tv.subcult.tv, on 10.0.0.50:4700
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=switch-tv-web
+Environment=HOME=%S/switch-tv-web
+Environment=XDG_DATA_HOME=%S/switch-tv-web
+Environment=XDG_CONFIG_HOME=%S/switch-tv-web
+ExecStart=/usr/local/lib/switch-tv/bin/caddy run --config /etc/switch-tv/web/Caddyfile --adapter caddyfile
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

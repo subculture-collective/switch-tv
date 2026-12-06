@@ -1,0 +1,28 @@
+[Unit]
+Description=switch-tv transcoder: a rendition ladder for each live stream (VA-API)
+Wants=network-online.target
+After=network-online.target switch-tv-relay.service
+
+[Service]
+# node-exporter's textfile directory grants this user write access (install.sh).
+User=switchtv
+Group=switchtv
+SupplementaryGroups=render video
+Environment=RELAY_URL=https://relay.subcult.tv
+Environment=RELAY_SIGNING_KEY=%d/signing.jwk
+Environment=MOQ_BIN=/usr/local/lib/switch-tv/bin/moq
+Environment=TRANSCODE_METRICS_DIR=/var/lib/node-exporter-textfile
+ReadWritePaths=/var/lib/node-exporter-textfile
+LoadCredential=signing.jwk:/etc/switch-tv/relay-auth/signing.jwk
+EnvironmentFile=/etc/switch-tv/streams.env
+ExecStart=/usr/local/lib/switch-tv/services/transcode/transcode.sh $TRANSCODE_STREAMS
+KillMode=mixed
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

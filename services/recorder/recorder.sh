@@ -20,12 +20,18 @@
 #                      then gets one that may only subscribe to its streams
 #   RELAY_SUBSCRIBE_TTL  lifetime of that token          default 720h
 #   MOQ_BIN            moq CLI binary                    default .tools/bin/moq
+#   RECORDER_BIN       a built switch-tv-recorder; unset builds one
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 export MOQ_BIN="${MOQ_BIN:-$root/.tools/bin/moq}"
 
-(cd "$root/services" && cargo build --release --locked --quiet -p switch-tv-recorder)
+recorder="${RECORDER_BIN:-}"
+unset RECORDER_BIN
+if [[ -z "$recorder" ]]; then
+  (cd "$root/services" && cargo build --release --locked --quiet -p switch-tv-recorder)
+  recorder="${CARGO_TARGET_DIR:-$root/services/target}/release/switch-tv-recorder"
+fi
 if [[ -n "${RELAY_SIGNING_KEY:-}" ]]; then
   scopes=()
   for stream in "${@:-live.hang}"; do
@@ -38,4 +44,4 @@ if [[ -n "${RELAY_SIGNING_KEY:-}" ]]; then
   export MOQ_CONNECT_TOKEN
 fi
 # exec, so that a signal reaches the recorder, which uploads what it holds.
-exec "${CARGO_TARGET_DIR:-$root/services/target}/release/switch-tv-recorder" "$@"
+exec "$recorder" "$@"

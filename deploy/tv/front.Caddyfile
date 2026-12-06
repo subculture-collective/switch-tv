@@ -1,0 +1,43 @@
+# The web front of tv.subcult.tv on Kvant (deploy/tv), installed as
+# /etc/switch-tv/web/Caddyfile. Almaz Caddy forwards the whole site here through
+# the Cloudflare tunnel, so the pages, /api, chat and LL-HLS share one origin, as
+# controld's cross-origin checks require. ufw admits Almaz only.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+http://:4700 {
+	bind 10.0.0.50
+	header -Server
+
+	# controld. It rate-limits by the last X-Forwarded-For entry (TRUST_PROXY),
+	# so pass the viewer's address that Cloudflare sends; without it, controld
+	# falls back to this proxy's.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:4701 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		}
+	}
+
+	# Chat: the Centrifugo gateway's WebSocket.
+	handle /connection/websocket {
+		reverse_proxy 127.0.0.1:4705
+	}
+
+	# LL-HLS from the packager, at /hls/<name>.hang/index.m3u8.
+	handle_path /hls/* {
+		reverse_proxy 127.0.0.1:4707
+	}
+
+	# The built pages. Cross-origin isolation gives the player SharedArrayBuffer
+	# (web/vite.config.ts).
+	handle {
+		root * /usr/local/lib/switch-tv/web/dist
+		header Cross-Origin-Opener-Policy same-origin
+		header Cross-Origin-Embedder-Policy require-corp
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+}

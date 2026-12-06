@@ -1,0 +1,29 @@
+[Unit]
+Description=switch-tv ingest gateway: SRT and RTMP from LAN streamers to the relay
+Wants=network-online.target switch-tv-control.service
+After=network-online.target switch-tv-control.service switch-tv-relay.service tailscaled.service
+
+[Service]
+DynamicUser=yes
+Environment=RELAY_URL=https://relay.subcult.tv
+Environment=INGEST_BIND=10.0.0.50
+Environment=INGEST_AUTH_URL=http://127.0.0.1:4702
+Environment=INGEST_METRICS_ADDR=100.89.86.53:9103
+Environment=RELAY_SIGNING_KEY=%d/signing.jwk
+Environment=MOQ_BIN=/usr/local/lib/switch-tv/bin/moq
+Environment=INGESTD_BIN=/usr/local/lib/switch-tv/bin/ingestd
+LoadCredential=signing.jwk:/etc/switch-tv/relay-auth/signing.jwk
+# INGEST_STREAMS, written by install.sh.
+EnvironmentFile=/etc/switch-tv/streams.env
+ExecStart=/usr/local/lib/switch-tv/services/ingest/ingest.sh $INGEST_STREAMS
+# The script stops its listeners' process groups itself.
+KillMode=mixed
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

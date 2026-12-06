@@ -1,0 +1,17 @@
+[Unit]
+Description=switch-tv chat: NATS with JetStream, on 127.0.0.1:4704
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=switch-tv-nats
+ExecStart=/usr/local/lib/switch-tv/bin/nats-server --config /etc/switch-tv/chat/nats.conf
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
