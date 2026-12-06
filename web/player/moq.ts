@@ -1,7 +1,7 @@
 // The MoQ engine. This is the only file that knows @moq/watch, so a version bump
 // of the wrapped player is made here. See README.md for what the engine does.
 import * as Watch from "@moq/watch";
-import { frameWallClock } from "./clock.ts";
+import { type Clock, catalogClock, frameWallClock, newTimeline } from "./clock.ts";
 import { MOQ_HOLD, nextDelay } from "./latency.ts";
 import type { EngineFactory, RelayGrant, Rung } from "./player.ts";
 import { renewDelay, retryDelay } from "./renew.ts";
@@ -59,6 +59,20 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     visible,
     target,
     delay,
+  });
+
+  // The relay serves the newest publisher of the name, so the Stage mix takes the broadcast over
+  // and gives it back, each publisher counting its timestamps from its own zero. The engine's
+  // reference, the earliest arrival seen per timestamp, only moves earlier, and the new
+  // subscription does not reset it. On a later timeline (the mix) it would keep the old one:
+  // frames would play as soon as they decode and the latency read seconds high (#136). A new
+  // clock in the catalog marks the change, so the reference starts again there.
+  let timeline: Clock | undefined;
+  signals.run((effect) => {
+    const clock = catalogClock(effect.get(player.broadcast.out.catalog));
+    if (!clock) return;
+    if (newTimeline(timeline, clock)) player.sync.reset();
+    timeline = clock;
   });
 
   // No rung bigger than the picture is shown, as the engine's own element does.

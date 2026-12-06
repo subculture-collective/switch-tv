@@ -186,6 +186,20 @@ readings of 90–121 ms went with median glass-to-glass times of 109–141 ms (s
 15 s runs, muted and audible). The hold adds about 200 ms to both on loopback;
 this was not measured again.
 
+### Program switches
+
+The relay serves the newest publisher of a broadcast name, so the Stage mix
+([services/mixer](../../services/mixer/README.md)) takes a stream's broadcast over
+and gives it back. Each publisher counts its timestamps from its own zero, which its
+catalog clock places. `@moq/watch` 0.6.6 keeps the earliest arrival it has seen per
+timestamp and starts it again only when a track reports a discontinuity, which a
+new publisher's track does not. On a later timeline it kept the old reference: the
+picture played as soon as it decoded, without the 300 ms hold, and the latency
+reading was off by the time between the two publishers' zeros (#136). The player
+therefore resets the reference when the catalog's clock changes to another value
+(`newTimeline` in [clock.ts](clock.ts)). A token renewal's new connection loads the
+same clock and resets nothing.
+
 ## QoE
 
 `reportQoE(player, { url, broadcast })` sends the player's events to the

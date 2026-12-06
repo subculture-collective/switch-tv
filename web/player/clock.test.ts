@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogClock, frameWallClock } from "./clock.ts";
+import { catalogClock, frameWallClock, newTimeline } from "./clock.ts";
 
 // 2026-12-04T00:00:00Z in microseconds since the moq epoch, 2020-01-01T00:00:00Z.
 const wall = (Date.UTC(2026, 11, 4) - Date.UTC(2020, 0, 1)) * 1000;
@@ -39,4 +39,15 @@ test("reads a time more than an hour from the viewer's clock as no clock", () =>
   assert.equal(frameWallClock(catalog, hour + 1, Date.UTC(2026, 11, 4)), undefined);
   // WHIP from OBS 33: timestamps around 10^15 microseconds.
   assert.equal(frameWallClock(catalog, 1e12, Date.UTC(2026, 11, 4)), undefined);
+});
+
+test("a different clock is a new timeline; a missing or repeated one is not", () => {
+  const feed = { wall: 1_000, timescale: 1_000_000 };
+  const mix = { wall: 5_000, timescale: 1_000_000 };
+  assert.equal(newTimeline(feed, mix), true);
+  assert.equal(newTimeline(mix, feed), true);
+  assert.equal(newTimeline(feed, { wall: 1_000, timescale: 1_000 }), true);
+  assert.equal(newTimeline(feed, { ...feed }), false);
+  assert.equal(newTimeline(undefined, feed), false);
+  assert.equal(newTimeline(feed, undefined), false);
 });

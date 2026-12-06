@@ -30,7 +30,7 @@ Measured with `make e2e` (the `mix` project) on Kvant on 2026-12-05, on loopback
 
 - **What the mix adds is the first row: a median of 49–57 ms in runs 1, 2 and 4, and 100 ms in run 3, which used the moq build from before this change, between a guest's camera and the time ingest stamps the frame.** That covers LiveKit, the compositor's drawing, Chrome's H.264 encode and WHIP into the importer. Spike S7 measured 100 ms from guest to MoQ viewer.
 - After that point a mix frame travels as any stream does. The player holds playback 300 ms behind arrival ([web/player](../../web/player/README.md)), so a viewer usually sees a guest about 300 ms late.
-- Run 2 shows 52 ms because the player kept the short delay it had reached on the SRT feed when the mix took over. It moves back to 300 ms at its usual rate of 5% of play time.
+- Run 2 shows 52 ms because of a player bug, fixed since (#136). The mix's timestamps count from its own zero, and the player kept the feed's reference for them, so it showed mix frames as soon as they decoded and its latency reading was seconds high: about 4.5 s in `make e2e`, and 26.9 s on Kvant, where the feed had run longer before the mix. The player now starts its reference again when the catalog's clock changes ([web/player](../../web/player/README.md#program-switches)), and `mix.spec.ts` checks that the reading stays within 100 ms of 300 ms during the mix.
 
 ## Chat sync
 
