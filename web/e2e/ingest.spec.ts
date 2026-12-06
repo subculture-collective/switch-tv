@@ -3,7 +3,7 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { expectPlaying } from "./player.ts";
 import { streams, subscribeUrl } from "./stack.ts";
 
@@ -53,9 +53,44 @@ test("SRT streams from ffmpeg play, side by side, and end when stopped", async (
 test("a WHIP stream offered as OBS does plays and ends on DELETE", async ({ context, page }) => {
   // The viewer is already waiting when the stream starts.
   await page.goto(`/?broadcast=${streams.whip.name}`);
-  const streamer = await context.newPage();
-  await streamer.goto("/?broadcast=none.hang");
+  const location = await publishWhip(await context.newPage());
 
+  await expectPlaying(page, 640, 360);
+  // Subscribes only now: a CLI export that starts before a WHIP stream can miss
+  // its video track, which the pinned importer adds to the catalog after audio.
+  const watched = subscribe(streams.whip.name);
+  await expect.poll(watched.bytes).toBeGreaterThan(50_000);
+  expect(codecs(watched.media())).toEqual(["h264,640,360", "opus"]);
+
+  // OBS ends a stream by deleting the session. The peer connection stays up here,
+  // so only the DELETE can be what ends the broadcast.
+  const deleted = await fetch(new URL(location, streams.whip.whipUrl), { method: "DELETE" });
+  expect(deleted.status).toBe(200);
+  await expectEnded(watched.process);
+});
+
+test("a WHIP stream whose page closes without DELETE ends within 8 s (#103)", async ({
+  context,
+  page,
+}) => {
+  await page.goto(`/?broadcast=${streams.whip.name}`);
+  const streamer = await context.newPage();
+  await publishWhip(streamer);
+  await expectPlaying(page, 640, 360);
+  // Subscribes once the video track is in the catalog, as above.
+  const watched = subscribe(streams.whip.name);
+  await expect.poll(watched.bytes).toBeGreaterThan(50_000);
+
+  // A closed tab sends no DELETE; the session ends when its ICE checks go unanswered.
+  const closed = performance.now();
+  await streamer.close();
+  await expectEnded(watched.process, 8_000);
+  console.log(`ended ${((performance.now() - closed) / 1_000).toFixed(1)} s after the page closed`);
+});
+
+/** Publishes the fake camera to the WHIP stream from `streamer`, as OBS offers it. Returns the session URL. */
+async function publishWhip(streamer: Page): Promise<string> {
+  await streamer.goto("/?broadcast=none.hang");
   const posted = streamer.waitForResponse(
     (r) => r.url() === streams.whip.whipUrl && r.request().method() === "POST",
   );
@@ -92,21 +127,8 @@ test("a WHIP stream offered as OBS does plays and ends on DELETE", async ({ cont
     Object.assign(window, { peer });
   }, streams.whip.whipUrl);
   // The browser hides Location from the page's script; Playwright sees it.
-  const location = (await (await posted).allHeaders()).location;
-
-  await expectPlaying(page, 640, 360);
-  // Subscribes only now: a CLI export that starts before a WHIP stream can miss
-  // its video track, which the pinned importer adds to the catalog after audio.
-  const watched = subscribe(streams.whip.name);
-  await expect.poll(watched.bytes).toBeGreaterThan(50_000);
-  expect(codecs(watched.media())).toEqual(["h264,640,360", "opus"]);
-
-  // OBS ends a stream by deleting the session. The peer connection stays up here,
-  // so only the DELETE can be what ends the broadcast.
-  const deleted = await fetch(new URL(location, streams.whip.whipUrl), { method: "DELETE" });
-  expect(deleted.status).toBe(200);
-  await expectEnded(watched.process);
-});
+  return (await (await posted).allHeaders()).location;
+}
 
 /** Subscribes with the moq CLI, collecting the broadcast as MPEG-TS until it ends. */
 function subscribe(broadcast: string) {
@@ -156,9 +178,7 @@ function codecs(media: Buffer): string[] {
   return [...new Set(probe.stdout.split("\n").filter(Boolean))].sort();
 }
 
-/** A subscriber exits when its broadcast ends, which must be within 5 s of stopping. */
-async function expectEnded(subscriber: ChildProcess): Promise<void> {
-  await expect
-    .poll(() => subscriber.exitCode ?? subscriber.signalCode, { timeout: 5_000 })
-    .not.toBeNull();
+/** A subscriber exits when its broadcast ends, which must be within `timeout` ms of stopping. */
+async function expectEnded(subscriber: ChildProcess, timeout = 5_000): Promise<void> {
+  await expect.poll(() => subscriber.exitCode ?? subscriber.signalCode, { timeout }).not.toBeNull();
 }

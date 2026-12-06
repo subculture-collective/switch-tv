@@ -175,9 +175,8 @@ cannot tell that a WHIP streamer is gone.
 A stream appears within about 3 s of going live and goes within about 3 s of
 the relay dropping it. When the relay drops it depends on how it stopped
 ([services/ingest](../services/ingest/README.md#when-a-stream-ends)): at once
-for a clean stop and after about 5 s for a lost SRT streamer, but about 22 s for
-a WHIP streamer who vanishes without ending the session, so that one case stays
-listed for about 25 s.
+for a clean stop, and after about 5 s for a lost SRT streamer or a WHIP streamer
+who vanishes without ending the session, so either stays listed for about 9 s.
 
 A relay that needs a token to subscribe takes it in `DIRECTORY_RELAY_URL` as
 `?jwt=`. The token must cover every channel, so never put it in a relay URL that

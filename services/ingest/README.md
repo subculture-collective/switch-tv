@@ -197,7 +197,7 @@ lists it. Measured on loopback:
 | WHIP `DELETE` | under 0.1 s | not timed; `make e2e` allows 5 s |
 | OBS 33.0.3 Stop Streaming (WHIP) | under 0.2 s | not tried |
 | SRT caller killed or network lost | about 5 s (SRT idle timeout) | 5.2 s |
-| WHIP browser closed or killed without `DELETE`, or network lost | about 22 s (ICE disconnect) | 22.3 s |
+| WHIP browser closed or killed without `DELETE`, or network lost | about 22 s (ICE disconnect) | 5.9 s (5 s without a packet) |
 | RTMP publisher stopped (ffmpeg interrupted) | not tried | 0.5 s |
 | RTMP publisher killed | not tried | under 0.1 s |
 | RTMP publisher silent (ffmpeg frozen), as on a lost network | not tried | 30 s (the listener's idle timeout) |
@@ -210,7 +210,14 @@ The pinned `moq import` keeps a cleanly ended broadcast announced for another
 `--linger 0s`. A viewer already watching still gets the end of the stream; one
 who arrives afterwards gets nothing.
 
-The CLI has no option for the SRT or ICE timeout. An SRT streamer who reconnects
+A WHIP publisher that sends nothing for 5 s is gone: media flows many times a
+second, and a closed tab or a lost network sends no `DELETE`. Without
+`scripts/moq-whip-idle.patch` the session lasted until str0m's ICE gave up, which
+keeps a pair alive for 15 s after the publisher's last check, about 22 s in all
+(#103). A network that drops out for longer than 5 s ends the stream, and the
+streamer has to reconnect; OBS does that on its own.
+
+The CLI has no option for the SRT timeout. An SRT streamer who reconnects
 before the old session times out is live at once for new subscribers; a
 subscriber still on the old session ends when it times out.
 
