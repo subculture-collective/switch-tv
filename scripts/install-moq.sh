@@ -23,8 +23,8 @@
 #   source has aged out, not that one alone. A rung's group keys are timestamps
 #   in microseconds, so a live join that reached past the source's oldest group
 #   (the recorder's export, #137) cost one fetch and one `fetch failed err=old`
-#   warning per microsecond, about 1,500 a second
-#   (services/transcode/README.md#aged-out-groups).
+#   warning per microsecond, about 1,500 a second. It logs the refusal at
+#   debug level (services/transcode/README.md#aged-out-groups).
 #
 # To return to releases once one carries all of this, restore the release
 # download in this script from commit 56e54ae with the new versions and sums, and

@@ -132,8 +132,8 @@ async function record() {
   await stop(publisher);
   await until(() => recorder.ended.size === renditions.length, "every rendition ended", 30_000);
   await stop(recorder.child, "SIGTERM");
-  // Each export joining a rung may cost one, at most a few per restart.
-  assert.ok(fetchFailures <= 50, `the transcoder logged ${fetchFailures} fetch failures`);
+  // An aged-out group is refused, not a failure; other failures are rare.
+  assert.ok(fetchFailures <= 10, `the transcoder logged ${fetchFailures} fetch failures`);
   const when = (t) => new Date(t).toISOString();
   console.log(
     `published ${when(published)}, killed ${when(killed)}, stopped ${when(stopped)}, ended ${when(ended)}`,

@@ -134,18 +134,21 @@ the key one microsecond lower, logging `transcode fetch failed err=old` each
 time: about 1,500 warnings a second, until the export ended (#137).
 [`moq-transcode-old.patch`](../../scripts/moq-transcode-old.patch) refuses
 every key from the fill's floor through the failed one together, since a key
-below an aged-out one is older still.
+below an aged-out key is older still. It logs that refusal at debug level:
+it is the source's answer, not a failure. A live join still asks once for the
+gap below each new group, which is one refusal a second per rung.
 
 To reproduce, run a relay, the test pattern and `transcode.sh` on a stream,
-wait 10 s, then export its 360p rung for 10 s and count the warnings:
+wait 8 s, then export its 360p rung for 10 s and count the warnings:
 
 ```sh
 moq --connect http://127.0.0.1:4480 --broadcast live.hang/transcode.hang \
   export --video-name video/360p --audio off fmp4 >/dev/null
 ```
 
-Without the patch that gave 15,730 warnings in 10 s; with it, ONE_FIX. `make
-e2e-record` checks the count across the recorder's restarts.
+Without the patch that gave 15,730 warnings in 10 s. With it there were none,
+and with `RUST_LOG=moq_transcode::rung=debug`, 12 refusals. `make e2e-record`
+checks the count across the recorder's restarts.
 
 ## Limits
 
