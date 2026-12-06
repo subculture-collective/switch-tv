@@ -6,7 +6,9 @@
 // and started again each time. The test checks that every rendition lands as
 // CMAF segments of about 4 s with capture times, that each restart loses at most
 // the segment in progress, that every rendition runs to the end of the
-// broadcast, and that the recorder starts nothing but `moq` exports.
+// broadcast, that the recorder starts nothing but `moq` exports, and that its
+// exports joining the rungs do not flood the transcoder with
+// `fetch failed err=old` (#137).
 //
 // Environment: E2E_RELAY_PORT, the relay's port (default 4620), and
 // E2E_RECORD_S3_PORT, Garage's S3 port (default 4670; its RPC takes the next).
@@ -43,6 +45,9 @@ const dir = mkdtempSync(path.join(tmpdir(), "switch-tv-record-"));
 const running = new Set();
 // Every recorder's output, for failures.
 let recorderLog = "";
+// The transcoder's `fetch failed` warnings: a recorder joining a rung once made
+// thousands a second (#137, services/transcode/README.md#aged-out-groups).
+let fetchFailures = 0;
 
 test("a 60 s broadcast is recorded rendition by rendition, through two restarts", {
   timeout: 300_000,
@@ -127,6 +132,8 @@ async function record() {
   await stop(publisher);
   await until(() => recorder.ended.size === renditions.length, "every rendition ended", 30_000);
   await stop(recorder.child, "SIGTERM");
+  // Each export joining a rung may cost one, at most a few per restart.
+  assert.ok(fetchFailures <= 50, `the transcoder logged ${fetchFailures} fetch failures`);
   const when = (t) => new Date(t).toISOString();
   console.log(
     `published ${when(published)}, killed ${when(killed)}, stopped ${when(stopped)}, ended ${when(ended)}`,
@@ -361,8 +368,12 @@ function start(command, args, env = {}) {
   child.stderr.resume();
   if (!command.includes("recorder.sh")) {
     let log = "";
+    const transcoder = command.includes("transcode.sh");
     for (const output of [child.stdout, child.stderr])
-      output.on("data", (c) => (log = (log + c).slice(-4_000)));
+      output.on("data", (c) => {
+        log = (log + c).slice(-4_000);
+        if (transcoder) fetchFailures += String(c).split("transcode fetch failed").length - 1;
+      });
     child.on("exit", (code, signal) => {
       if (running.has(child))
         console.error(`${path.basename(command)} exited (${code ?? signal}):\n${log}`);
