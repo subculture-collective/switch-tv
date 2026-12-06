@@ -148,3 +148,155 @@ func nextBox(data []byte) (string, []byte, bool) {
 	}
 	return string(data[4:8]), data[8:size], true
 }
+
+// defaults are the sample duration and flags a fragment falls back on, from
+// the initialization segment's moov/mvex/trex.
+type defaults struct {
+	duration, flags uint32
+}
+
+func readDefaults(init []byte) defaults {
+	trex := descend(init, "moov", "mvex", "trex")
+	// Version and flags, track_ID, sample_description_index, then the defaults.
+	if len(trex) < 24 {
+		return defaults{}
+	}
+	return defaults{binary.BigEndian.Uint32(trex[12:]), binary.BigEndian.Uint32(trex[20:])}
+}
+
+// fragment is one moof and its mdat in a media segment.
+type fragment struct {
+	// offset and size are the pair's bytes in the segment.
+	offset, size int64
+	// start is the decode time of the first sample and duration the samples'
+	// total, in the track's timescale.
+	start, duration int64
+	// sync is whether the first sample is a sync sample, where playback may start.
+	sync bool
+}
+
+// sampleNonSync is bit 16 of the sample flags, sample_is_non_sync_sample.
+const sampleNonSync = 0x1_0000
+
+// readFragments splits a media segment, as the recorder writes it (one moof
+// and one mdat per fragment), into its fragments. ok is false for anything
+// else.
+func readFragments(data []byte, d defaults) ([]fragment, bool) {
+	var found []fragment
+	at := 0
+	for at < len(data) {
+		kind, moof, ok := nextBox(data[at:])
+		if !ok || kind != "moof" {
+			return nil, false
+		}
+		mdatAt := at + 8 + len(moof)
+		kind, mdat, ok := nextBox(data[mdatAt:])
+		if !ok || kind != "mdat" {
+			return nil, false
+		}
+		f, ok := readMoof(moof, d)
+		if !ok {
+			return nil, false
+		}
+		end := mdatAt + 8 + len(mdat)
+		f.offset, f.size = int64(at), int64(end-at)
+		found = append(found, f)
+		at = end
+	}
+	return found, len(found) > 0
+}
+
+// readMoof reads a moof's first traf: tfdt, tfhd's defaults and the truns.
+func readMoof(moof []byte, d defaults) (fragment, bool) {
+	traf := child(moof, "traf")
+	tfdt := child(traf, "tfdt")
+	if len(tfdt) < 8 {
+		return fragment{}, false
+	}
+	var f fragment
+	if tfdt[0] == 1 {
+		if len(tfdt) < 12 {
+			return fragment{}, false
+		}
+		f.start = int64(binary.BigEndian.Uint64(tfdt[4:]))
+	} else {
+		f.start = int64(binary.BigEndian.Uint32(tfdt[4:]))
+	}
+	if tfhd := child(traf, "tfhd"); len(tfhd) >= 8 {
+		flags := binary.BigEndian.Uint32(tfhd) & 0xffffff
+		at := 8
+		if flags&0x1 != 0 { // base_data_offset
+			at += 8
+		}
+		if flags&0x2 != 0 { // sample_description_index
+			at += 4
+		}
+		if flags&0x8 != 0 && len(tfhd) >= at+4 {
+			d.duration = binary.BigEndian.Uint32(tfhd[at:])
+			at += 4
+		}
+		if flags&0x10 != 0 { // default_sample_size
+			at += 4
+		}
+		if flags&0x20 != 0 && len(tfhd) >= at+4 {
+			d.flags = binary.BigEndian.Uint32(tfhd[at:])
+		}
+	}
+	first := true
+	for rest := traf; len(rest) > 0; {
+		kind, run, ok := nextBox(rest)
+		if !ok {
+			return fragment{}, false
+		}
+		rest = rest[8+len(run):]
+		if kind != "trun" {
+			continue
+		}
+		if len(run) < 8 {
+			return fragment{}, false
+		}
+		flags := binary.BigEndian.Uint32(run) & 0xffffff
+		count := int(binary.BigEndian.Uint32(run[4:]))
+		at := 8
+		if flags&0x1 != 0 { // data_offset
+			at += 4
+		}
+		var firstFlags *uint32
+		if flags&0x4 != 0 {
+			if len(run) < at+4 {
+				return fragment{}, false
+			}
+			v := binary.BigEndian.Uint32(run[at:])
+			firstFlags = &v
+			at += 4
+		}
+		field := func(present uint32, fallback uint32) (uint32, bool) {
+			if flags&present == 0 {
+				return fallback, true
+			}
+			if len(run) < at+4 {
+				return 0, false
+			}
+			at += 4
+			return binary.BigEndian.Uint32(run[at-4:]), true
+		}
+		for range count {
+			duration, ok1 := field(0x100, d.duration)
+			_, ok2 := field(0x200, 0)
+			sampleFlags, ok3 := field(0x400, d.flags)
+			_, ok4 := field(0x800, 0)
+			if !ok1 || !ok2 || !ok3 || !ok4 {
+				return fragment{}, false
+			}
+			if first {
+				if firstFlags != nil {
+					sampleFlags = *firstFlags
+				}
+				f.sync = sampleFlags&sampleNonSync == 0
+				first = false
+			}
+			f.duration += int64(duration)
+		}
+	}
+	return f, !first
+}

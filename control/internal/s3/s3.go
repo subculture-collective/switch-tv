@@ -1,5 +1,5 @@
 // Package s3 is the little of the S3 API that controld reads recordings with:
-// get one object and list the folders under a prefix, path-style, signed with
+// get one object or its headers, and list the folders under a prefix, path-style, signed with
 // AWS Signature Version 4. Cloudflare R2 and Garage both take it, as for the
 // recorder (services/recorder/src/s3.rs).
 package s3
@@ -61,7 +61,7 @@ func New(endpoint, bucket, region, keyID, secret string) (*Store, error) {
 // Get starts a GET of the object. header may carry Range. The caller closes
 // the body of the response, whose status is 200 or 206.
 func (s *Store) Get(ctx context.Context, key string, header http.Header) (*http.Response, error) {
-	resp, err := s.do(ctx, "/"+s.bucket+"/"+key, nil, header)
+	resp, err := s.do(ctx, http.MethodGet, "/"+s.bucket+"/"+key, nil, header)
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +76,23 @@ func (s *Store) Get(ctx context.Context, key string, header http.Header) (*http.
 		// S3 errors are XML with a code and a message, and carry no secrets.
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
 		return nil, fmt.Errorf("GET %s: %s %s", key, resp.Status, strings.TrimSpace(string(body)))
+	}
+}
+
+// Head returns the object's headers, which carry its x-amz-meta-* values.
+func (s *Store) Head(ctx context.Context, key string) (http.Header, error) {
+	resp, err := s.do(ctx, http.MethodHead, "/"+s.bucket+"/"+key, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return resp.Header, nil
+	case http.StatusNotFound:
+		return nil, ErrNotFound
+	default:
+		return nil, fmt.Errorf("HEAD %s: %s", key, resp.Status)
 	}
 }
 
@@ -106,7 +123,7 @@ func (s *Store) Folders(ctx context.Context, prefix string) ([]string, error) {
 		if token != "" {
 			query.Set("continuation-token", token)
 		}
-		resp, err := s.do(ctx, "/"+s.bucket, query, nil)
+		resp, err := s.do(ctx, http.MethodGet, "/"+s.bucket, query, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -142,12 +159,12 @@ func (s *Store) Folders(ctx context.Context, prefix string) ([]string, error) {
 	return names, nil
 }
 
-func (s *Store) do(ctx context.Context, path string, query url.Values, header http.Header) (*http.Response, error) {
+func (s *Store) do(ctx context.Context, method, path string, query url.Values, header http.Header) (*http.Response, error) {
 	u := *s.endpoint
 	u.Path = path
 	u.RawPath = encodePath(path)
 	u.RawQuery = encodeQuery(query)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
 	if err != nil {
 		return nil, err
 	}

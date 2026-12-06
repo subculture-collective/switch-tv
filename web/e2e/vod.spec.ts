@@ -1,32 +1,20 @@
 // A past broadcast end to end: a stream with the wall clock burned in is recorded by
 // services/recorder to a local Garage while a viewer chats, ends, appears on its watch page
 // with its duration, and plays and seeks as HLS VOD in hls.js with its chat replayed in step.
-import { type ChildProcess, spawn } from "node:child_process";
-import { once } from "node:events";
-import { fileURLToPath } from "node:url";
+import type { ChildProcess } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
 import { signUp, unique } from "./accounts.ts";
 import { sinceBurned } from "./burned.ts";
 import { expectPlaying } from "./player.ts";
-import { barcodeArgs } from "./publish-barcode.ts";
-import { control, moq, moqEnv, publishUrl, recordings, relayAuth, relayUrl } from "./stack.ts";
+import { publishBarcode, record, stop, stopAll } from "./recording.ts";
+import { control } from "./stack.ts";
 
-const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const children: ChildProcess[] = [];
 // Burned clock against the page's chat: the panel checks every 100 ms, and the capture clock
 // runs up to about 0.3 s from the burned one (web/chat/README.md).
 const TOLERANCE_MS = 500;
 
-test.afterEach(async () => {
-  await Promise.all(
-    children.splice(0).map(async (child) => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      const exited = once(child, "exit");
-      child.kill("SIGTERM");
-      await exited;
-    }),
-  );
-});
+test.afterEach(() => stopAll(children));
 
 test("a finished broadcast lists with its duration, and plays and seeks with its chat in step", async ({
   page,
@@ -34,8 +22,8 @@ test("a finished broadcast lists with its duration, and plays and seeks with its
   test.setTimeout(240_000);
   const run = unique();
   const stream = `vod${run}.hang`;
-  const recorder = record(stream);
-  const publisher = publish(stream);
+  const recorder = record(stream, children);
+  const publisher = publishBarcode(stream, children);
   // Recording before anyone chats, so that every message falls inside the recording.
   await expect
     .poll(
@@ -206,46 +194,4 @@ function check(samples: Sample[], sent: { text: string; at: number }[]): void {
       expect(shown.includes(at), `${text} at ${ahead} ms from the picture`).toBe(ahead > 0);
     }
   }
-}
-
-/** The barcode test picture, published to the relay. */
-function publish(stream: string): ChildProcess {
-  const encoder = spawn("ffmpeg", barcodeArgs("-"), { stdio: ["ignore", "pipe", "ignore"] });
-  const importer = spawn(
-    moq,
-    ["--connect", publishUrl(stream), "--broadcast", stream, "import", "ts"],
-    { env: moqEnv, stdio: [encoder.stdout, "ignore", "ignore"] },
-  );
-  // The importer has its own end of the pipe; left open here, ffmpeg would block on it.
-  encoder.stdout?.destroy();
-  children.push(encoder, importer);
-  return encoder;
-}
-
-/** services/recorder for one stream with no ladder, into the run's Garage. */
-function record(stream: string) {
-  const child = spawn(file("../../services/recorder/recorder.sh"), [`${stream}:source-only`], {
-    env: {
-      ...process.env,
-      RELAY_URL: relayUrl,
-      RELAY_SIGNING_KEY: relayAuth.signingKey,
-      ...recordings.env,
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let output = "";
-  for (const stream of [child.stdout, child.stderr]) {
-    stream?.on("data", (chunk) => {
-      output = (output + chunk).slice(-16_000);
-    });
-  }
-  children.push(child);
-  return { child, log: () => `recorder:\n${output}` };
-}
-
-async function stop(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  const exited = once(child, "exit");
-  child.kill("SIGTERM");
-  await exited;
 }

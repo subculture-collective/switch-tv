@@ -77,8 +77,10 @@
           <button id="mute" type="button">Unmute</button>
           <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1" /></label>
           <button id="front-row" type="button" hidden>Watch from the front row</button>
+          <button id="clip" type="button" hidden>Clip the last 30 s</button>
           <output id="status">connecting</output>
         </div>
+        <p><output id="clip-result"></output></p>
         <section id="past" aria-labelledby="past-title" hidden>
           <h2 id="past-title">Past broadcasts</h2>
           <ul id="past-list"></ul>

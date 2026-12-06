@@ -1,5 +1,6 @@
 import { joinChat } from "../chat/panel.ts";
 import { createPlayer, reportQoE } from "../player/index.ts";
+import { createClip, MAX_LIVE_CLIP_MS, showClip, signedIn } from "./clips.ts";
 import { chatConfig, watchConfig } from "./config.ts";
 import { element } from "./dom.ts";
 import { frontRowSeats } from "./frontrow.ts";
@@ -113,4 +114,22 @@ startHeartbeat({
 });
 
 // A ladder such as live.hang/transcode.hang is recorded under its stream, live.hang.
-void showPastBroadcasts(element("past"), element("past-list"), config.broadcast.split("/")[0]);
+const stream = config.broadcast.split("/")[0];
+void showPastBroadcasts(element("past"), element("past-list"), stream);
+
+// Signed-in viewers may clip the last 30 s, up to the frame on their screen.
+const clipButton = element<HTMLButtonElement>("clip");
+void signedIn().then((yes) => {
+  clipButton.hidden = !yes;
+});
+clipButton.addEventListener("click", () => {
+  clipButton.disabled = true;
+  const made = createClip({
+    broadcast: stream,
+    duration_ms: MAX_LIVE_CLIP_MS,
+    at_ms: player.wallClock?.getTime(),
+  });
+  void showClip(element("clip-result"), made).finally(() => {
+    clipButton.disabled = false;
+  });
+});

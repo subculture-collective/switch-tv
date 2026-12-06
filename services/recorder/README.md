@@ -191,7 +191,9 @@ stop. Every rung ended with the source; the sound ended 0.9 s after it.
 - Tested only against Garage. No request has gone to R2 from this code.
 - Old recordings are deleted by the bucket's lifecycle rule (#127), not by the
   recorder. controld plays finished recordings back
-  ([control/README.md](../../control/README.md#past-broadcasts)).
+  ([control/README.md](../../control/README.md#past-broadcasts)). Clips point at
+  a recording's segments, so they go with it
+  ([clips](../../control/README.md#clips)).
 - Streams are named on the command line; nothing asks the control plane which
   are live.
 - If the upload backlog passes 64 segments (about 4 minutes), the export waits

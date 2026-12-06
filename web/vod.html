@@ -60,6 +60,11 @@
       <main>
         <video id="video" controls muted playsinline></video>
         <p><output id="status">loading</output></p>
+        <p id="clipping" hidden>
+          <label>Clip length (s) <input id="clip-length" type="number" min="1" max="60" value="30" /></label>
+          <button id="clip" type="button">Clip from here</button>
+          <output id="clip-result"></output>
+        </p>
       </main>
       <aside aria-label="Chat replay">
         <h2>Chat replay</h2>

@@ -3,6 +3,7 @@
 import { Centrifuge } from "centrifuge";
 import type Hls from "hls.js";
 import { loadReplay, type ReplayMessage, reached } from "../chat/replay.ts";
+import { createClip, MAX_CLIP_MS, showClip, signedIn } from "./clips.ts";
 import { chatConfig } from "./config.ts";
 import { element } from "./dom.ts";
 import { formatDuration, pastBroadcasts } from "./past.ts";
@@ -63,12 +64,34 @@ async function start(): Promise<void> {
   video.play().catch(() => {
     // Browsers may refuse to start before the viewer interacts; the controls are there.
   });
+  void offerClips();
 
   if (!started) {
     chatStatus.textContent = "no chat replay: the broadcast has no capture clock";
     return;
   }
   void replayChat(started.getTime(), started.getTime() + recording.duration_ms);
+}
+
+/** Signed-in viewers may clip up to 60 s from the position on screen. */
+async function offerClips(): Promise<void> {
+  if (!(await signedIn())) return;
+  element("clipping").hidden = false;
+  const button = element<HTMLButtonElement>("clip");
+  const length = element<HTMLInputElement>("clip-length");
+  button.addEventListener("click", () => {
+    button.disabled = true;
+    const seconds = Math.min(Math.max(Number(length.value) || 30, 1), MAX_CLIP_MS / 1000);
+    const made = createClip({
+      broadcast,
+      recording: recordingId,
+      start_ms: Math.round(video.currentTime * 1000),
+      duration_ms: Math.round(seconds * 1000),
+    });
+    void showClip(element("clip-result"), made).finally(() => {
+      button.disabled = false;
+    });
+  });
 }
 
 async function replayChat(fromMs: number, toMs: number): Promise<void> {

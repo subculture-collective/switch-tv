@@ -78,7 +78,7 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 
 | Endpoints | Allowed |
 |---|---|
-| `/api/me`, `/api/chat/token`, `/api/passkeys…` | any signed-in user |
+| `/api/me`, `/api/chat/token`, `/api/passkeys…`, `POST /api/clips` | any signed-in user |
 | `/api/stream-key`, `/api/stage/room`, `/api/stage/invites` | streamer, admin |
 | `/api/moderation/…` | moderator, admin |
 | `/api/admin/…` | admin |
@@ -401,6 +401,58 @@ endpoints needs a session.
   entries. The list endpoint takes 30 requests from a client address at once,
   then one a second.
 
+### Clips
+
+A signed-in viewer can clip the last 30 s of a live stream (the watch page's
+**Clip the last 30 s**) or up to 60 s of a finished recording from the position
+on screen (`/vod.html`'s **Clip from here**). Each clip gets its own page,
+`/clip.html?id=…`, which anyone with the link can open. It plays in hls.js, or
+in Safari's own player.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `POST /api/clips` | `broadcast`, `duration_ms` (1,000 to 60,000), and `recording` and `start_ms` (position in its playlist); or, for a live stream, no `recording`, `duration_ms` up to 30,000 and optionally `at_ms` | 201 clip; 401 signed out; 409 when a live stream is not being recorded; 429 after 5 clips, then one every 20 s per user |
+| `GET /api/clips/{id}` | | `id`, `broadcast`, `recording`, `by` (the viewer's display name), `started_at`, `duration_ms`, `created_at`, `playlist`, `page`; 410 when its recording was deleted |
+| `GET /api/clips/{id}/index.m3u8` | | Multivariant playlist, as for a recording |
+| `GET /api/clips/{id}/{rendition}/index.m3u8` | | Media playlist of byte ranges of the recording's segments |
+
+- **No media is copied or encoded.** A clip is a row in `clips` (migrations
+  in `vod/migrations`) holding, for each rendition, the segments it plays and,
+  at each end, a byte range of one segment (`EXT-X-BYTERANGE`). Its playlists
+  point at the recording's own segments under `/api/vods`, so a clip costs no
+  storage and no encoder, and is ready as soon as it is made. Copying would
+  have needed a writable bucket key in controld and a second retention rule.
+  The cost is that a clip lives only as long as its recording.
+- **Where it cuts.** The recorder writes each segment as one `moof` and
+  `mdat` pair per fragment; for the test pattern a video fragment is one 1 s
+  group. controld reads the two end segments when the clip is made and cuts at
+  fragment boundaries: the source video starts at the last sync sample at or
+  before the asked start and ends at the end of the fragment that holds the
+  asked end. Every other rendition is then cut to the source's stretch, so all
+  tracks start at or before its first frame and end at or after its last. A
+  clip can therefore run up to one group longer at each end than asked.
+- **Live clips** come from the recording in progress: the stream's newest
+  recording, whose newest source segment must be under 30 s old. Its
+  `index.json` is rewritten only once a minute, so controld reads the metadata
+  of each segment written since, as the recorder does when it restarts. The
+  clip ends at `at_ms`, the capture time of the frame on the viewer's screen
+  (the watch page sends the player's clock), at most a minute back; controld
+  waits up to 15 s for the recorder to store that moment. Without `at_ms`, or a
+  recording without a clock, it ends at the newest stored frame.
+- **When the recording goes.** Recordings are deleted by the bucket's
+  lifecycle rule (#127). A clip checks that its oldest objects, the first
+  rendition's initialization segment and first segment, are still there when
+  its page is opened, at most once an hour, and controld checks every clip not
+  checked for a day, up to 1,000 an hour. A clip whose objects are gone is
+  marked `gone_at` and answers 410 ("the broadcast this clip came from has been
+  deleted"), which its page shows; its row is deleted 30 days later. A clip
+  opened within the hour after its recording went fails to play instead.
+- Clips are deleted with the account that made them. Nothing yet lets a viewer
+  delete one clip.
+
+**Not checked:** Safari, as for past broadcasts. Byte-range fMP4 segments are
+standard HLS (version 4 and later), but no Safari has played a clip.
+
 controld reads the bucket with the recorder's variables
 ([services/recorder](../services/recorder/README.md#run)): `RECORD_S3_ENDPOINT`,
 `RECORD_S3_BUCKET`, `RECORD_S3_REGION`, `RECORD_PREFIX`, `AWS_ACCESS_KEY_ID` and
@@ -447,7 +499,7 @@ cannot silently drop email.
 ## Storage
 
 Postgres, as section 4.8 of the [architecture plan](../docs/architecture-plan.md)
-chooses for chat. The schema is in `auth/migrations` and `qoe/migrations`, each
+chooses for chat. The schema is in `auth/migrations`, `qoe/migrations` and `vod/migrations`, each
 with its own goose version table, applied under a Postgres advisory lock. Tests and `make control` run Postgres 18 through
 `github.com/fergusstrange/embedded-postgres` (`internal/pgtest`), which downloads
 the binaries from Maven Central on first use, checks their SHA-256 and caches
