@@ -33,7 +33,7 @@ streamer on the LAN ── SRT or RTMP ── ingest on 10.0.0.50 ── relay
 | `switch-tv-mixer` | none | One headless Chromium a streamer on `http://10.0.0.50:4700/compositor.html`, mixing their Stage room into their broadcast |
 | `switch-tv-probe`, `-probe-stream`, `-probe-packager` | `100.89.86.53:9107`, `10.0.0.50:4463` | The test stream `probe.hang` and Kvant's probe, from [deploy/probe](../probe/install.sh) ([monitoring](../monitoring/README.md#probes-and-alerts)) |
 
-Every service that signs relay tokens (controld, ingest, transcoder, packager, recorder) gets `/etc/switch-tv/relay-auth/signing.jwk` as a systemd credential; the key stays root-only. Metrics are on the tailnet address, as [deploy/monitoring](../monitoring/README.md#what-each-component-serves) lists: 9102 controld, 9103 ingest, 9104 MediaMTX, 9105 Centrifugo, 9106 chat, 9107 probe. The relay's 9101 stays on loopback until its `relay.toml` moves it.
+Every service that signs relay tokens (controld, ingest, transcoder, packager, recorder) gets `/etc/switch-tv/relay-auth/signing.jwk` as a systemd credential; the key stays root-only. Metrics are on the tailnet address, as [deploy/monitoring](../monitoring/README.md#what-each-component-serves) lists: 9102 controld, 9103 ingest, 9104 MediaMTX, 9105 Centrifugo, 9106 chat, 9107 probe, and 9101 the relay.
 
 ### Streamers and their ports
 
