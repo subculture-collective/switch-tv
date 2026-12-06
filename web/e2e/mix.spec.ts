@@ -193,8 +193,11 @@ test("a Stage room is mixed into the stream's broadcast, and the streamer's feed
   await testInfo.attach("mixer log", { body: log.join("\n"), contentType: "text/plain" });
 
   expect(mix.length, "frames of the mix").toBeGreaterThan(150);
-  // Guest to guest is under 300 ms (stage.spec.ts); spike S7 measured 100 ms to a MoQ viewer.
-  expect(result.guestToViewer.median).toBeLessThan(400);
+  // Guest to guest is under 300 ms (stage.spec.ts). Since #136 the player holds mix frames for
+  // its 300 ms target like the feed's, so guest to viewer is that hold plus what LiveKit and the
+  // compositor take; spike S7's 100 ms to a MoQ viewer had no hold. CI measured 346–408 ms.
+  expect(result.guestToViewer.median).toBeLessThan(500);
+  expect(result.guestToViewer.median - result.compositorToViewer.median).toBeLessThan(200);
   // The mix's clock is the time the compositor drew the frame: after the guest's camera by
   // what LiveKit takes, and within the 100 ms chat sync needs of the compositor's own clock.
   expect(result.mixClockMinusGuest.median).toBeGreaterThan(-50);
