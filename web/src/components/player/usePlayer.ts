@@ -8,12 +8,14 @@ export function usePlayer(
   container: RefObject<HTMLDivElement | null>,
   options: PlayerOptions,
   qoe?: { url: string; broadcast: string },
+  enabled = true,
 ): Player | null {
   const [player, setPlayer] = useState<Player | null>(null);
   // Options are read once per broadcast; the page makes them from the URL.
   const { broadcast } = options;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new player only for a new broadcast
   useEffect(() => {
+    if (!enabled) return;
     const element = container.current;
     if (!element) return;
     const made = createPlayer(element, options);
@@ -25,6 +27,6 @@ export function usePlayer(
       made.close();
       setPlayer(null);
     };
-  }, [broadcast]);
+  }, [broadcast, enabled]);
   return player;
 }

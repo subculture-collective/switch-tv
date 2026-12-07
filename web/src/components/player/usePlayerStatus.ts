@@ -5,6 +5,7 @@ import type { Latency, Player, Rung, Tier } from "../../../player/index.ts";
 export interface PlayerStatus {
   tier: Tier | undefined;
   rung: Rung | undefined;
+  rungs: Rung[];
   latency: Latency | undefined;
   paused: boolean;
   muted: boolean;
@@ -35,6 +36,7 @@ export function usePlayerStatus(player: Player | null): [PlayerStatus, StatusAct
         update();
       }),
       player.on("rung", update),
+      player.on("rungs", update),
       player.on("frontRow", ({ available }) => setFrontRow(available)),
       // A picture is playing again, so an earlier failure is over.
       player.on("latency", () => {
@@ -52,6 +54,7 @@ export function usePlayerStatus(player: Player | null): [PlayerStatus, StatusAct
     {
       tier: player?.tier,
       rung: player?.rung,
+      rungs: player?.rungs ?? [],
       latency: player?.latency,
       paused: player?.paused ?? false,
       muted: player?.muted ?? true,

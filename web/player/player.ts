@@ -71,6 +71,7 @@ export interface PlayerEvents {
   /** Whether the stream's Stage room is live with a seat free; see `joinFrontRow`. */
   frontRow: FrontRowOffer;
   rung: Rung;
+  rungs: Rung[];
   latency: Latency;
   error: PlayerError;
   /** From the start until the first picture moves. */
@@ -162,6 +163,8 @@ export interface Engine {
   readonly tier: Tier;
   setPaused(paused: boolean): void;
   setAudio(muted: boolean, volume: number): void;
+  setRung(rung: Rung | undefined): void;
+  setPlaybackRate(rate: number): void;
   /** The capture wall-clock time of the frame on screen, in Unix milliseconds. */
   wallClock(): number | undefined;
   /** Stops playing and removes what the engine added to the container. */
@@ -222,6 +225,7 @@ export class Player {
     tier: new Set(),
     frontRow: new Set(),
     rung: new Set(),
+    rungs: new Set(),
     latency: new Set(),
     error: new Set(),
     startup: new Set(),
@@ -314,6 +318,11 @@ export class Player {
     return this.#latest.rung;
   }
 
+  /** The renditions offered by the active tier. */
+  get rungs(): Rung[] {
+    return this.#latest.rungs ?? [];
+  }
+
   /** The last latency reading. Readings stop while paused or off screen. */
   get latency(): Latency | undefined {
     return this.#latest.latency;
@@ -358,6 +367,16 @@ export class Player {
   set volume(volume: number) {
     this.#volume = clampVolume(volume);
     if (!this.#closed) this.#active.engine.setAudio(this.#muted, this.#volume);
+  }
+
+  /** Pins the active tier to one rendition, or restores its automatic choice. */
+  setRung(rung: Rung | undefined): void {
+    if (!this.#closed) this.#active.engine.setRung(rung);
+  }
+
+  /** Changes playback speed. Live engines restore their normal hold when needed. */
+  setPlaybackRate(rate: number): void {
+    if (!this.#closed) this.#active.engine.setPlaybackRate(rate);
   }
 
   /**

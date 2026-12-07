@@ -214,6 +214,44 @@
   width: 84px;
   accent-color: #fff;
 }
+.player-seek {
+  flex: 1;
+  min-width: 100px;
+  accent-color: #fff;
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.45) var(--buffered),
+    rgb(255 255 255 / 0.2) var(--buffered)
+  );
+}
+.player-settings {
+  position: relative;
+}
+.player-settings-menu {
+  position: absolute;
+  right: 0;
+  bottom: 48px;
+  width: 220px;
+  padding: 10px;
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+.player-settings-menu fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.player-settings-menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .player-button:focus-visible,
 .player-volume:focus-visible {
   outline: 2px solid #fff;

@@ -47,6 +47,8 @@ function play(options: Partial<PlayerOptions> = {}, liveSupported = true) {
         tier,
         setPaused: (paused) => calls.push(["paused", paused]),
         setAudio: (muted, volume) => calls.push(["audio", muted, volume]),
+        setRung: (rung) => calls.push(["rung", rung]),
+        setPlaybackRate: (rate) => calls.push(["rate", rate]),
         wallClock: () => 1_733_270_400_000,
         close: () => calls.push(["close"]),
       };

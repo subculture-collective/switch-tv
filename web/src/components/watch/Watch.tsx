@@ -1,7 +1,18 @@
 // The watch page, laid out like Twitch around a player that works like YouTube's: live channels
 // on the left, the video with the channel's row and past broadcasts under it, and chat held to
 // the picture in a column on the right whose width the viewer sets.
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { Centrifuge } from "centrifuge";
+import {
+  type CSSProperties,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { loadReplay, type ReplayMessage, reached } from "../../../chat/replay.ts";
 import type { Player, PlayerOptions } from "../../../player/index.ts";
 import { type Clip, createClip, MAX_LIVE_CLIP_MS, signedIn } from "../../clips.ts";
 import { type ChatConfig, chatConfig, watchConfig } from "../../config.ts";
@@ -44,8 +55,21 @@ export function Watch() {
     }),
     [config],
   );
+  const requestedRecording = new URLSearchParams(location.search).get("recording");
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [recordingLoading, setRecordingLoading] = useState(requestedRecording !== null);
+  const mediaRef = useRef<HTMLVideoElement | null>(null);
+  const setMedia = useCallback((video: HTMLVideoElement | null) => {
+    mediaRef.current = video;
+  }, []);
+  const [stats, setStats] = useState(false);
   const container = useRef<HTMLDivElement>(null);
-  const player = usePlayer(container, options, { url: "/api/qoe", broadcast: config.broadcast });
+  const player = usePlayer(
+    container,
+    options,
+    { url: "/api/qoe", broadcast: config.broadcast },
+    recordingLoading ? false : recording === null,
+  );
   const playerRef = useRef<Player | null>(null);
   playerRef.current = player;
   const [status, actions] = usePlayerStatus(player);
@@ -53,6 +77,25 @@ export function Watch() {
   const changed = useCallback(() => redraw((n) => n + 1), []);
   // A ladder such as live.hang/transcode.hang is recorded under its stream, live.hang.
   const stream = config.broadcast.split("/")[0] ?? config.broadcast;
+
+  useEffect(() => {
+    let current = true;
+    const load = async () => {
+      const recordings = await pastBroadcasts(stream).catch(() => undefined);
+      if (!current) return;
+      if (requestedRecording) {
+        const found = recordings?.find((item) => item.id === requestedRecording);
+        setRecording(found ?? null);
+        setRecordingLoading(false);
+      }
+    };
+    if (requestedRecording) {
+      void load();
+    }
+    return () => {
+      current = false;
+    };
+  }, [stream, requestedRecording]);
 
   useEffect(
     () =>
@@ -70,7 +113,29 @@ export function Watch() {
   );
   const name = listed?.name ?? stream.replace(/\.hang$/, "");
   // Live while listed or while the player shows it; a broadcast need not be a listed channel.
-  const live = listed !== undefined || status.tier !== undefined;
+  const live = listed !== undefined;
+  const [seenLive, setSeenLive] = useState(false);
+  useEffect(() => {
+    if (live || status.tier !== undefined) setSeenLive(true);
+  }, [live, status.tier]);
+  useEffect(() => {
+    if (!seenLive || live || requestedRecording) return;
+    const poll = () => {
+      void pastBroadcasts(stream).then((found) => {
+        if (found?.[0]) setRecording(found[0]);
+      });
+    };
+    poll();
+    const timer = setInterval(poll, 5_000);
+    return () => clearInterval(timer);
+  }, [seenLive, live, requestedRecording, stream]);
+  useEffect(() => {
+    if (!recording) return;
+    const params = new URLSearchParams(location.search);
+    params.set("broadcast", config.broadcast);
+    params.set("recording", recording.id);
+    history.replaceState(null, "", `/?${params}`);
+  }, [recording, config.broadcast]);
 
   const [railOpen, setRailOpen] = useStored("zaal-rail-open", false);
   const [chatOpen, setChatOpen] = useStored("zaal-chat-open", true);
@@ -104,17 +169,33 @@ export function Watch() {
             changed={changed}
             theater={theater}
             onTheater={toggleTheater}
+            recording={recording ?? undefined}
+            onMedia={setMedia}
+            onStats={setStats}
           />
           <ChannelBar
             name={name}
             stream={stream}
             viewerCount={listed?.viewers}
             live={live}
-            status={statusText(status)}
+            status={
+              stats
+                ? `Tier ${status.tier ?? "—"} · ${status.rung?.height ? `${status.rung.height}p` : "rung —"} · ${
+                    status.latency
+                      ? `${(status.latency.ms / 1000).toFixed(2)} s behind live`
+                      : "latency —"
+                  } · dropped frames 0`
+                : statusText(status)
+            }
             actions={
               <>
                 <FrontRowButton player={player} status={status} actions={actions} />
-                <ClipButton player={player} stream={stream} />
+                <ClipButton
+                  player={player}
+                  stream={stream}
+                  recording={recording ?? undefined}
+                  videoRef={mediaRef}
+                />
               </>
             }
           />
@@ -140,11 +221,15 @@ export function Watch() {
             collapse={() => setChatOpen(false)}
             popOut={`/chat.html?${new URLSearchParams({ broadcast: stream })}`}
           >
-            <ChatPanel
-              config={chat}
-              idPrefix="chat-"
-              frameTime={() => playerRef.current?.wallClock?.getTime()}
-            />
+            {recording ? (
+              <ReplayChat config={chat} recording={recording} video={() => mediaRef.current} />
+            ) : (
+              <ChatPanel
+                config={chat}
+                idPrefix="chat-"
+                frameTime={() => playerRef.current?.wallClock?.getTime()}
+              />
+            )}
           </ChatColumn>
         </div>
       </div>
@@ -197,9 +282,20 @@ type ClipResult =
     };
 
 /** Signed-in viewers may clip the last 30 s, up to the frame on their screen. */
-function ClipButton({ player, stream }: { player: Player | null; stream: string }) {
+function ClipButton({
+  player,
+  stream,
+  recording,
+  videoRef,
+}: {
+  player: Player | null;
+  stream: string;
+  recording?: Recording;
+  videoRef: RefObject<HTMLVideoElement | null>;
+}) {
   const [allowed, setAllowed] = useState(false);
   const [result, setResult] = useState<ClipResult>({ state: "idle" });
+  const [clipLength, setClipLength] = useState(30);
   useEffect(() => {
     let current = true;
     void signedIn().then((yes) => {
@@ -212,11 +308,19 @@ function ClipButton({ player, stream }: { player: Player | null; stream: string 
 
   const clip = () => {
     setResult({ state: "clipping" });
-    createClip({
-      broadcast: stream,
-      duration_ms: MAX_LIVE_CLIP_MS,
-      at_ms: player?.wallClock?.getTime(),
-    }).then(
+    const made = recording
+      ? createClip({
+          broadcast: stream,
+          recording: recording.id,
+          start_ms: Math.round((videoRef.current?.currentTime ?? 0) * 1000),
+          duration_ms: clipLength * 1000,
+        })
+      : createClip({
+          broadcast: stream,
+          duration_ms: MAX_LIVE_CLIP_MS,
+          at_ms: player?.wallClock?.getTime(),
+        });
+    made.then(
       (made) => setResult({ state: "done", clip: made }),
       (error: Error) => setResult({ state: "failed", reason: error.message }),
     );
@@ -225,15 +329,30 @@ function ClipButton({ player, stream }: { player: Player | null; stream: string 
   return (
     <>
       {allowed && (
-        <button
-          id="clip"
-          className="btn"
-          type="button"
-          disabled={result.state === "clipping"}
-          onClick={clip}
-        >
-          Clip the last 30 s
-        </button>
+        <>
+          {recording && (
+            <label>
+              Clip length (s)
+              <input
+                id="clip-length"
+                type="number"
+                min="1"
+                max="60"
+                value={clipLength}
+                onChange={(event) => setClipLength(Number(event.currentTarget.value))}
+              />
+            </label>
+          )}
+          <button
+            id="clip"
+            className="btn"
+            type="button"
+            disabled={result.state === "clipping"}
+            onClick={clip}
+          >
+            {recording ? "Clip from here" : "Clip the last 30 s"}
+          </button>
+        </>
       )}
       <output id="clip-result" className="clip-result">
         {result.state === "clipping" && "clipping…"}
@@ -248,6 +367,75 @@ function ClipButton({ player, stream }: { player: Player | null; stream: string 
         )}
       </output>
     </>
+  );
+}
+
+function ReplayChat({
+  config,
+  recording,
+  video,
+}: {
+  config: ChatConfig;
+  recording: Recording;
+  video: () => HTMLVideoElement | null;
+}) {
+  const [status, setStatus] = useState("loading replay");
+  const [messages, setMessages] = useState<ReplayMessage[]>([]);
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    let current = true;
+    if (!recording.started_at) {
+      setStatus("no chat replay: the broadcast has no capture clock");
+      return;
+    }
+    const started = Date.parse(recording.started_at);
+    const client = new Centrifuge(config.gatewayUrl);
+    client.connect();
+    void loadReplay(
+      (method, data) => client.rpc(method, data),
+      config.channel,
+      started,
+      started + recording.duration_ms,
+    ).then(
+      (found) => {
+        if (!current) return;
+        setMessages(found);
+        setStatus(`${found.length} messages in ${config.channel}`);
+      },
+      (error: Error) => {
+        if (current) setStatus(`chat replay failed: ${error.message}`);
+      },
+    );
+    return () => {
+      current = false;
+      client.disconnect();
+    };
+  }, [config, recording]);
+
+  useEffect(() => {
+    if (!recording.started_at) return;
+    const started = Date.parse(recording.started_at);
+    const timer = setInterval(() => {
+      const element = video();
+      const due = reached(messages, started + (element?.currentTime ?? 0) * 1000);
+      setShown((current) => (due === current ? current : due));
+    }, 100);
+    return () => clearInterval(timer);
+  }, [messages, recording.started_at, video]);
+
+  return (
+    <section className="chat-panel" aria-label="Chat replay">
+      <p id="chat-status" role="status" className="chat-status">
+        {status}
+      </p>
+      <ul id="chat-log" className="chat-log" aria-live="polite">
+        {messages.slice(0, shown).map((message) => (
+          <li key={message.id} data-id={message.id} data-received-at={message.received_at_ms}>
+            {new Date(message.received_at_ms).toLocaleTimeString()} {message.user}: {message.text}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -18,7 +18,7 @@ export function formatDuration(ms: number): string {
 
 /** The page that plays a recording. */
 export function vodPage(broadcast: string, recording: string): string {
-  return `/vod.html?${new URLSearchParams({ broadcast, recording })}`;
+  return `/?${new URLSearchParams({ broadcast, recording })}`;
 }
 
 /** The stream's finished recordings, newest first; undefined if the server keeps none. */
