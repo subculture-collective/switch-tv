@@ -168,15 +168,20 @@ from 200 ms off on MoQ and 500 ms off on LL-HLS. Readings within 25 ms (MoQ) or
   ([web/e2e/audio.spec.ts](../e2e/audio.spec.ts)).
 
 After a stall, MoQ comes back on its own: frames that arrive late are shown as
-soon as they decode, so the picture skips back to the target. LL-HLS plays the
-stalled time back, and catches up at 5% faster: 20 s per second behind.
+soon as they decode, so the picture skips back to the target. The target itself
+moves, though: `@moq/watch` 0.22 sizes the `"auto"` delay from the 95th percentile
+of how late frames arrived, forgetting old readings with a half-life of about
+20 s (`@moq/hang`'s `container/jitter.js`). A 2 s stall fills that estimate with
+late frames, so the delay rises to about 800 ms on loopback, holds there and
+shrinks back over about a minute. LL-HLS plays the stalled time back, and
+catches up at 5% faster: 20 s per second behind.
 
 `make e2e` checks both in [web/e2e/fallback.spec.ts](../e2e/fallback.spec.ts)
 (Kvant, 2026-12-05, one run each):
 
 | Tier   | Injected stall                                                         | Result                                                                                                                                            |
 | ------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MoQ    | The relay cut off for 2 s                                              | Latency peaked at 2.0 s, and was within 50 ms of 300 ms 1.9 s after the relay returned (with the 300 ms hold; the test now asks for under 300 ms) |
+| MoQ    | The relay cut off for 2 s                                              | Latency peaked at 2.0 s, then held steady at about 800 ms (Kvant, 2026-12-07, `@moq/watch` 0.22); the test asks for steady under 1 s within 20 s   |
 | LL-HLS | Every LL-HLS request held until the video had waited 2 s; 2.5 s in all | 4.9 s behind afterwards, within 200 ms of 2.5 s 53 s later. The rate stayed between 1.00 and 1.05                                                 |
 
 ### What the reading measures
