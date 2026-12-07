@@ -10,16 +10,118 @@
   flex: 999 1 560px;
   min-width: 0;
 }
-.player {
+/* The picture with its control bar laid over the bottom edge. */
+.player-frame {
   position: relative;
   background: var(--player);
   border-radius: 12px;
   overflow: hidden;
 }
+.player-frame:fullscreen {
+  display: flex;
+  align-items: center;
+  border-radius: 0;
+}
+.player {
+  position: relative;
+  cursor: pointer;
+}
 .player :is(video, canvas) {
   display: block;
   width: 100%;
   height: auto;
+}
+.player-frame:fullscreen .player {
+  width: 100%;
+}
+.player-frame:fullscreen .player :is(video, canvas) {
+  max-height: 100vh;
+  object-fit: contain;
+}
+.player-bar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 28px 10px 8px;
+  /* Light text over any picture, in every theme. */
+  color: #fff;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.72));
+  transition: opacity 0.25s;
+}
+.player-frame[data-idle] .player-bar {
+  opacity: 0;
+}
+.player-frame[data-idle] .player {
+  cursor: none;
+}
+.player-frame[data-idle]:focus-within .player-bar {
+  opacity: 1;
+}
+.player-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.player-button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.player-button svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.player-button .stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.player-volume {
+  width: 84px;
+  accent-color: #fff;
+}
+.player-button:focus-visible,
+.player-volume:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+.player-live {
+  margin-left: 10px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.2);
+}
+.player-live::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: #bbb;
+}
+.player-live[data-live] {
+  background: #c22d4b;
+}
+.player-live[data-live]::before {
+  background: #fff;
+}
+.player-gap {
+  flex: 1;
 }
 .controls {
   display: flex;
@@ -28,13 +130,8 @@
   gap: 10px 12px;
   margin-top: 12px;
 }
-.volume {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.volume input {
-  accent-color: var(--mint);
+.controls:empty {
+  display: none;
 }
 .status {
   font-size: 13px;
