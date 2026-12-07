@@ -29,6 +29,10 @@ interface Props {
   theater?: boolean;
   onTheater?: () => void;
   recording?: Recording;
+  liveRecording?: Recording;
+  rewindPosition?: number;
+  onRewind?: (position: number) => void;
+  onLive?: () => void;
   onMedia?: (video: HTMLVideoElement | null) => void;
   onStats?: (open: boolean) => void;
 }
@@ -41,6 +45,10 @@ export function PlayerFrame({
   theater,
   onTheater,
   recording,
+  liveRecording,
+  rewindPosition,
+  onRewind,
+  onLive,
   onMedia,
   onStats,
 }: Props) {
@@ -57,9 +65,12 @@ export function PlayerFrame({
   const [stats, setStats] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [pinnedRung, setPinnedRung] = useState<string | undefined>();
+  const lastTouch = useRef<{ at: number; x: number } | undefined>(undefined);
+  const recordingPlaylist = recording?.playlist;
+  const recordingDuration = recording?.duration_ms;
 
   useEffect(() => {
-    if (!recording) return;
+    if (!recordingPlaylist) return;
     const element = container.current;
     if (!element) return;
     let hls: import("hls.js").default | undefined;
@@ -74,10 +85,10 @@ export function PlayerFrame({
     const refresh = () => {
       setMediaPaused(video.paused);
       setMediaDuration(
-        Number.isFinite(video.duration) ? video.duration : recording.duration_ms / 1000,
+        Number.isFinite(video.duration) ? video.duration : (recordingDuration ?? 0) / 1000,
       );
       setMediaPosition(video.currentTime);
-      let end = video.duration || recording.duration_ms / 1000;
+      let end = video.duration || (recordingDuration ?? 0) / 1000;
       for (let i = 0; i < video.buffered.length; i++) {
         if (
           video.buffered.start(i) <= video.currentTime &&
@@ -101,10 +112,19 @@ export function PlayerFrame({
       if (closed) return;
       if (Hls.isSupported()) {
         hls = new Hls();
-        hls.loadSource(recording.playlist);
+        hls.loadSource(recordingPlaylist);
         hls.attachMedia(video);
       } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = recording.playlist;
+        video.src = recordingPlaylist;
+      }
+      if (rewindPosition !== undefined) {
+        video.addEventListener(
+          "loadedmetadata",
+          () => {
+            video.currentTime = rewindPosition;
+          },
+          { once: true },
+        );
       }
       void video.play().catch(() => undefined);
     });
@@ -121,7 +141,7 @@ export function PlayerFrame({
       video.remove();
       onMedia?.(null);
     };
-  }, [recording, container, changed, onMedia]);
+  }, [recordingPlaylist, recordingDuration, rewindPosition, container, changed, onMedia]);
 
   const wake = useCallback(() => {
     setIdle(false);
@@ -134,7 +154,7 @@ export function PlayerFrame({
   }, [wake]);
 
   const togglePlay = useCallback(() => {
-    if (recording) {
+    if (recording || liveRecording) {
       const video = container.current?.querySelector("video");
       if (!video) return;
       if (video.paused) void video.play();
@@ -146,7 +166,7 @@ export function PlayerFrame({
     if (player.paused) player.play();
     else player.pause();
     changed();
-  }, [player, changed, recording, container]);
+  }, [player, changed, recording, liveRecording, container]);
   const toggleMute = useCallback(() => {
     if (!player) return;
     player.muted = !player.muted;
@@ -190,11 +210,21 @@ export function PlayerFrame({
         ArrowUp: () => setVolume((player?.volume ?? 1) + VOLUME_STEP),
         ArrowDown: () => setVolume((player?.volume ?? 1) - VOLUME_STEP),
       };
-      if (recording) {
-        action.j = () => seekMedia(container, -10);
-        action.l = () => seekMedia(container, 10);
-        action.ArrowLeft = () => seekMedia(container, -10);
-        action.ArrowRight = () => seekMedia(container, 10);
+      if (recording || liveRecording) {
+        const seek = (seconds: number) => {
+          if (!recording && liveRecording) {
+            const edge = liveRecording.duration_ms / 1000;
+            const target = Math.min(edge, Math.max(0, (rewindPosition ?? edge) + seconds));
+            if (target >= edge - 1) onLive?.();
+            else onRewind?.(target);
+            return;
+          }
+          seekMedia(container, seconds);
+        };
+        action.j = () => seek(-10);
+        action.l = () => seek(10);
+        action.ArrowLeft = () => seek(-10);
+        action.ArrowRight = () => seek(10);
       }
       const run = action[event.key.length === 1 ? event.key.toLowerCase() : event.key];
       // Space would also press a focused button, and the arrows would scroll the page.
@@ -215,6 +245,10 @@ export function PlayerFrame({
     wake,
     onTheater,
     recording,
+    liveRecording,
+    rewindPosition,
+    onRewind,
+    onLive,
     container,
   ]);
 
@@ -239,8 +273,42 @@ export function PlayerFrame({
         id="player"
         ref={container}
         className="player"
-        onClick={togglePlay}
+        onClick={(event) => {
+          if (!matchMedia("(pointer: coarse)").matches) togglePlay();
+          else event.preventDefault();
+        }}
         onDoubleClick={toggleFullscreen}
+        onPointerUp={(event) => {
+          if (event.pointerType !== "touch") return;
+          const now = performance.now();
+          const previous = lastTouch.current;
+          const rect = frame.current?.getBoundingClientRect();
+          if (previous && now - previous.at < 300 && Math.abs(previous.x - event.clientX) < 120) {
+            lastTouch.current = undefined;
+            if (event.clientX < (rect?.left ?? 0) + (rect?.width ?? 0) / 2) {
+              if (!recording && liveRecording) {
+                const edge = liveRecording.duration_ms / 1000;
+                onRewind?.(Math.max(0, (rewindPosition ?? edge) - 10));
+              } else {
+                seekMedia(container, -10);
+              }
+            } else if (!recording && liveRecording) {
+              onRewind?.(
+                Math.min(
+                  liveRecording.duration_ms / 1000,
+                  (rewindPosition ?? liveRecording.duration_ms / 1000) + 10,
+                ),
+              );
+            } else {
+              seekMedia(container, 10);
+            }
+            wake();
+            return;
+          }
+          lastTouch.current = { at: now, x: event.clientX };
+          setIdle((current) => !current);
+          clearTimeout(timer.current);
+        }}
       />
       <div className="player-bar" role="toolbar" aria-label="Player controls">
         <BarButton label={status.paused ? "Play" : "Pause"} keyName="k" onClick={togglePlay}>
@@ -266,24 +334,54 @@ export function PlayerFrame({
           aria-valuetext={`${Math.round(volume * 100)}%`}
           onChange={(event) => setVolume(Number(event.currentTarget.value))}
         />
-        {recording ? (
+        {recording || liveRecording ? (
           <input
             className="player-seek"
             type="range"
             min="0"
-            max={Math.max(mediaDuration, 0)}
+            max={Math.max(recording ? mediaDuration : (liveRecording?.duration_ms ?? 0) / 1000, 0)}
             step="0.1"
-            value={Math.min(mediaPosition, mediaDuration)}
+            value={
+              recording
+                ? Math.min(mediaPosition, mediaDuration)
+                : (liveRecording?.duration_ms ?? 0) / 1000
+            }
             aria-label="Seek"
-            aria-valuetext={`${Math.round(mediaPosition)} seconds`}
+            aria-valuetext={
+              recording
+                ? `${Math.round(mediaPosition)} seconds`
+                : `${Math.round((liveRecording?.duration_ms ?? 0) / 1000)} seconds`
+            }
             style={
               {
-                "--buffered": `${mediaDuration ? (bufferedEnd / mediaDuration) * 100 : 0}%`,
+                "--buffered": `${
+                  mediaDuration
+                    ? (bufferedEnd / mediaDuration) * 100
+                    : liveRecording?.duration_ms
+                      ? 100
+                      : 0
+                }%`,
               } as CSSProperties
             }
             onChange={(event) => {
+              const position = Number(event.currentTarget.value);
+              if (!recording && liveRecording) {
+                const edge = liveRecording.duration_ms / 1000;
+                if (position >= edge - 1) onLive?.();
+                else onRewind?.(position);
+                return;
+              }
               const video = container.current?.querySelector("video");
-              if (video) video.currentTime = Number(event.currentTarget.value);
+              if (video) {
+                video.currentTime = position;
+              }
+              if (
+                recording?.live &&
+                liveRecording &&
+                position >= liveRecording.duration_ms / 1000 - 1
+              ) {
+                onLive?.();
+              }
               changed();
             }}
           />
@@ -291,6 +389,31 @@ export function PlayerFrame({
           <span className="player-live" data-live={live || undefined}>
             LIVE
           </span>
+        )}
+        {recording?.live && (
+          <button
+            type="button"
+            className="player-live"
+            data-live={
+              mediaPosition >= (liveRecording?.duration_ms ?? recording.duration_ms) / 1000 - 1 ||
+              undefined
+            }
+            onClick={() => onLive?.()}
+            aria-label="Return to live"
+          >
+            LIVE
+          </button>
+        )}
+        {!recording && liveRecording && (
+          <button
+            type="button"
+            className="player-live"
+            data-live
+            onClick={() => onLive?.()}
+            aria-label="Return to live"
+          >
+            LIVE
+          </button>
         )}
         <span className="player-gap" />
         <div className="player-settings">

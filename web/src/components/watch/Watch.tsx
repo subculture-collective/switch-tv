@@ -18,7 +18,13 @@ import { type Clip, createClip, MAX_LIVE_CLIP_MS, signedIn } from "../../clips.t
 import { type ChatConfig, chatConfig, watchConfig } from "../../config.ts";
 import { frontRowSeats } from "../../frontrow.ts";
 import { startHeartbeat } from "../../heartbeat.ts";
-import { formatDuration, pastBroadcasts, type Recording, vodPage } from "../../past.ts";
+import {
+  formatDuration,
+  liveBroadcastRecording,
+  pastBroadcasts,
+  type Recording,
+  vodPage,
+} from "../../past.ts";
 import { relaySession } from "../../session.ts";
 import "../../styles/watch.css";
 import { ChatPanel } from "../ChatPanel.tsx";
@@ -57,6 +63,8 @@ export function Watch() {
   );
   const requestedRecording = new URLSearchParams(location.search).get("recording");
   const [recording, setRecording] = useState<Recording | null>(null);
+  const [liveRecording, setLiveRecording] = useState<Recording | null>(null);
+  const [rewindPosition, setRewindPosition] = useState<number | undefined>();
   const [recordingLoading, setRecordingLoading] = useState(requestedRecording !== null);
   const mediaRef = useRef<HTMLVideoElement | null>(null);
   const setMedia = useCallback((video: HTMLVideoElement | null) => {
@@ -114,6 +122,23 @@ export function Watch() {
   const name = listed?.name ?? stream.replace(/\.hang$/, "");
   // Live while listed or while the player shows it; a broadcast need not be a listed channel.
   const live = listed !== undefined;
+  useEffect(() => {
+    if (!live || requestedRecording) return;
+    let current = true;
+    const poll = () => {
+      void liveBroadcastRecording(stream)
+        .then((found) => {
+          if (current) setLiveRecording(found ?? null);
+        })
+        .catch(() => undefined);
+    };
+    poll();
+    const timer = setInterval(poll, 5_000);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [live, requestedRecording, stream]);
   const [seenLive, setSeenLive] = useState(false);
   useEffect(() => {
     if (live || status.tier !== undefined) setSeenLive(true);
@@ -129,6 +154,9 @@ export function Watch() {
     const timer = setInterval(poll, 5_000);
     return () => clearInterval(timer);
   }, [seenLive, live, requestedRecording, stream]);
+  useEffect(() => {
+    if (recording?.live && liveRecording) setRecording(liveRecording);
+  }, [liveRecording, recording?.live]);
   useEffect(() => {
     if (!recording) return;
     const params = new URLSearchParams(location.search);
@@ -170,6 +198,15 @@ export function Watch() {
             theater={theater}
             onTheater={toggleTheater}
             recording={recording ?? undefined}
+            liveRecording={liveRecording ?? undefined}
+            rewindPosition={rewindPosition}
+            onRewind={(position) => {
+              if (liveRecording) {
+                setRewindPosition(position);
+                setRecording(liveRecording);
+              }
+            }}
+            onLive={() => setRecording(null)}
             onMedia={setMedia}
             onStats={setStats}
           />

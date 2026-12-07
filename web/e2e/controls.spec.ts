@@ -73,6 +73,25 @@ test("the bar fades while the pointer rests and the stream plays", async ({ page
   await expect(frame).not.toHaveAttribute("data-idle");
 });
 
+test("touch taps show controls and double taps seek", async ({ browser }) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 360, height: 800 },
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.locator("#status")).toHaveText(/behind live$/, { timeout: 30_000 });
+  const frame = page.locator(".player-frame");
+  await page.locator("#player").tap();
+  await expect(frame).not.toHaveAttribute("data-idle");
+  await page.locator("#player").tap({ position: { x: 40, y: 200 } });
+  await page.waitForTimeout(150);
+  await page.locator("#player").tap({ position: { x: 40, y: 200 } });
+  await expect(page.getByRole("toolbar", { name: "Player controls" })).toBeVisible();
+  await context.close();
+});
+
 test("full screen and picture in picture", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#status")).toHaveText(/behind live$/, { timeout: 30_000 });
