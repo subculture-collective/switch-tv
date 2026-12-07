@@ -257,7 +257,7 @@ the sender's screen drops it. Only one decision counts: a second moderator gets
 ## Moderator console
 
 `/moderate.html?broadcast=NAME` is the moderators' page for one stream's chat
-([web/src/moderate.ts](../../web/src/moderate.ts)). It shows the channel's
+([web/src/components/Moderate.tsx](../../web/src/components/Moderate.tsx)). It shows the channel's
 messages as they arrive, without holding them for the video. Each message has a
 Delete button, and its sender's name opens that user's recent messages and the
 actions against them, with Time out, Ban and Unban for this channel. A form sets

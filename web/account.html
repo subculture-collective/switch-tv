@@ -4,83 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Zaal account</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 16px;
-        max-width: 32rem;
-        background: #000;
-        color: #ddd;
-        font-family: system-ui, sans-serif;
-      }
-      form,
-      section {
-        display: grid;
-        gap: 8px;
-        margin-bottom: 24px;
-      }
-      label {
-        display: grid;
-        gap: 4px;
-      }
-      ul {
-        padding-left: 1.2em;
-      }
-      [hidden] {
-        display: none;
-      }
-    </style>
+    <meta name="theme-color" content="#F4F2F8" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <script>
+      try {
+        const t = localStorage.getItem("zaal-theme");
+        if (t) document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
   </head>
   <body>
-    <h1>Zaal account</h1>
-    <p><a href="/directory.html">Live channels</a></p>
-    <p id="status" role="status">loading</p>
-
-    <div id="signed-out" hidden>
-      <form id="sign-in" aria-labelledby="sign-in-title">
-        <h2 id="sign-in-title">Sign in</h2>
-        <label>Email <input name="email" type="email" autocomplete="username webauthn" required /></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
-        <button type="submit">Sign in</button>
-        <button id="passkey-sign-in" type="button">Sign in with a passkey</button>
-      </form>
-
-      <form id="sign-up" aria-labelledby="sign-up-title">
-        <h2 id="sign-up-title">Sign up</h2>
-        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
-        <label>Name <input name="name" autocomplete="nickname" pattern="[A-Za-z0-9_]{3,25}" required /></label>
-        <label>Password <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
-        <button type="submit">Sign up</button>
-      </form>
-
-      <form id="reset-request" aria-labelledby="reset-request-title">
-        <h2 id="reset-request-title">Forgot your password?</h2>
-        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
-        <button type="submit">Send a reset link</button>
-      </form>
-    </div>
-
-    <form id="reset" aria-labelledby="reset-title" hidden>
-      <h2 id="reset-title">Choose a new password</h2>
-      <label>New password <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
-      <button type="submit">Set password</button>
-    </form>
-
-    <section id="stream-key" aria-labelledby="stream-key-title" hidden>
-      <h2 id="stream-key-title">Stream key</h2>
-      <p id="stream-key-status"></p>
-      <label id="stream-key-new" hidden>New key, shown only now <input id="stream-key-value" readonly /></label>
-      <p>Send the key as the SRT stream id, the WHIP bearer token or the RTMP stream key. Replacing it stops the old key at once.</p>
-      <button id="make-stream-key" type="button">Make a stream key</button>
-    </section>
-
-    <section id="signed-in" aria-labelledby="passkeys-title" hidden>
-      <h2 id="passkeys-title">Passkeys</h2>
-      <ul id="passkeys"></ul>
-      <button id="add-passkey" type="button">Add a passkey</button>
-      <button id="sign-out" type="button">Sign out</button>
-    </section>
-
-    <script type="module" src="/src/account.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/account.tsx"></script>
   </body>
 </html>
