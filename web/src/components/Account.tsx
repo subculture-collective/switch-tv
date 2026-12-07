@@ -1,0 +1,101 @@
+// Sign up, sign in with a password or a passkey, reset a password, manage passkeys, and for
+// streamers make a stream key. It calls the control plane's /api on the same origin; see
+// control/README.md.
+
+import { useEffect, useState } from "react";
+import { ApiError, api, emailLink, messageOf, type User } from "../account-api.ts";
+import "../styles/account.css";
+import { ResetForm, SignedOutForms } from "./AccountForms.tsx";
+import { Passkeys } from "./Passkeys.tsx";
+import { Shell } from "./Shell.tsx";
+import { StreamKeySection } from "./StreamKey.tsx";
+
+type Session =
+  | { kind: "loading" }
+  | { kind: "signedOut" }
+  | { kind: "reset" }
+  // The page could not reach the server, so it cannot tell.
+  | { kind: "failed" }
+  | { kind: "signedIn"; user: User };
+
+type Start = Exclude<Session, { kind: "loading" }> & { status: string };
+
+/** What the page shows first: an emailed link is followed, otherwise the session decides. */
+async function start(): Promise<Start> {
+  const link = emailLink(location.hash);
+  if (link.kind === "verify") {
+    // The token leaves the address bar once used.
+    history.replaceState(null, "", location.pathname);
+    try {
+      const user = await api<User>("POST", "/api/auth/verify-email", { token: link.token });
+      return { kind: "signedIn", user, status: signedInAs(user) };
+    } catch (error) {
+      return { kind: "signedOut", status: messageOf(error) };
+    }
+  }
+  if (link.kind === "reset") return { kind: "reset", status: "choose a new password" };
+  try {
+    const user = await api<User>("GET", "/api/me");
+    return { kind: "signedIn", user, status: signedInAs(user) };
+  } catch (error) {
+    if (error instanceof ApiError) return { kind: "signedOut", status: "signed out" };
+    return { kind: "failed", status: messageOf(error) };
+  }
+}
+
+// An emailed token works once, and React StrictMode runs an effect twice while developing, so
+// every run shares the one start.
+let started: Promise<Start> | undefined;
+
+const signedInAs = (user: User) => `signed in as ${user.name} (${user.role})`;
+
+export function Account() {
+  const [session, setSession] = useState<Session>({ kind: "loading" });
+  const [status, setStatus] = useState("loading");
+
+  useEffect(() => {
+    let current = true;
+    started ??= start();
+    void started.then(({ status, ...first }) => {
+      if (!current) return;
+      setSession(first);
+      setStatus(status);
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const signedIn = (user: User) => {
+    setSession({ kind: "signedIn", user });
+    setStatus(signedInAs(user));
+  };
+
+  return (
+    <Shell current="account">
+      <div className="account">
+        <h1>Account</h1>
+        <p role="status" className="status">
+          {status}
+        </p>
+        {session.kind === "signedOut" && (
+          <SignedOutForms onSignedIn={signedIn} onStatus={setStatus} />
+        )}
+        {session.kind === "reset" && <ResetForm onSignedIn={signedIn} />}
+        {session.kind === "signedIn" && (
+          <>
+            {(session.user.role === "streamer" || session.user.role === "admin") && (
+              <StreamKeySection onUser={(user) => setSession({ kind: "signedIn", user })} />
+            )}
+            <Passkeys
+              onSignedOut={() => {
+                setSession({ kind: "signedOut" });
+                setStatus("signed out");
+              }}
+            />
+          </>
+        )}
+      </div>
+    </Shell>
+  );
+}
