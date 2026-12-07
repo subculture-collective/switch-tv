@@ -1,6 +1,6 @@
 // The watch page: the player, its controls and status, the front row, clipping, past broadcasts
 // and chat held to the picture.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Player, PlayerOptions } from "../../../player/index.ts";
 import { type Clip, createClip, MAX_LIVE_CLIP_MS, signedIn } from "../../clips.ts";
 import { type ChatConfig, chatConfig, watchConfig } from "../../config.ts";
@@ -10,11 +10,15 @@ import { formatDuration, pastBroadcasts, type Recording, vodPage } from "../../p
 import { relaySession } from "../../session.ts";
 import "../../styles/watch.css";
 import { ChatPanel } from "../ChatPanel.tsx";
+import { PlayerFrame } from "../player/PlayerFrame.tsx";
 import { usePlayer } from "../player/usePlayer.ts";
-import { statusText, usePlayerStatus } from "../player/usePlayerStatus.ts";
+import {
+  type PlayerStatus,
+  type StatusActions,
+  statusText,
+  usePlayerStatus,
+} from "../player/usePlayerStatus.ts";
 import { Shell } from "../Shell.tsx";
-
-const startVolume = 1;
 
 export function Watch() {
   const config = useMemo(() => watchConfig(import.meta.env, location.search), []);
@@ -26,7 +30,7 @@ export function Watch() {
         ? { session: relaySession(config.sessionUrl, config.broadcast) }
         : { relayUrl: config.relayUrl }),
       muted: true,
-      volume: startVolume,
+      volume: 1,
       // The front row needs the control plane, which a page with relay tokens has.
       ...("sessionUrl" in config && {
         frontRow: frontRowSeats("/api/stage/front-row", config.broadcast),
@@ -38,6 +42,9 @@ export function Watch() {
   const player = usePlayer(container, options, { url: "/api/qoe", broadcast: config.broadcast });
   const playerRef = useRef<Player | null>(null);
   playerRef.current = player;
+  const [status, actions] = usePlayerStatus(player);
+  const [, redraw] = useState(0);
+  const changed = useCallback(() => redraw((n) => n + 1), []);
   // A ladder such as live.hang/transcode.hang is recorded under its stream, live.hang.
   const stream = config.broadcast.split("/")[0] ?? config.broadcast;
 
@@ -55,8 +62,8 @@ export function Watch() {
     <Shell>
       <div className="watch">
         <div className="watch-main">
-          <div id="player" ref={container} className="player" />
-          <Controls player={player} stream={stream} />
+          <PlayerFrame player={player} status={status} container={container} changed={changed} />
+          <Controls player={player} status={status} actions={actions} stream={stream} />
           <PastBroadcasts stream={stream} />
         </div>
         <aside className="watch-chat" aria-label="Chat">
@@ -72,23 +79,21 @@ export function Watch() {
   );
 }
 
-function Controls({ player, stream }: { player: Player | null; stream: string }) {
-  const [status, { setProblem, withdrawFrontRow }] = usePlayerStatus(player);
-  const [, redraw] = useState(0);
+/** What sits under the picture: the front row, clipping and the status line. */
+function Controls({
+  player,
+  status,
+  actions: { setProblem, withdrawFrontRow },
+  stream,
+}: {
+  player: Player | null;
+  status: PlayerStatus;
+  actions: StatusActions;
+  stream: string;
+}) {
   const [joining, setJoining] = useState(false);
   const onStage = status.tier === "stage";
 
-  const togglePlay = () => {
-    if (!player) return;
-    if (player.paused) player.play();
-    else player.pause();
-    redraw((n) => n + 1);
-  };
-  const toggleMute = () => {
-    if (!player) return;
-    player.muted = !player.muted;
-    redraw((n) => n + 1);
-  };
   const frontRow = () => {
     if (!player) return;
     if (onStage) {
@@ -107,26 +112,6 @@ function Controls({ player, stream }: { player: Player | null; stream: string })
 
   return (
     <div className="controls">
-      <button className="btn" type="button" onClick={togglePlay}>
-        {status.paused ? "Play" : "Pause"}
-      </button>
-      <button className="btn" type="button" onClick={toggleMute}>
-        {status.muted ? "Unmute" : "Mute"}
-      </button>
-      <label className="volume">
-        Volume{" "}
-        <input
-          id="volume"
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          defaultValue={startVolume}
-          onInput={(event) => {
-            if (player) player.volume = Number(event.currentTarget.value);
-          }}
-        />
-      </label>
       {(onStage || status.frontRow) && (
         <button id="front-row" className="btn" type="button" disabled={joining} onClick={frontRow}>
           {onStage ? "Leave the front row" : "Watch from the front row"}

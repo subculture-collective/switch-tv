@@ -1,0 +1,256 @@
+// The picture with its control bar over it, as on a video site: the bar fades out while the
+// stream plays and the pointer rests, clicking the picture pauses or plays, and the keyboard
+// drives it (k or Space, m, f, i, and the up and down arrows).
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import type { Player } from "../../../player/index.ts";
+import type { PlayerStatus } from "./usePlayerStatus.ts";
+
+/** How long the pointer rests before the bar fades out. */
+const IDLE_MS = 3_000;
+const VOLUME_STEP = 0.05;
+
+interface Props {
+  player: Player | null;
+  status: PlayerStatus;
+  /** Where the player draws its picture. */
+  container: RefObject<HTMLDivElement | null>;
+  /** Called after a control changes the player, so the page shows the new state. */
+  changed: () => void;
+}
+
+export function PlayerFrame({ player, status, container, changed }: Props) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [idle, setIdle] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [pip, setPip] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const wake = useCallback(() => {
+    setIdle(false);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setIdle(true), IDLE_MS);
+  }, []);
+  useEffect(() => {
+    wake();
+    return () => clearTimeout(timer.current);
+  }, [wake]);
+
+  const togglePlay = useCallback(() => {
+    if (!player) return;
+    if (player.paused) player.play();
+    else player.pause();
+    changed();
+  }, [player, changed]);
+  const toggleMute = useCallback(() => {
+    if (!player) return;
+    player.muted = !player.muted;
+    changed();
+  }, [player, changed]);
+  const setVolume = useCallback(
+    (volume: number) => {
+      if (!player) return;
+      player.volume = Math.min(1, Math.max(0, Math.round(volume * 100) / 100));
+      // Turning the sound up is a request to hear it.
+      if (player.volume > 0 && player.muted) player.muted = false;
+      changed();
+    },
+    [player, changed],
+  );
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void frame.current?.requestFullscreen().catch(() => undefined);
+  }, []);
+  const togglePip = useCallback(() => {
+    if (!container.current) return;
+    void pictureInPicture(container.current, setPip).catch(() => setPip(false));
+  }, [container]);
+
+  useEffect(() => {
+    const change = () => setFullscreen(document.fullscreenElement === frame.current);
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []);
+
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
+      const action: Record<string, () => void> = {
+        k: togglePlay,
+        " ": togglePlay,
+        m: toggleMute,
+        f: toggleFullscreen,
+        i: togglePip,
+        ArrowUp: () => setVolume((player?.volume ?? 1) + VOLUME_STEP),
+        ArrowDown: () => setVolume((player?.volume ?? 1) - VOLUME_STEP),
+      };
+      const run = action[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+      // Space would also press a focused button, and the arrows would scroll the page.
+      if (!run || (event.key === " " && event.target instanceof HTMLButtonElement)) return;
+      event.preventDefault();
+      run();
+      wake();
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [togglePlay, toggleMute, toggleFullscreen, togglePip, setVolume, player, wake]);
+
+  const hidden = idle && !status.paused;
+  const volume = status.muted ? 0 : status.volume;
+  const live = !status.paused && status.tier !== undefined;
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only shows the bar; the bar's controls do the work
+    <div
+      ref={frame}
+      className="player-frame"
+      data-idle={hidden || undefined}
+      onPointerMove={wake}
+      onPointerLeave={() => setIdle(true)}
+      onFocus={wake}
+    >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the bar's Play button and the k key do the same for keyboards */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
+      <div
+        id="player"
+        ref={container}
+        className="player"
+        onClick={togglePlay}
+        onDoubleClick={toggleFullscreen}
+      />
+      <div className="player-bar" role="toolbar" aria-label="Player controls">
+        <BarButton label={status.paused ? "Play" : "Pause"} keyName="k" onClick={togglePlay}>
+          {status.paused ? <path d="M8 5v14l11-7z" /> : <path d="M6 5h4v14H6zM14 5h4v14h-4z" />}
+        </BarButton>
+        <BarButton label={status.muted ? "Unmute" : "Mute"} keyName="m" onClick={toggleMute}>
+          <path d="M4 9v6h4l5 4V5L8 9z" />
+          {status.muted ? (
+            <path d="M16 9l5 6M21 9l-5 6" className="stroke" />
+          ) : (
+            <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" className="stroke" />
+          )}
+        </BarButton>
+        <input
+          id="volume"
+          className="player-volume"
+          type="range"
+          min="0"
+          max="1"
+          step={VOLUME_STEP}
+          value={volume}
+          aria-label="Volume"
+          aria-valuetext={`${Math.round(volume * 100)}%`}
+          onChange={(event) => setVolume(Number(event.currentTarget.value))}
+        />
+        <span className="player-live" data-live={live || undefined}>
+          LIVE
+        </span>
+        <span className="player-gap" />
+        {document.pictureInPictureEnabled && (
+          <BarButton
+            label={pip ? "Leave picture in picture" : "Picture in picture"}
+            keyName="i"
+            onClick={togglePip}
+          >
+            <path d="M3 5h18v14H3z" className="stroke" />
+            <path d="M12 12h7v5h-7z" />
+          </BarButton>
+        )}
+        <BarButton
+          label={fullscreen ? "Leave full screen" : "Full screen"}
+          keyName="f"
+          onClick={toggleFullscreen}
+        >
+          {fullscreen ? (
+            <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" className="stroke" />
+          ) : (
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" className="stroke" />
+          )}
+        </BarButton>
+      </div>
+    </div>
+  );
+}
+
+function BarButton({
+  label,
+  keyName,
+  onClick,
+  children,
+}: {
+  label: string;
+  keyName: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="player-button"
+      aria-label={label}
+      aria-keyshortcuts={keyName}
+      title={`${label} (${keyName})`}
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        {children}
+      </svg>
+    </button>
+  );
+}
+
+/** Whether a key press belongs to a field the viewer is typing in. */
+function typing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+  return target instanceof HTMLInputElement && target.type !== "range";
+}
+
+/**
+ * Opens or closes picture in picture. The fallback tier draws into a video element; the live
+ * tier draws into a canvas, which is passed through a video element made for the purpose.
+ */
+async function pictureInPicture(container: HTMLElement, shown: (on: boolean) => void) {
+  if (document.pictureInPictureElement) {
+    await document.exitPictureInPicture();
+    return;
+  }
+  // Engines started behind the one on screen sit in invisible layers.
+  const picture = [...container.querySelectorAll<HTMLElement>("video, canvas")].find(
+    (element) => element.parentElement && getComputedStyle(element.parentElement).opacity !== "0",
+  );
+  let video: HTMLVideoElement;
+  let done = () => {};
+  if (picture instanceof HTMLVideoElement) {
+    video = picture;
+  } else if (picture instanceof HTMLCanvasElement) {
+    const stream = picture.captureStream();
+    video = document.createElement("video");
+    video.muted = true;
+    video.srcObject = stream;
+    video.style.cssText = "position: fixed; width: 1px; height: 1px; opacity: 0";
+    document.body.append(video);
+    await video.play();
+    done = () => {
+      for (const track of stream.getTracks()) track.stop();
+      video.remove();
+    };
+  } else {
+    return;
+  }
+  video.addEventListener(
+    "leavepictureinpicture",
+    () => {
+      shown(false);
+      done();
+    },
+    { once: true },
+  );
+  try {
+    await video.requestPictureInPicture();
+    shown(true);
+  } catch (error) {
+    done();
+    throw error;
+  }
+}
