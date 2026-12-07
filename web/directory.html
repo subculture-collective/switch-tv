@@ -4,35 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Zaal live channels</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 16px;
-        max-width: 32rem;
-        background: #000;
-        color: #ddd;
-        font-family: system-ui, sans-serif;
-      }
-      a {
-        color: #8cf;
-      }
-      ul {
-        padding: 0;
-        list-style: none;
-      }
-      li {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-        padding: 8px 0;
-        border-bottom: 1px solid #333;
-        overflow-wrap: anywhere;
-      }
-      .live {
-        color: #f66;
-        font-weight: bold;
-      }
-    </style>
+    <meta name="theme-color" content="#F4F2F8" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <script>
+      try {
+        const t = localStorage.getItem("zaal-theme");
+        if (t) document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
