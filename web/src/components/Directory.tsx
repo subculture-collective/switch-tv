@@ -2,6 +2,8 @@
 // plane again every 2 s; see control/README.md.
 
 import { useEffect, useState } from "react";
+import "../styles/directory.css";
+import { Shell } from "./Shell.tsx";
 
 export interface Channel {
   name: string;
@@ -48,27 +50,31 @@ export function Directory() {
   }, []);
 
   return (
-    <main>
+    <Shell current="directory">
       <h1>Live channels</h1>
       <p>
-        <a href="/account.html">Sign in or sign up</a>
+        <a href="/account.html">Sign in or sign up</a> to chat. Watching needs no account.
       </p>
-      <p role="status">{listing.status}</p>
-      <ul aria-label="Live channels">
+      <p role="status" className="quiet">
+        {listing.status}
+      </p>
+      <ul className="channels" aria-label="Live channels">
         {listing.channels.map((channel) => (
           <ChannelRow key={channel.broadcast} channel={channel} />
         ))}
       </ul>
-    </main>
+    </Shell>
   );
 }
 
 function ChannelRow({ channel: { name, broadcast, viewers } }: { channel: Channel }) {
   return (
     <li>
-      <a href={`/?broadcast=${encodeURIComponent(broadcast)}`}>{name}</a>{" "}
+      <a className="channel" href={`/?broadcast=${encodeURIComponent(broadcast)}`}>
+        {name}
+      </a>{" "}
       <span className="live">live</span>{" "}
-      <span>
+      <span className="mono quiet">
         {viewers} {viewers === 1 ? "viewer" : "viewers"}
       </span>
     </li>
