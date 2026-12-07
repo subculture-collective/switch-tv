@@ -33,6 +33,10 @@
   font-size: 13px;
   color: var(--quiet);
 }
+.chat-signin {
+  margin: 0;
+  font-size: 14px;
+}
 .chat-send {
   display: flex;
   gap: 8px;

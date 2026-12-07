@@ -80,6 +80,11 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
       <p id={id("dropped")} className="chat-dropped" hidden={dropped === 0}>
         {dropped} messages not shown while chat was busy
       </p>
+      {!canSend && (
+        <p className="chat-signin">
+          <a href="/account.html">Sign in or sign up</a> to chat
+        </p>
+      )}
       <form id={id("send")} className="chat-send" onSubmit={send}>
         <input
           id={id("text")}

@@ -4,99 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Zaal watch</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 16px;
-        background: #000;
-        color: #ddd;
-        font-family: system-ui, sans-serif;
-      }
-      .watch {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: 16px;
-        max-width: 1616px;
-      }
-      main {
-        flex: 999 1 560px;
-        min-width: 0;
-        max-width: 1280px;
-      }
-      aside {
-        display: flex;
-        flex: 1 1 280px;
-        flex-direction: column;
-        min-width: 0;
-      }
-      aside h2 {
-        margin: 0;
-        font-size: 1rem;
-      }
-      /* Fixed, so a busy chat scrolls inside it and never pushes the video away. */
-      aside ul {
-        height: 40vh;
-        margin: 0 0 8px;
-        padding: 0;
-        overflow-y: auto;
-        list-style: none;
-        overflow-wrap: anywhere;
-      }
-      aside form {
-        display: flex;
-        gap: 8px;
-      }
-      aside input {
-        flex: 1;
-        min-width: 0;
-      }
-      a {
-        color: #8cf;
-      }
-      #past h2 {
-        font-size: 1rem;
-      }
-      .controls {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 12px;
-        margin-top: 8px;
-      }
-    </style>
+    <meta name="theme-color" content="#F4F2F8" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <script>
+      try {
+        const t = localStorage.getItem("zaal-theme");
+        if (t) document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
   </head>
   <body>
-    <h1>Zaal</h1>
-    <p><a href="/directory.html">Live channels</a> · <a href="/account.html">Sign in or sign up</a></p>
-    <div class="watch">
-      <main>
-        <div id="player"></div>
-        <div class="controls">
-          <button id="play" type="button">Pause</button>
-          <button id="mute" type="button">Unmute</button>
-          <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1" /></label>
-          <button id="front-row" type="button" hidden>Watch from the front row</button>
-          <button id="clip" type="button" hidden>Clip the last 30 s</button>
-          <output id="status">connecting</output>
-        </div>
-        <p><output id="clip-result"></output></p>
-        <section id="past" aria-labelledby="past-title" hidden>
-          <h2 id="past-title">Past broadcasts</h2>
-          <ul id="past-list"></ul>
-        </section>
-      </main>
-      <aside aria-label="Chat">
-        <h2>Chat</h2>
-        <p id="chat-status" role="status">connecting</p>
-        <ul id="chat-log" aria-live="polite"></ul>
-        <p id="chat-dropped" hidden></p>
-        <form id="chat-send">
-          <input id="chat-text" aria-label="Message" autocomplete="off" maxlength="500" required />
-          <button type="submit">Send</button>
-        </form>
-      </aside>
-    </div>
-    <script type="module" src="/src/watch.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/watch.tsx"></script>
   </body>
 </html>

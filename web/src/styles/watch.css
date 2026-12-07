@@ -1,0 +1,74 @@
+/* The watch page: the video with its controls, and chat beside it. The video surround stays dark
+   in every theme. */
+.watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+}
+.watch-main {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+.player {
+  position: relative;
+  background: var(--player);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.player :is(video, canvas) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 12px;
+}
+.volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.volume input {
+  accent-color: var(--mint);
+}
+.status {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.clip-result {
+  display: block;
+  margin-top: 8px;
+}
+.past {
+  margin-top: 24px;
+}
+.past h2 {
+  font-size: 18px;
+}
+.past ul {
+  padding-left: 20px;
+}
+.watch-chat {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  min-width: 0;
+  /* Fixed, so a busy chat scrolls inside it and never pushes the video away. */
+  height: min(70vh, 640px);
+  padding: 12px 14px;
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.watch-chat h2 {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+.watch-chat .chat-panel {
+  flex: 1;
+}

@@ -10,13 +10,18 @@ export interface HeartbeatOptions {
   watching: () => boolean;
 }
 
-/** Sends a heartbeat now, and then as often as the control plane asks, while the page is open. */
-export function startHeartbeat({ broadcast, watching }: HeartbeatOptions): void {
+/**
+ * Sends a heartbeat now, and then as often as the control plane asks, until the returned
+ * function stops it.
+ */
+export function startHeartbeat({ broadcast, watching }: HeartbeatOptions): () => void {
   // Made new for each page load, so it identifies no one. randomUUID would need HTTPS.
   const viewer = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
   let intervalMs = defaultIntervalMs;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
 
   async function beat(): Promise<void> {
     if (watching()) {
@@ -33,8 +38,12 @@ export function startHeartbeat({ broadcast, watching }: HeartbeatOptions): void 
         // Counting viewers must not disturb watching; the next heartbeat tries again.
       }
     }
-    setTimeout(beat, intervalMs);
+    if (!stopped) timer = setTimeout(beat, intervalMs);
   }
 
   void beat();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
 }
