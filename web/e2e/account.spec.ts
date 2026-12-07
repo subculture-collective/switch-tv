@@ -71,3 +71,12 @@ test("sign up by email, add a passkey, and sign in with it", async ({ page }) =>
   await signIn.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(status).toHaveText(signedIn);
 });
+
+test("the watch and directory pages lead to sign-up", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sign in or sign up" }).click();
+  await expect(page.getByRole("form", { name: "Sign up" })).toBeVisible();
+  await page.getByRole("link", { name: "Live channels" }).click();
+  await page.getByRole("link", { name: "Sign in or sign up" }).click();
+  await expect(page.getByRole("form", { name: "Sign up" })).toBeVisible();
+});
