@@ -23,8 +23,8 @@ import (
 	"github.com/centrifugal/centrifuge-go"
 	"github.com/nats-io/nats.go"
 
-	"github.com/subculture-collective/switch-tv/control/chat"
-	"github.com/subculture-collective/switch-tv/control/internal/chattoken"
+	"github.com/subculture-collective/zaal/control/chat"
+	"github.com/subculture-collective/zaal/control/internal/chattoken"
 )
 
 // The delivery budget from the acceptance criteria.

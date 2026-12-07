@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/chat"
+	"github.com/subculture-collective/zaal/control/chat"
 )
 
 // TestHoldForReview covers the link rule, the review queue, and approving and

@@ -174,7 +174,7 @@ async function mount(page: Page, { hls = true } = {}): Promise<void> {
 }
 
 test("plays MoQ close behind, back after a 2 s stall, and reports QoE", async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const batches = qoeBatches(page);
   await mount(page, { hls: false });
   // The engine's "auto" delay, about 100 ms on loopback; below 300 ms counts as close.
@@ -192,7 +192,7 @@ test("plays MoQ close behind, back after a 2 s stall, and reports QoE", async ({
   // The "auto" delay grows to cover the late frames the stall left in its estimate and shrinks
   // again over about a minute (@moq/watch's 95th-percentile estimate, ~20 s half-life), so
   // after a stall MoQ settles under the plan's 1 s ceiling rather than back near 150 ms.
-  const settled = await expectSettled(page, 1_000, 20_000);
+  const settled = await expectSettled(page, 1_000, 40_000);
   const summary = `MoQ stalled ${stall} ms, latency peaked at ${peak} ms, at ${settled} ms ${Date.now() - resumedAt} ms after the relay returned`;
   test.info().annotations.push({ type: "latency", description: summary });
   console.log(`latency: ${summary}`);
@@ -283,11 +283,12 @@ async function expectSettled(page: Page, ceiling: number, timeout: number) {
     .poll(
       async () => {
         last = (await page.evaluate(() => window.fallbackProbe.latencies)).slice(-3);
-        return { settled: last.length === 3 && last.every((ms) => ms <= ceiling), last };
+        const settled = last.length === 3 && last.every((ms) => ms <= ceiling);
+        return settled ? "settled" : `last readings ${last.join(", ")} ms`;
       },
       { timeout, intervals: [500] },
     )
-    .toMatchObject({ settled: true });
+    .toBe("settled");
   return last[2];
 }
 

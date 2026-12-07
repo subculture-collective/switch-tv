@@ -9,7 +9,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/subculture-collective/switch-tv/control/chat"
+	"github.com/subculture-collective/zaal/control/chat"
 )
 
 // TestModeration covers each moderator action and limit through two gateways.

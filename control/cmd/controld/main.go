@@ -20,12 +20,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/subculture-collective/switch-tv/control/auth"
-	"github.com/subculture-collective/switch-tv/control/directory"
-	"github.com/subculture-collective/switch-tv/control/internal/metrics"
-	"github.com/subculture-collective/switch-tv/control/qoe"
-	"github.com/subculture-collective/switch-tv/control/session"
-	"github.com/subculture-collective/switch-tv/control/vod"
+	"github.com/subculture-collective/zaal/control/auth"
+	"github.com/subculture-collective/zaal/control/directory"
+	"github.com/subculture-collective/zaal/control/internal/metrics"
+	"github.com/subculture-collective/zaal/control/qoe"
+	"github.com/subculture-collective/zaal/control/session"
+	"github.com/subculture-collective/zaal/control/vod"
 )
 
 func main() {

@@ -15,8 +15,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/subculture-collective/switch-tv/control/auth"
-	"github.com/subculture-collective/switch-tv/control/internal/pgtest"
+	"github.com/subculture-collective/zaal/control/auth"
+	"github.com/subculture-collective/zaal/control/internal/pgtest"
 )
 
 // mediaFragment is a moof and mdat for samples of these durations, starting at

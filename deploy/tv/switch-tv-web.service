@@ -1,5 +1,5 @@
 [Unit]
-Description=switch-tv web front (Caddy) for tv.subcult.tv, on 10.0.0.50:4700
+Description=switch-tv web front (Caddy) for zaal.subcult.tv, on 10.0.0.50:4700
 Wants=network-online.target
 After=network-online.target
 

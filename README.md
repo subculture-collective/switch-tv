@@ -1,6 +1,8 @@
-# switch-tv
+# Zaal
 
-A live streaming platform built on Media over QUIC (MoQ). The design and delivery
+Zaal (formerly switch-tv) is SUBCULT's live streaming platform, at <https://zaal.subcult.tv>. Internal names (services, units, paths, the database) still say switch-tv.
+
+It is built on Media over QUIC (MoQ). The design and delivery
 plan are in [docs/architecture-plan.md](docs/architecture-plan.md). So far a local
 relay plays a test pattern, or a WHIP, SRT or RTMP stream, into a watch page, with the
 stream's chat beside it held to the frame on screen. Signed-in users chat, with

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/health"
-	"github.com/subculture-collective/switch-tv/control/internal/chattoken"
+	"github.com/subculture-collective/zaal/control/health"
+	"github.com/subculture-collective/zaal/control/internal/chattoken"
 )
 
 // Centrifugo's proxy protocol: https://centrifugal.dev/docs/server/proxy

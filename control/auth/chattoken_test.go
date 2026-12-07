@@ -8,8 +8,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/subculture-collective/switch-tv/control/auth"
-	"github.com/subculture-collective/switch-tv/control/internal/chattoken"
+	"github.com/subculture-collective/zaal/control/auth"
+	"github.com/subculture-collective/zaal/control/internal/chattoken"
 )
 
 func TestChatToken(t *testing.T) {

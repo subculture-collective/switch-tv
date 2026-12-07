@@ -28,7 +28,7 @@
     <nav class="nav" aria-label="Main">
       <a href="./" aria-current="page">Docs</a>
       <a href="../#run">Install</a>
-      <a href="https://github.com/subculture-collective/switch-tv">Git</a>
+      <a href="https://github.com/subculture-collective/zaal">Git</a>
       <a href="https://subcult.tv/support">Support</a>
     </nav>
     <div class="themes" role="group" aria-label="Theme" data-themes>
@@ -58,10 +58,10 @@
 
   <main id="main">
     <h1>Zaal docs</h1>
-    <p>Zaal is in development. These pages describe what the source does today, at <code>subculture-collective/switch-tv</code> on GitHub. SUBCULT runs one instance at <a href="https://tv.subcult.tv/">tv.subcult.tv</a>.</p>
+    <p>Zaal is in development. These pages describe what the source does today, at <code>subculture-collective/zaal</code> on GitHub. SUBCULT runs one instance, on this site.</p>
 
     <h2 id="watch">Watch</h2>
-    <p>Open <a href="https://tv.subcult.tv/directory.html">the directory</a> to see who is live and how many people are watching each stream, and pick one. Watching needs no account.</p>
+    <p>Open <a href="../directory.html">the directory</a> to see who is live and how many people are watching each stream, and pick one. Watching needs no account.</p>
     <p>The player chooses how to reach you:</p>
     <div class="scroll"><table>
       <thead><tr><th>Tier</th><th>Used when</th><th>Design target</th></tr></thead>
@@ -73,12 +73,12 @@
     <p>The targets come from the architecture plan; they are not measurements of the live service. The player bar shows how far behind live you are.</p>
 
     <h2 id="chat">Chat</h2>
-    <p>Chat sits beside the video. Sign up on the account page with an email address, a display name and a password, then sign in with the password or a passkey to send messages.</p>
+    <p>Chat sits beside the video. Sign up on <a href="../account.html">the account page</a> with an email address, a display name and a password, then sign in with the password or a passkey to send messages.</p>
     <p>Each message carries the frame that was on the sender's screen. Your chat holds it until your own picture reaches that frame, so you read it beside the same moment, whatever your delay. A message is held for at most 15 seconds.</p>
     <p>Moderators can delete messages, time people out, ban them from a channel and turn on slow mode.</p>
 
     <h2 id="go-live">Go live</h2>
-    <p>On SUBCULT's instance, a channel is set up by hand: each streamer gets their own ingest ports. <a href="https://github.com/subculture-collective/switch-tv/issues">Open an issue</a> to ask for one. Once your account has the streamer role:</p>
+    <p>On SUBCULT's instance, a channel is set up by hand: each streamer gets their own ingest ports. <a href="https://github.com/subculture-collective/zaal/issues">Open an issue</a> to ask for one. Once your account has the streamer role:</p>
     <ol class="steps">
       <li>Open the account page and make a stream key. Keep it private: anyone with it can stream on your channel.</li>
       <li>Set up your encoder with the address SUBCULT gave you and your key, as below.</li>
@@ -116,11 +116,11 @@
 
     <h2 id="run">Run it yourself</h2>
     <p>You need Linux (x86_64 or aarch64) with <code>make</code>, <code>curl</code>, <code>git</code>, <code>ffmpeg</code> (with libx264, drawtext and libsrt), Rust through <code>rustup</code>, Go 1.27 and Node 26.</p>
-<pre><code>git clone https://github.com/subculture-collective/switch-tv
+<pre><code>git clone https://github.com/subculture-collective/zaal
 cd switch-tv
 make dev</code></pre>
     <p>This starts the relay, a 720p test pattern and the web app on 127.0.0.1. Open <code>http://127.0.0.1:5180/</code> in Chromium; Ctrl-C stops all three. The first run builds the pinned MoQ tools from source, which takes several minutes.</p>
-    <p>Accounts, chat, ingest, the transcoder, LL-HLS, recording and Stage each have their own <code>make</code> target; the <a href="https://github.com/subculture-collective/switch-tv#run">README</a> lists them. <code>make check</code> runs the format check, lint and tests, and <code>make e2e</code> checks the stack in headless Chromium.</p>
+    <p>Accounts, chat, ingest, the transcoder, LL-HLS, recording and Stage each have their own <code>make</code> target; the <a href="https://github.com/subculture-collective/zaal#run">README</a> lists them. <code>make check</code> runs the format check, lint and tests, and <code>make e2e</code> checks the stack in headless Chromium.</p>
 
     <h2 id="trouble">When something goes wrong</h2>
     <ul>
@@ -132,10 +132,10 @@ make dev</code></pre>
 
     <h2 id="more">More</h2>
     <ul>
-      <li><a href="https://github.com/subculture-collective/switch-tv">Source on GitHub</a>, under the GNU AGPL-3.0</li>
-      <li><a href="https://github.com/subculture-collective/switch-tv/issues">Issues</a>: bugs, channel requests and questions</li>
-      <li><a href="https://github.com/subculture-collective/switch-tv/blob/main/docs/architecture-plan.md">Architecture plan</a>: how Zaal is built and why</li>
-      <li><a href="https://github.com/subculture-collective/switch-tv/blob/main/services/ingest/README.md">Ingest</a> and <a href="https://github.com/subculture-collective/switch-tv/blob/main/web/chat/README.md">chat</a> internals</li>
+      <li><a href="https://github.com/subculture-collective/zaal">Source on GitHub</a>, under the GNU AGPL-3.0</li>
+      <li><a href="https://github.com/subculture-collective/zaal/issues">Issues</a>: bugs, channel requests and questions</li>
+      <li><a href="https://github.com/subculture-collective/zaal/blob/main/docs/architecture-plan.md">Architecture plan</a>: how Zaal is built and why</li>
+      <li><a href="https://github.com/subculture-collective/zaal/blob/main/services/ingest/README.md">Ingest</a> and <a href="https://github.com/subculture-collective/zaal/blob/main/web/chat/README.md">chat</a> internals</li>
       <li>To contribute, open an issue or a pull request. Report a security problem by email to <a href="mailto:info@subcult.tv">info@subcult.tv</a>, not in a public issue.</li>
     </ul>
   </main>
@@ -144,8 +144,8 @@ make dev</code></pre>
 <footer class="wrap site">
   <nav aria-label="Footer">
     <a href="./">Docs</a>
-    <a href="https://github.com/subculture-collective/switch-tv">Source</a>
-    <a href="https://github.com/subculture-collective/switch-tv/issues">Issues</a>
+    <a href="https://github.com/subculture-collective/zaal">Source</a>
+    <a href="https://github.com/subculture-collective/zaal/issues">Issues</a>
     <a href="https://subcult.tv/support">Support</a>
     <a href="https://subcult.tv">subcult.tv</a>
   </nav>

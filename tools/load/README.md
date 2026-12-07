@@ -107,7 +107,7 @@ Headless viewers know a picture's age only from the catalog clock (MoQ) or the
 playlist dates taken from it (LL-HLS). Through `moq import ts`, which the test
 publishes with, that clock runs ahead of the picture by a different amount each
 session: 39 to 191 ms in runs on Kvant on 2026-12-05 (SRT ingest no longer does,
-since [#100](https://github.com/subculture-collective/switch-tv/issues/100)).
+since [#100](https://github.com/subculture-collective/zaal/issues/100)).
 [clock.mjs](clock.mjs) decodes each stream's barcode before and after the run,
 and the headless latencies have the first reading taken off. The report lists
 both readings.
@@ -117,7 +117,7 @@ both readings.
 - Viewers, publishers, relay and packager run on one host over loopback. Nothing
   here measures a network, and a busy generator makes the figures worse: read
   them with the load average the report gives. Viewers from several machines are
-  [#78](https://github.com/subculture-collective/switch-tv/issues/78).
+  [#78](https://github.com/subculture-collective/zaal/issues/78).
 - Publishers bypass the ingest gateway, and nothing is transcoded: every viewer
   watches the source rendition.
 - LL-HLS viewers speak HTTP/1.1 to the packager, with no CDN, and use no token,

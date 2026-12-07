@@ -24,9 +24,9 @@ import (
 	"github.com/pressly/goose/v3/database"
 	"github.com/pressly/goose/v3/lock"
 
-	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
-	"github.com/subculture-collective/switch-tv/control/internal/s3"
-	"github.com/subculture-collective/switch-tv/control/session"
+	"github.com/subculture-collective/zaal/control/internal/ratelimit"
+	"github.com/subculture-collective/zaal/control/internal/s3"
+	"github.com/subculture-collective/zaal/control/session"
 )
 
 const (

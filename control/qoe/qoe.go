@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
+	"github.com/subculture-collective/zaal/control/internal/ratelimit"
 )
 
 // Limits on one batch. A player sends at most 50 events at a time.

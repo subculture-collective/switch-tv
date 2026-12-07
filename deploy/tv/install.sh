@@ -110,6 +110,9 @@ install -m 644 "$root/services/mixer/mixer.mjs" "$lib/services/mixer/mixer.mjs"
 rm -rf "$lib/web.new"
 install -d -m 755 "$lib/web.new/node_modules"
 cp -a "$root/web/dist" "$lib/web.new/dist"
+# The product site and docs, which the web front serves at / (front.Caddyfile).
+cp -a "$root/site" "$lib/web.new/site"
+rm -f "$lib/web.new/site/README.md"
 install -m 644 "$root/web/package.json" "$lib/web.new/package.json"
 for module in @playwright playwright playwright-core; do
   cp -a "$root/web/node_modules/$module" "$lib/web.new/node_modules/"
@@ -237,4 +240,4 @@ ufw allow in on tailscale0 from "$dozor" to "$tailnet" port 9101:9107 proto tcp 
 ufw allow in on tailscale0 from "$dozor" to "$tailnet" port 5432 proto tcp comment 'switch-tv QoE from Dozor'
 
 systemctl --no-pager --lines=0 status "${units[@]}" | grep -E '^●|Active:'
-echo "install.sh: web front on http://10.0.0.50:4700; install deploy/tv/tv.Caddyfile on Almaz (README.md)"
+echo "install.sh: web front on http://10.0.0.50:4700; install deploy/tv/zaal.Caddyfile on Almaz (README.md)"

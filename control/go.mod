@@ -1,4 +1,4 @@
-module github.com/subculture-collective/switch-tv/control
+module github.com/subculture-collective/zaal/control
 
 go 1.27.4
 

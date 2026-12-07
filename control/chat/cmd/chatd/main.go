@@ -15,8 +15,8 @@ import (
 
 	"github.com/nats-io/nats.go"
 
-	"github.com/subculture-collective/switch-tv/control/chat"
-	"github.com/subculture-collective/switch-tv/control/internal/metrics"
+	"github.com/subculture-collective/zaal/control/chat"
+	"github.com/subculture-collective/zaal/control/internal/metrics"
 )
 
 func main() {

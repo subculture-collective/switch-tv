@@ -1,4 +1,4 @@
-# The web front of tv.subcult.tv on Kvant (deploy/tv), installed as
+# The web front of zaal.subcult.tv on Kvant (deploy/tv), installed as
 # /etc/switch-tv/web/Caddyfile. Almaz Caddy forwards the whole site here through
 # the Cloudflare tunnel, so the pages, /api, chat and LL-HLS share one origin, as
 # controld's cross-origin checks require. ufw admits Almaz only.
@@ -6,6 +6,13 @@
 	admin off
 	auto_https off
 	persist_config off
+}
+
+# Cross-origin isolation gives the player SharedArrayBuffer (web/vite.config.ts).
+# The site gets it too: it loads nothing from other origins.
+(isolated) {
+	header Cross-Origin-Opener-Policy same-origin
+	header Cross-Origin-Embedder-Policy require-corp
 }
 
 http://:4700 {
@@ -31,13 +38,44 @@ http://:4700 {
 		reverse_proxy 127.0.0.1:4707
 	}
 
-	# The built pages. Cross-origin isolation gives the player SharedArrayBuffer
-	# (web/vite.config.ts).
-	handle {
+	# The app's watch page answers / with ?broadcast=, as the directory, VOD and
+	# clip pages link to it.
+	@watch {
+		path /
+		query broadcast=*
+	}
+	handle @watch {
 		root * /usr/local/lib/switch-tv/web/dist
-		header Cross-Origin-Opener-Policy same-origin
-		header Cross-Origin-Embedder-Policy require-corp
+		rewrite * /index.html
+		import isolated
+		file_server
+	}
+
+	# The app's other pages and hashed assets: any file the build has, except its
+	# index.html, which the product site replaces at /.
+	@app {
+		not path / /index.html
+		file {
+			root /usr/local/lib/switch-tv/web/dist
+		}
+	}
+	handle @app {
+		root * /usr/local/lib/switch-tv/web/dist
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		import isolated
+		file_server
+	}
+
+	# Everything else is the product site and docs (site/).
+	handle {
+		root * /usr/local/lib/switch-tv/web/site
+		header Cache-Control "no-cache"
+		import isolated
+		file_server
+	}
+	handle_errors 404 {
+		root * /usr/local/lib/switch-tv/web/site
+		rewrite * /404.html
 		file_server
 	}
 }

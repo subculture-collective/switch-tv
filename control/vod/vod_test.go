@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/internal/s3"
+	"github.com/subculture-collective/zaal/control/internal/s3"
 )
 
 // memStore is a bucket in memory.

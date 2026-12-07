@@ -10,12 +10,12 @@
 # what changed.
 #
 # Environment (optional):
-#   TV_ORIGIN     the web app's public origin       default https://tv.subcult.tv
+#   TV_ORIGIN     the web app's public origin       default https://zaal.subcult.tv
 #   TV_BROADCAST  what the watch page plays without ?broadcast=  default probe.hang
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-origin="${TV_ORIGIN:-https://tv.subcult.tv}"
+origin="${TV_ORIGIN:-https://zaal.subcult.tv}"
 cd "$root"
 
 scripts/install-moq.sh

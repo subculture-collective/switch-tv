@@ -1,9 +1,9 @@
-# switch-tv web app on Kvant (subculture-collective/switch-tv, deploy/tv).
+# Zaal on Kvant (subculture-collective/zaal, deploy/tv): the product site and the app.
 # Reached through the Cloudflare tunnel, which adds TLS. Everything goes to the
 # web front on Kvant, which routes the pages, /api (VOD and clips included),
-# the chat WebSocket at /connection/websocket and LL-HLS under /hls/.
+# the site, the chat WebSocket at /connection/websocket and LL-HLS under /hls/.
 # Cloudflare's CF-Connecting-IP header passes through for controld's rate limits.
-http://tv.subcult.tv {
+http://zaal.subcult.tv {
 	header -Server
 	reverse_proxy 10.0.0.50:4700
 }
