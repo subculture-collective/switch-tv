@@ -96,7 +96,7 @@ test("a finished broadcast lists with its duration, and plays and seeks with its
   await expect(entry.locator(".duration")).toHaveText(minutesSeconds(recording.duration_ms));
 
   await entry.getByRole("link").click();
-  await expect(page).toHaveURL(/\/vod\.html\?/);
+  await expect(page).toHaveURL(/\?broadcast=.*&recording=/);
   await expect(page.locator("#chat-status")).toHaveText(`3 messages in chat:${stream}`);
   const video = page.locator("video");
   await expect(video).toHaveJSProperty("videoWidth", 1280, { timeout: 30_000 });

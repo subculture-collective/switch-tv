@@ -79,6 +79,17 @@ export const hlsEngine: EngineFactory = (container, options, emit) => {
         bitrate: rung.bitrate || undefined,
       });
     });
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      emit(
+        "rungs",
+        hls?.levels.map((level, index) => ({
+          id: level.name || String(index),
+          width: level.width || undefined,
+          height: level.height || undefined,
+          bitrate: level.bitrate || undefined,
+        })) ?? [],
+      );
+    });
     hls.on(Hls.Events.ERROR, (_, data) => {
       emit("error", { code: "connection", message: `LL-HLS: ${data.details}`, fatal: data.fatal });
     });
@@ -116,6 +127,20 @@ export const hlsEngine: EngineFactory = (container, options, emit) => {
       // Unmuting before the viewer has interacted with the page would stop the video.
       video.muted = muted || navigator.userActivation?.hasBeenActive === false;
       video.volume = volume;
+    },
+    setRung: (rung) => {
+      if (!hls) return;
+      if (!rung) {
+        hls.currentLevel = -1;
+        return;
+      }
+      const level = hls.levels.findIndex(
+        (level) => (level.name || String(hls?.levels.indexOf(level))) === rung.id,
+      );
+      if (level >= 0) hls.currentLevel = level;
+    },
+    setPlaybackRate: (rate) => {
+      video.playbackRate = rate;
     },
     // The playlist dates each segment with its capture time (services/packager).
     wallClock: () => hls?.playingDate?.getTime(),

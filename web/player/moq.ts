@@ -39,6 +39,8 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   const volume = new Signal(options.volume);
   const visible = new Signal<Watch.Video.Visible>(VISIBLE_MARGIN);
   const target = new Signal<Watch.Video.Target | undefined>(undefined);
+  let pinned: Watch.Video.Target | undefined;
+  let automaticTarget: Watch.Video.Target | undefined;
   // The engine's own "auto" delay, which it sizes from how late frames arrive. Audio that falls
   // behind plays faster until it catches up (the engine's time stretch) instead of skipping, so a
   // burst from the publisher no longer pops or stalls the picture (#150). The engine also starts
@@ -64,7 +66,8 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     const { width, height } = entry.contentRect;
     if (width <= 0 || height <= 0) return;
     const scale = window.devicePixelRatio || 1;
-    target.set({ width: Math.round(width * scale), height: Math.round(height * scale) });
+    automaticTarget = { width: Math.round(width * scale), height: Math.round(height * scale) };
+    target.set(pinned ?? automaticTarget);
   });
   resize.observe(canvas);
 
@@ -181,6 +184,10 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     const config = player.video.source.out.config.peek();
     if (id === undefined || !config) return;
     const selected = toRung(id, config);
+    const available = Object.entries(player.video.source.out.available.peek()).map(([id, c]) =>
+      toRung(id, c),
+    );
+    emit("rungs", available);
     const display = player.video.out.display.peek();
     const shown = display
       ? shownRung(
@@ -246,6 +253,17 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
       muted.set(nextMuted);
       volume.set(nextVolume);
     },
+    setRung: (rung) => {
+      pinned =
+        rung?.width && rung.height
+          ? {
+              width: rung.width,
+              height: rung.height,
+            }
+          : undefined;
+      target.set(pinned ?? automaticTarget);
+    },
+    setPlaybackRate: () => {},
     wallClock: () => {
       // A paused player drops its subscription, and a renewal's new one paints a fresh frame:
       // the clock stays where the viewer paused, so chat held for the picture stays held.
