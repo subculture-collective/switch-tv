@@ -79,9 +79,9 @@ test("full screen and picture in picture", async ({ page }) => {
   const bar = page.getByRole("toolbar", { name: "Player controls" });
 
   await bar.getByRole("button", { name: "Full screen" }).click();
-  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toBe(
-    "player-frame",
-  );
+  await expect
+    .poll(() => page.evaluate(() => document.fullscreenElement?.className))
+    .toBe("player-frame");
   await page.keyboard.press("f");
   await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
 
