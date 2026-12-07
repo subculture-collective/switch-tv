@@ -189,8 +189,11 @@ test("plays MoQ close behind, back after a 2 s stall, and reports QoE", async ({
   expect(stall).toBeGreaterThan(1_000);
   const peak = Math.max(...(await page.evaluate(() => window.fallbackProbe.latencies)));
   expect(peak).toBeGreaterThan(1_500);
-  await expectNear(page, 150, 150, 20_000);
-  const summary = `MoQ stalled ${stall} ms, latency peaked at ${peak} ms, back under 300 ms ${Date.now() - resumedAt} ms after the relay returned`;
+  // The "auto" delay grows to cover the late frames the stall left in its estimate and shrinks
+  // again over about a minute (@moq/watch's 95th-percentile estimate, ~20 s half-life), so
+  // after a stall MoQ settles under the plan's 1 s ceiling rather than back near 150 ms.
+  const settled = await expectSettled(page, 1_000, 20_000);
+  const summary = `MoQ stalled ${stall} ms, latency peaked at ${peak} ms, at ${settled} ms ${Date.now() - resumedAt} ms after the relay returned`;
   test.info().annotations.push({ type: "latency", description: summary });
   console.log(`latency: ${summary}`);
   expect(await tiers(page)).toEqual([{ tier: "live", reason: "start" }]);
@@ -268,6 +271,24 @@ async function expectNear(page: Page, target: number, margin: number, timeout: n
       { timeout, intervals: [500] },
     )
     .toBe(true);
+}
+
+/**
+ * Waits until the last three latency readings are all at most `ceiling` ms and returns the
+ * newest. A timeout prints the readings.
+ */
+async function expectSettled(page: Page, ceiling: number, timeout: number) {
+  let last: number[] = [];
+  await expect
+    .poll(
+      async () => {
+        last = (await page.evaluate(() => window.fallbackProbe.latencies)).slice(-3);
+        return { settled: last.length === 3 && last.every((ms) => ms <= ceiling), last };
+      },
+      { timeout, intervals: [500] },
+    )
+    .toMatchObject({ settled: true });
+  return last[2];
 }
 
 /** The QoE batches the page sends, by whether the control plane took them. */
