@@ -65,7 +65,7 @@ Made on the host by `install.sh`, root-only (600), never printed:
 | `/etc/switch-tv/control/grafana-db-password` | The password of `switchtv_grafana` |
 | `/etc/switch-tv/probe-*.env` | The probe's relay tokens ([deploy/probe](../probe/install.sh)) |
 
-Email goes to files in `/var/lib/switch-tv-control/mail` until `/etc/switch-tv/control/mail.env` (root, 600) sets `BREVO_API_KEY`; then controld sends through Brevo. Viewers cannot confirm their address before that, so create it before the show and restart `switch-tv-control`.
+Email goes to files in `/var/lib/switch-tv-control/mail` until `/etc/switch-tv/control/mail.env` (root, 600) sets `BREVO_API_KEY`; then controld sends through Brevo. Viewers cannot confirm their address before that, so create it before the show and restart `switch-tv-control`. The sender must be one Brevo has verified: the default, `info@subcult.tv`, is not, so Kvant's file also sets `MAIL_FROM=noreply@subcult.tv`.
 
 controld reads past broadcasts with the recorder's R2 key. The control plane's README asks for a read-only key instead: put one in `/etc/switch-tv/control/r2-read.env` and point the `EnvironmentFile` line of `switch-tv-control.service` at it.
 
@@ -127,7 +127,7 @@ Not checked: anything through the tunnel (the Almaz site was not installed yet),
 
 ### Known problems
 
-- **Chrome's Local Network Access.** The page comes from a public address (Cloudflare), and `relay.subcult.tv` resolves to `10.0.0.50` on the LAN. Chrome 156 blocks a public page from reaching a private address unless the viewer allows it, so LAN viewers get a permission prompt; if they refuse, or in a browser that cannot ask, the player falls back to LL-HLS after its timeout. Viewers outside the LAN reach the relay through Cloudflare and are not affected. WebRTC to LiveKit was not blocked.
+- **Chrome's Local Network Access.** The page comes from a public address (Cloudflare), and `relay.subcult.tv` resolves to `10.0.0.50` on the LAN. Chrome 156 blocks a public page from reaching a private address unless the viewer allows it, so LAN viewers get a permission prompt; if they refuse, or in a browser that cannot ask, the player falls back to LL-HLS after its timeout. Viewers outside the LAN reach the relay through Cloudflare and are not affected. WebRTC to LiveKit was not blocked. Accepted by the owner on 2026-12-06: the audience watches over the internet, so LAN viewers use LL-HLS.
 - **Latency readings during the Stage mix** were about 26.9 s instead of under 1 s, and returned to normal when the mix ended. The picture played; the mix's catalog clock is probably off. Not investigated.
 - **The transcoder's first rungs** logged about 300 warnings a second (`transcode fetch failed err=old`) from the recorder's first export of each rung, until the recorder restarted. Not seen again after that.
 
