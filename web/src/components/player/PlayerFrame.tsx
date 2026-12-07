@@ -16,9 +16,12 @@ interface Props {
   container: RefObject<HTMLDivElement | null>;
   /** Called after a control changes the player, so the page shows the new state. */
   changed: () => void;
+  /** Theater mode: the button and the t key call `onTheater`, if given. */
+  theater?: boolean;
+  onTheater?: () => void;
 }
 
-export function PlayerFrame({ player, status, container, changed }: Props) {
+export function PlayerFrame({ player, status, container, changed, theater, onTheater }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -80,6 +83,7 @@ export function PlayerFrame({ player, status, container, changed }: Props) {
         m: toggleMute,
         f: toggleFullscreen,
         i: togglePip,
+        ...(onTheater && { t: onTheater }),
         ArrowUp: () => setVolume((player?.volume ?? 1) + VOLUME_STEP),
         ArrowDown: () => setVolume((player?.volume ?? 1) - VOLUME_STEP),
       };
@@ -92,7 +96,7 @@ export function PlayerFrame({ player, status, container, changed }: Props) {
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [togglePlay, toggleMute, toggleFullscreen, togglePip, setVolume, player, wake]);
+  }, [togglePlay, toggleMute, toggleFullscreen, togglePip, setVolume, player, wake, onTheater]);
 
   const hidden = idle && !status.paused;
   const volume = status.muted ? 0 : status.volume;
@@ -153,6 +157,15 @@ export function PlayerFrame({ player, status, container, changed }: Props) {
           >
             <path d="M3 5h18v14H3z" className="stroke" />
             <path d="M12 12h7v5h-7z" />
+          </BarButton>
+        )}
+        {onTheater && (
+          <BarButton
+            label={theater ? "Leave theater mode" : "Theater mode"}
+            keyName="t"
+            onClick={onTheater}
+          >
+            <path d="M3 5h18v14H3zM15 5v14" className="stroke" />
           </BarButton>
         )}
         <BarButton

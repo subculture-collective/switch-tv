@@ -1,6 +1,7 @@
-// The watch page: the player, its controls and status, the front row, clipping, past broadcasts
-// and chat held to the picture.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// The watch page, laid out like Twitch around a player that works like YouTube's: live channels
+// on the left, the video with the channel's row and past broadcasts under it, and chat held to
+// the picture in a column on the right whose width the viewer sets.
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Player, PlayerOptions } from "../../../player/index.ts";
 import { type Clip, createClip, MAX_LIVE_CLIP_MS, signedIn } from "../../clips.ts";
 import { type ChatConfig, chatConfig, watchConfig } from "../../config.ts";
@@ -19,6 +20,11 @@ import {
   usePlayerStatus,
 } from "../player/usePlayerStatus.ts";
 import { Shell } from "../Shell.tsx";
+import { ChannelBar } from "./ChannelBar.tsx";
+import { ChannelRail } from "./ChannelRail.tsx";
+import { ChatColumn } from "./ChatColumn.tsx";
+import { useStored } from "./stored.ts";
+import { useLiveChannels } from "./useLiveChannels.ts";
 
 export function Watch() {
   const config = useMemo(() => watchConfig(import.meta.env, location.search), []);
@@ -58,42 +64,107 @@ export function Watch() {
     [config.broadcast],
   );
 
+  const channels = useLiveChannels();
+  const listed = channels?.find(
+    (channel) => channel.broadcast === config.broadcast || channel.broadcast === stream,
+  );
+  const name = listed?.name ?? stream.replace(/\.hang$/, "");
+  // Live while listed or while the player shows it; a broadcast need not be a listed channel.
+  const live = listed !== undefined || status.tier !== undefined;
+
+  const [railOpen, setRailOpen] = useStored("zaal-rail-open", false);
+  const [chatOpen, setChatOpen] = useStored("zaal-chat-open", true);
+  const [chatWidth, setChatWidth] = useStored("zaal-chat-width", 340);
+  const [theater, setTheater] = useState(false);
+  const toggleTheater = useCallback(() => setTheater((on) => !on), []);
+  useEffect(() => {
+    // The header lives in the shell, outside this component.
+    document.documentElement.toggleAttribute("data-theater", theater);
+    return () => document.documentElement.removeAttribute("data-theater");
+  }, [theater]);
+
   return (
-    <Shell>
-      <div className="watch">
+    <Shell app>
+      <div
+        className="watch"
+        data-theater={theater || undefined}
+        style={{ "--chat-width-saved": `${chatWidth}px` } as CSSProperties}
+      >
+        <ChannelRail
+          channels={channels}
+          open={railOpen}
+          toggle={() => setRailOpen(!railOpen)}
+          current={config.broadcast}
+        />
         <div className="watch-main">
-          <PlayerFrame player={player} status={status} container={container} changed={changed} />
-          <Controls player={player} status={status} actions={actions} stream={stream} />
+          <PlayerFrame
+            player={player}
+            status={status}
+            container={container}
+            changed={changed}
+            theater={theater}
+            onTheater={toggleTheater}
+          />
+          <ChannelBar
+            name={name}
+            stream={stream}
+            viewerCount={listed?.viewers}
+            live={live}
+            status={statusText(status)}
+            actions={
+              <>
+                <FrontRowButton player={player} status={status} actions={actions} />
+                <ClipButton player={player} stream={stream} />
+              </>
+            }
+          />
           <PastBroadcasts stream={stream} />
         </div>
-        <aside className="watch-chat" aria-label="Chat">
-          <h2>Chat</h2>
-          <ChatPanel
-            config={chat}
-            idPrefix="chat-"
-            frameTime={() => playerRef.current?.wallClock?.getTime()}
-          />
-        </aside>
+        {!chatOpen && (
+          <button
+            type="button"
+            className="icon-button chat-expand"
+            aria-label="Expand chat"
+            title="Expand chat"
+            onClick={() => setChatOpen(true)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M20 5v14M16 12H4m5-5-5 5 5 5" />
+            </svg>
+          </button>
+        )}
+        <div className="watch-chat-slot" hidden={!chatOpen}>
+          <ChatColumn
+            width={chatWidth}
+            setWidth={setChatWidth}
+            collapse={() => setChatOpen(false)}
+            popOut={`/chat.html?${new URLSearchParams({ broadcast: stream })}`}
+          >
+            <ChatPanel
+              config={chat}
+              idPrefix="chat-"
+              frameTime={() => playerRef.current?.wallClock?.getTime()}
+            />
+          </ChatColumn>
+        </div>
       </div>
     </Shell>
   );
 }
 
-/** What sits under the picture: the front row, clipping and the status line. */
-function Controls({
+/** Offered while the stream's Stage room has a seat free, and while sitting in it. */
+function FrontRowButton({
   player,
   status,
   actions: { setProblem, withdrawFrontRow },
-  stream,
 }: {
   player: Player | null;
   status: PlayerStatus;
   actions: StatusActions;
-  stream: string;
 }) {
   const [joining, setJoining] = useState(false);
   const onStage = status.tier === "stage";
-
+  if (!onStage && !status.frontRow) return null;
   const frontRow = () => {
     if (!player) return;
     if (onStage) {
@@ -109,19 +180,10 @@ function Controls({
       })
       .finally(() => setJoining(false));
   };
-
   return (
-    <div className="controls">
-      {(onStage || status.frontRow) && (
-        <button id="front-row" className="btn" type="button" disabled={joining} onClick={frontRow}>
-          {onStage ? "Leave the front row" : "Watch from the front row"}
-        </button>
-      )}
-      <ClipButton player={player} stream={stream} />
-      <output id="status" className="status mono">
-        {statusText(status)}
-      </output>
-    </div>
+    <button id="front-row" className="btn" type="button" disabled={joining} onClick={frontRow}>
+      {onStage ? "Leave the front row" : "Watch from the front row"}
+    </button>
   );
 }
 
