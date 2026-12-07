@@ -4,39 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Zaal clip</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 16px;
-        background: #000;
-        color: #ddd;
-        font-family: system-ui, sans-serif;
-      }
-      main {
-        max-width: 1280px;
-      }
-      video {
-        display: block;
-        width: 100%;
-        height: auto;
-        background: #111;
-      }
-      a {
-        color: #8cf;
-      }
-    </style>
+    <meta name="theme-color" content="#F4F2F8" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <script>
+      try {
+        const t = localStorage.getItem("zaal-theme");
+        if (t) document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
   </head>
   <body>
-    <h1>Zaal</h1>
-    <main>
-      <p id="about">loading</p>
-      <video id="video" controls muted playsinline></video>
-      <p><output id="status"></output></p>
-      <p id="links" hidden>
-        <a id="channel" href="/">The channel</a> ·
-        <a id="broadcast" href="/">The whole broadcast</a>
-      </p>
-    </main>
-    <script type="module" src="/src/clip.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/clip.tsx"></script>
   </body>
 </html>
