@@ -176,12 +176,15 @@
 }
 .player-frame[data-idle] .player-bar {
   opacity: 0;
+  /* A tap on the picture where the hidden bar sits reaches the picture and shows the bar. */
+  pointer-events: none;
 }
 .player-frame[data-idle] .player {
   cursor: none;
 }
 .player-frame[data-idle]:focus-within .player-bar {
   opacity: 1;
+  pointer-events: auto;
 }
 .player-button {
   display: grid;

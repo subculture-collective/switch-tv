@@ -265,7 +265,10 @@ export function PlayerFrame({
       className="player-frame"
       data-idle={hidden || undefined}
       onPointerMove={wake}
-      onPointerLeave={() => setIdle(true)}
+      onPointerLeave={(event) => {
+        // A finger lifting off the screen also leaves; a tap shows the bar, so it stays.
+        if (event.pointerType !== "touch") setIdle(true);
+      }}
       onFocus={wake}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the bar's Play button and the k key do the same for keyboards */}

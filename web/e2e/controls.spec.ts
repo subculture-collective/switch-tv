@@ -85,9 +85,10 @@ test("touch taps show controls and double taps seek", async ({ browser }) => {
   const frame = page.locator(".player-frame");
   await page.locator("#player").tap();
   await expect(frame).not.toHaveAttribute("data-idle");
-  await page.locator("#player").tap({ position: { x: 40, y: 200 } });
+  // Above the bar, which covers the bottom of a phone's picture.
+  await page.locator("#player").tap({ position: { x: 40, y: 60 } });
   await page.waitForTimeout(150);
-  await page.locator("#player").tap({ position: { x: 40, y: 200 } });
+  await page.locator("#player").tap({ position: { x: 40, y: 60 } });
   await expect(page.getByRole("toolbar", { name: "Player controls" })).toBeVisible();
   await context.close();
 });
