@@ -15,10 +15,7 @@ export interface HeartbeatOptions {
  * function stops it.
  */
 export function startHeartbeat({ broadcast, watching }: HeartbeatOptions): () => void {
-  // Made new for each page load, so it identifies no one. randomUUID would need HTTPS.
-  const viewer = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+  const viewer = viewerId();
   let intervalMs = defaultIntervalMs;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
@@ -46,4 +43,29 @@ export function startHeartbeat({ broadcast, watching }: HeartbeatOptions): () =>
     stopped = true;
     clearTimeout(timer);
   };
+}
+
+const storageKey = "zaal-viewer";
+
+/**
+ * A random id for this browser tab. It is kept in the tab's session storage, so a reload
+ * reports the same viewer and is not counted twice; it identifies no one beyond the tab.
+ * randomUUID would need HTTPS.
+ */
+function viewerId(): string {
+  try {
+    const kept = sessionStorage.getItem(storageKey);
+    if (kept && /^[0-9a-f]{32}$/.test(kept)) return kept;
+  } catch {
+    // No storage: a new id for this page load.
+  }
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  try {
+    sessionStorage.setItem(storageKey, id);
+  } catch {
+    // As above.
+  }
+  return id;
 }
