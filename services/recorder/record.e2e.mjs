@@ -8,7 +8,10 @@
 // the segment in progress, that every rendition runs to the end of the
 // broadcast, that the recorder starts nothing but `moq` exports, and that its
 // exports joining the rungs do not flood the transcoder with
-// `fetch failed err=old` (#137).
+// `fetch failed err=old` (#137). While it records, the test also measures how
+// far the newest stored segment is behind live, found the way controld's
+// growing playlist finds it (#165): the index.json, then the next segments by
+// their metadata.
 //
 // Environment: E2E_RELAY_PORT, the relay's port (default 4620), and
 // E2E_RECORD_S3_PORT, Garage's S3 port (default 4670; its RPC takes the next).
@@ -125,6 +128,25 @@ async function record() {
     () => recorder.folders.size === renditions.length,
     "recording again after a stop",
     30_000,
+  );
+
+  // Let it settle, then sample eight times, a second apart.
+  await sleep(4_000);
+  const lags = [];
+  for (let i = 0; i < 8; i++) {
+    const lag = await newestLag(recording);
+    if (lag !== null) lags.push(lag);
+    await sleep(1_000);
+  }
+  lags.sort((a, b) => a - b);
+  console.log(
+    `newest stored segment behind live: min ${lags[0]?.toFixed(1)} s, median ${lags[(lags.length / 2) | 0]?.toFixed(1)} s, max ${lags.at(-1)?.toFixed(1)} s (${lags.length} samples)`,
+  );
+  // A segment is 4 s (a cut waits for a keyframe, so up to 5), then its upload.
+  assert.ok(lags.length >= 6, `${lags.length} samples`);
+  assert.ok(
+    lags.at(-1) <= SEGMENT_S + GROUP_S + 3,
+    `the newest segment is ${lags.at(-1)} s behind live`,
   );
 
   await sleep(published + BROADCAST_MS - Date.now());
@@ -308,16 +330,51 @@ function childCommands(pid) {
   return ps.stdout.split("\n").filter(Boolean);
 }
 
+/**
+ * How many seconds ago the media of the source's newest stored segment ended,
+ * or null before the first. It reads index.json, then asks after the segments
+ * after those it lists, as controld's `liveIndex` does.
+ */
+async function newestLag(recording) {
+  const index = JSON.parse(await get(`${recording}/source/index.json`).catch(() => "{}"));
+  let n = (index.segments?.length ?? 0) + 1;
+  let newest = index.segments?.at(-1);
+  newest = newest && { capture: newest.capture, seconds: seconds(newest) };
+  for (; ; n++) {
+    const response = await request(`${recording}/source/${String(n).padStart(6, "0")}.m4s`, "HEAD");
+    if (response.status === 404) break;
+    assert.ok(response.ok, `HEAD segment ${n}: ${response.status}`);
+    const meta = (name) => response.headers.get(`x-amz-meta-${name}`);
+    newest = {
+      capture: meta("capture"),
+      seconds: Number(meta("duration")) / Number(meta("timescale")),
+    };
+  }
+  if (!newest) return null;
+  return (Date.now() - (Date.parse(newest.capture) + newest.seconds * 1000)) / 1000;
+}
+
 /** An object's body, through the S3 API with Signature Version 4. */
 async function get(key, binary = false) {
+  const response = await request(key, "GET");
+  if (response.status === 404 && key === "missing") return "";
+  assert.ok(response.ok, `GET ${key}: ${response.status} ${await response.clone().text()}`);
+  return binary ? Buffer.from(await response.arrayBuffer()) : response.text();
+}
+
+async function request(key, method) {
   const url = new URL(`${s3.endpoint}/${s3.bucket}/${key}`);
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
   const date = stamp.slice(0, 8);
   const payload = createHash("sha256").update("").digest("hex");
-  const headers = { host: url.host, "x-amz-content-sha256": payload, "x-amz-date": stamp };
+  const headers = {
+    host: url.host,
+    "x-amz-content-sha256": payload,
+    "x-amz-date": stamp,
+  };
   const names = Object.keys(headers).sort();
   const canonical = [
-    "GET",
+    method,
     url.pathname,
     "",
     ...names.map((name) => `${name}:${headers[name]}`),
@@ -337,16 +394,14 @@ async function get(key, binary = false) {
     signingKey = createHmac("sha256", signingKey).update(part).digest();
   }
   const signature = createHmac("sha256", signingKey).update(toSign).digest("hex");
-  const response = await fetch(url, {
+  return fetch(url, {
+    method,
     headers: {
       "x-amz-content-sha256": payload,
       "x-amz-date": stamp,
       authorization: `AWS4-HMAC-SHA256 Credential=${s3.keyId}/${scope}, SignedHeaders=${names.join(";")}, Signature=${signature}`,
     },
   });
-  if (response.status === 404 && key === "missing") return "";
-  assert.ok(response.ok, `GET ${key}: ${response.status} ${await response.clone().text()}`);
-  return binary ? Buffer.from(await response.arrayBuffer()) : response.text();
 }
 
 async function until(condition, what, ms = 20_000) {

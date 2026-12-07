@@ -14,7 +14,6 @@ import (
 	"mime"
 	"net/http"
 	"regexp"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -38,9 +37,6 @@ const (
 	// liveWait is how long a clip of a live stream waits for the recorder to
 	// store the moment the viewer clipped.
 	liveWait = 15 * time.Second
-	// recording is how recently a live recording's newest segment must have
-	// been written: the recorder writes one about every 4 s.
-	recentSegment = 30 * time.Second
 	// A clip's source is checked when its page is opened at most this often,
 	// and by Sweep at least this often.
 	checkOnOpen  = time.Hour
@@ -350,7 +346,7 @@ func (c *Clips) cutLive(ctx context.Context, broadcast string, length time.Durat
 	}
 	recording := names[0]
 	deadline := h.now().Add(liveWait)
-	source, modified, err := c.liveIndex(ctx, broadcast, recording, sourceRendition, nil)
+	source, modified, err := h.liveIndex(ctx, broadcast, recording, sourceRendition, nil, time.Time{})
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +371,7 @@ func (c *Clips) cutLive(ctx context.Context, broadcast string, length time.Durat
 			if err := c.sleep(ctx, time.Second); err != nil {
 				return nil, err
 			}
-			if index, _, err = c.liveIndex(ctx, broadcast, recording, name, index); err != nil {
+			if index, _, err = h.liveIndex(ctx, broadcast, recording, name, index, time.Time{}); err != nil {
 				return nil, err
 			}
 		}
@@ -396,7 +392,7 @@ func (c *Clips) cutLive(ctx context.Context, broadcast string, length time.Durat
 		if name == sourceRendition {
 			return source, nil
 		}
-		index, _, err := c.liveIndex(ctx, broadcast, recording, name, nil)
+		index, _, err := h.liveIndex(ctx, broadcast, recording, name, nil, time.Time{})
 		if err != nil {
 			return nil, err
 		}
@@ -409,80 +405,6 @@ func (c *Clips) cutLive(ctx context.Context, broadcast string, length time.Durat
 		return nil, err
 	}
 	return c.cut(ctx, broadcast, recording, indexes, wall, from, to)
-}
-
-// liveIndex reads a rendition of a recording in progress: its index.json,
-// which the recorder rewrites once a minute, and then the metadata of each
-// segment written since, as the recorder itself does when it restarts. With
-// known, it carries on from there. modified is when the newest segment was
-// written.
-func (c *Clips) liveIndex(ctx context.Context, broadcast, recording, rendition string, known *Index) (*Index, time.Time, error) {
-	h := c.vod
-	index := known
-	if index == nil {
-		read, _, err := h.index(ctx, broadcast, recording, rendition)
-		switch {
-		case errors.Is(err, s3.ErrNotFound):
-			read = &Index{}
-		case err != nil:
-			return nil, time.Time{}, err
-		}
-		// A copy: the cached one stays as read.
-		index = &Index{Kind: read.Kind, Segments: append([]Segment(nil), read.Segments...)}
-		if index.Kind == "" {
-			index.Kind = "video"
-			if rendition == "audio" {
-				index.Kind = "audio"
-			}
-		}
-	}
-	folder := h.prefix + broadcast + "/" + recording + "/" + rendition + "/"
-	var modified time.Time
-	for {
-		uri := fmt.Sprintf("%06d.m4s", len(index.Segments)+1)
-		header, err := h.store.Head(ctx, folder+uri)
-		if errors.Is(err, s3.ErrNotFound) {
-			break
-		}
-		if err != nil {
-			return nil, time.Time{}, err
-		}
-		s, ok := segmentFromMeta(uri, header)
-		if !ok {
-			return nil, time.Time{}, fmt.Errorf("%s%s: unreadable metadata", folder, uri)
-		}
-		index.Segments = append(index.Segments, s)
-		modified, _ = http.ParseTime(header.Get("Last-Modified"))
-	}
-	if modified.IsZero() && len(index.Segments) > 0 {
-		header, err := h.store.Head(ctx, folder+index.Segments[len(index.Segments)-1].URI)
-		if err != nil && !errors.Is(err, s3.ErrNotFound) {
-			return nil, time.Time{}, err
-		}
-		if header != nil {
-			modified, _ = http.ParseTime(header.Get("Last-Modified"))
-		}
-	}
-	return index, modified, nil
-}
-
-// segmentFromMeta reads a segment's x-amz-meta-* values, which the recorder
-// sets as it sets the index's fields.
-func segmentFromMeta(uri string, header http.Header) (Segment, bool) {
-	number := func(name string) (int64, bool) {
-		n, err := strconv.ParseInt(header.Get("X-Amz-Meta-"+name), 10, 64)
-		return n, err == nil
-	}
-	s := Segment{URI: uri, Init: header.Get("X-Amz-Meta-Init")}
-	var ok [4]bool
-	s.Timescale, ok[0] = number("Timescale")
-	s.Start, ok[1] = number("Start")
-	s.Duration, ok[2] = number("Duration")
-	s.Bytes, ok[3] = number("Bytes")
-	if capture, err := time.Parse(time.RFC3339Nano, header.Get("X-Amz-Meta-Capture")); err == nil {
-		s.Capture = &capture
-	}
-	return s, ok == [4]bool{true, true, true, true} && segmentName.MatchString(s.Init)
 }
 
 // renditions reads each rendition of a recording with read: the source first,
@@ -839,7 +761,7 @@ func (c *Clips) multivariant(w http.ResponseWriter, r *http.Request) {
 			videos = append(videos, v)
 		}
 	}
-	playlist(w, multivariantPlaylist(videos, audio))
+	playlist(w, multivariantPlaylist(videos, audio), false)
 }
 
 // media answers a rendition's media playlist: the recording's segments, or
@@ -860,7 +782,7 @@ func (c *Clips) media(w http.ResponseWriter, r *http.Request) {
 		for i, p := range rendition.Parts {
 			entries[i] = entry{uri: base + p.URI, init: base + p.Init, seconds: p.Seconds, capture: p.Capture, offset: p.Offset, length: p.Length}
 		}
-		playlist(w, writeMedia(entries))
+		playlist(w, writeMedia(entries, false), false)
 		return
 	}
 	c.vod.fail(w, r, &httpError{http.StatusNotFound, "no such rendition"})

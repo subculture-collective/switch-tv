@@ -21,11 +21,13 @@ type memStore struct {
 	objects  map[string][]byte
 	modified map[string]time.Time
 	// meta holds objects' x-amz-meta-* headers.
-	meta map[string]http.Header
-	gets int
+	meta  map[string]http.Header
+	gets  int
+	heads int
 }
 
 func (m *memStore) Head(_ context.Context, key string) (http.Header, error) {
+	m.heads++
 	if _, ok := m.objects[key]; !ok {
 		return nil, s3.ErrNotFound
 	}
@@ -272,12 +274,10 @@ source/index.m3u8
 	}
 }
 
-func TestRefusesUnfinishedAndUnknown(t *testing.T) {
+func TestRefusesUnknown(t *testing.T) {
 	m, h := newTest(t)
 	recorded(m, "rec/", "alice.hang", false)
 	for _, path := range []string{
-		"/api/vods/alice.hang/" + rec + "/index.m3u8",
-		"/api/vods/alice.hang/" + rec + "/source/index.m3u8",
 		"/api/vods/bob.hang/" + rec + "/index.m3u8",
 		"/api/vods/alice.hang/latest/index.m3u8",
 		"/api/vods/alice.hang/" + rec + "/source/index.json",
@@ -309,5 +309,130 @@ func TestUnconfigured(t *testing.T) {
 	h := New(nil, "", func(*http.Request) string { return "" })
 	if w := serve(h, "/api/vods?broadcast=alice.hang", nil); w.Code != http.StatusServiceUnavailable {
 		t.Errorf("status %d", w.Code)
+	}
+}
+
+// newLiveTest is a recording of segments 4 s segments, the index written after
+// the first indexed, the newest written a second ago.
+func newLiveTest(t *testing.T, segments, indexed int) (*memStore, *Handler, *time.Time) {
+	t.Helper()
+	m, h := newTest(t)
+	now := clipStart.Add(time.Duration(4*segments+1) * time.Second)
+	h.now = func() time.Time { return now }
+	clipRecording(m, segments, indexed, false, now.Add(-time.Second))
+	return m, h, &now
+}
+
+func TestServesALiveRecordingAsAnEventPlaylist(t *testing.T) {
+	m, h, now := newLiveTest(t, 10, 5)
+
+	w := serve(h, "/api/vods/alice.hang/"+rec+"/source/index.m3u8", nil)
+	body := w.Body.String()
+	// All ten segments, five of them known only from their metadata.
+	if w.Code != http.StatusOK || !strings.Contains(body, "#EXT-X-PLAYLIST-TYPE:EVENT\n") ||
+		strings.Contains(body, "ENDLIST") || strings.Count(body, "#EXTINF:4.00000,\n") != 10 ||
+		!strings.Contains(body, "#EXT-X-PROGRAM-DATE-TIME:2026-12-05T21:00:36.000Z\n#EXTINF:4.00000,\n000010.m4s\n") ||
+		w.Header().Get("Cache-Control") != "public, max-age=1" {
+		t.Errorf("playlist %d %v:\n%s", w.Code, w.Header(), body)
+	}
+	if w := serve(h, "/api/vods/alice.hang/"+rec+"/index.m3u8", nil); w.Code != http.StatusOK ||
+		!strings.Contains(w.Body.String(), "source/index.m3u8") || !strings.Contains(w.Body.String(), "audio/index.m3u8") ||
+		w.Header().Get("Cache-Control") != "public, max-age=1" {
+		t.Errorf("multivariant %d %v:\n%s", w.Code, w.Header(), w.Body)
+	}
+	// A segment the index does not list yet plays.
+	if w := serve(h, "/api/vods/alice.hang/"+rec+"/source/000010.m4s", nil); w.Code != http.StatusOK || w.Body.String() == "" {
+		t.Errorf("segment: %d", w.Code)
+	}
+
+	// A reload at once asks the bucket nothing.
+	heads, gets := m.heads, m.gets
+	serve(h, "/api/vods/alice.hang/"+rec+"/source/index.m3u8", nil)
+	if m.heads != heads || m.gets != gets {
+		t.Errorf("a reload read the bucket: %d HEADs, %d GETs", m.heads-heads, m.gets-gets)
+	}
+
+	// Two segments later, a reload asks about those two and the one after, and
+	// does not read the index again.
+	*now = now.Add(8 * time.Second)
+	clipRecording(m, 12, 5, false, now.Add(-time.Second))
+	heads, gets = m.heads, m.gets
+	w = serve(h, "/api/vods/alice.hang/"+rec+"/source/index.m3u8", nil)
+	if got := strings.Count(w.Body.String(), "#EXTINF"); got != 12 || strings.Contains(w.Body.String(), "ENDLIST") {
+		t.Errorf("grown playlist has %d segments:\n%s", got, w.Body)
+	}
+	if m.heads-heads != 3 || m.gets != gets {
+		t.Errorf("a reload made %d HEADs and %d GETs, want 3 and 0", m.heads-heads, m.gets-gets)
+	}
+}
+
+func TestListsALiveRecordingOnRequest(t *testing.T) {
+	m, h, now := newLiveTest(t, 10, 5)
+	recorded(m, "rec/", "bob.hang", true)
+	list := func(query string) []Recording {
+		t.Helper()
+		w := serve(h, "/api/vods?broadcast=alice.hang"+query, nil)
+		var got struct{ Recordings []Recording }
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil {
+			t.Fatalf("list %q: %d %s", query, w.Code, w.Body)
+		}
+		return got.Recordings
+	}
+	if got := list(""); len(got) != 0 {
+		t.Errorf("without live: %+v", got)
+	}
+	got := list("&live=1")
+	if len(got) != 1 || got[0].ID != rec || !got[0].Live || got[0].DurationMS != 40_000 ||
+		!got[0].StartedAt.Equal(clipStart) || got[0].Playlist != "/api/vods/alice.hang/"+rec+"/index.m3u8" {
+		t.Errorf("live: %+v", got)
+	}
+	if w := serve(h, "/api/vods?broadcast=alice.hang&live=1", nil); !strings.Contains(w.Body.String(), `"live":true`) {
+		t.Errorf("body %s", w.Body)
+	}
+
+	// The recorder stops, and the index gets no more writes: not live any more,
+	// though its playlist stays until the recording counts as finished.
+	*now = now.Add(time.Minute)
+	if got := list("&live=1"); len(got) != 0 {
+		t.Errorf("stopped: %+v", got)
+	}
+	if w := serve(h, "/api/vods/alice.hang/"+rec+"/source/index.m3u8", nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "ENDLIST") {
+		t.Errorf("stopped playlist: %d", w.Code)
+	}
+
+	// It ends: a finished recording is listed with or without live, and its
+	// playlist is a VOD one.
+	*now = now.Add(time.Minute)
+	clipRecording(m, 10, 10, true, *now)
+	*now = now.Add(liveTTL + time.Second)
+	for _, query := range []string{"", "&live=1"} {
+		got := list(query)
+		if len(got) != 1 || got[0].Live || got[0].DurationMS != 40_000 {
+			t.Errorf("ended, %q: %+v", query, got)
+		}
+	}
+	w := serve(h, "/api/vods/alice.hang/"+rec+"/source/index.m3u8", nil)
+	if !strings.Contains(w.Body.String(), "#EXT-X-PLAYLIST-TYPE:VOD\n") || !strings.HasSuffix(w.Body.String(), "#EXT-X-ENDLIST\n") ||
+		w.Header().Get("Cache-Control") != "public, max-age=300" {
+		t.Errorf("ended playlist:\n%s", w.Body)
+	}
+}
+
+func TestServesARecordingBeforeItsFirstIndex(t *testing.T) {
+	m, h, _ := newLiveTest(t, 3, 0)
+	for _, name := range []string{"source", "360p", "audio"} {
+		delete(m.objects, "rec/alice.hang/"+rec+"/"+name+"/index.json")
+	}
+	w := serve(h, "/api/vods/alice.hang/"+rec+"/audio/index.m3u8", nil)
+	if w.Code != http.StatusOK || strings.Count(w.Body.String(), "#EXTINF") != 3 {
+		t.Errorf("audio: %d\n%s", w.Code, w.Body)
+	}
+	if w := serve(h, "/api/vods?broadcast=alice.hang&live=1", nil); !strings.Contains(w.Body.String(), `"live":true`) {
+		t.Errorf("list: %s", w.Body)
+	}
+	// A recording that has no folder is not looked for in the bucket.
+	heads := m.heads
+	if w := serve(h, "/api/vods/alice.hang/20261201T000000Z/source/index.m3u8", nil); w.Code != http.StatusNotFound || m.heads != heads {
+		t.Errorf("unknown recording: %d, %d HEADs", w.Code, m.heads-heads)
 	}
 }
