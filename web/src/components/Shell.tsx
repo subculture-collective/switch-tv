@@ -26,7 +26,16 @@ const labels: Record<ThemeChoice, string> = {
 
 export type Section = "directory" | "account";
 
-export function Shell({ current, children }: { current?: Section; children: ReactNode }) {
+export function Shell({
+  current,
+  app = false,
+  children,
+}: {
+  current?: Section;
+  /** The page fills the window under the header, with no footer, as the watch page does. */
+  app?: boolean;
+  children: ReactNode;
+}) {
   const [choice, setChoice] = useState<ThemeChoice>(storedChoice);
   const [, redraw] = useState(0);
   useEffect(() => onSystemChange(() => redraw((n) => n + 1)), []);
@@ -68,15 +77,17 @@ export function Shell({ current, children }: { current?: Section; children: Reac
           ))}
         </fieldset>
       </header>
-      <main id="main" className="shell-main">
+      <main id="main" className={app ? "shell-main app" : "shell-main"}>
         {children}
       </main>
-      <footer className="shell-footer">
-        <a href="/docs/">Docs</a>
-        <a href="https://github.com/subculture-collective/zaal">Source</a>
-        <a href="https://subcult.tv/support">Support</a>
-        <span>Zaal is free software under the GNU AGPL-3.0. A SUBCULT project.</span>
-      </footer>
+      {!app && (
+        <footer className="shell-footer">
+          <a href="/docs/">Docs</a>
+          <a href="https://github.com/subculture-collective/zaal">Source</a>
+          <a href="https://subcult.tv/support">Support</a>
+          <span>Zaal is free software under the GNU AGPL-3.0. A SUBCULT project.</span>
+        </footer>
+      )}
     </>
   );
 }
