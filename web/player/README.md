@@ -181,7 +181,7 @@ catches up at 5% faster: 20 s per second behind.
 
 | Tier   | Injected stall                                                         | Result                                                                                                                                                   |
 | ------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MoQ    | The relay cut off for 2 s                                              | Latency peaked at 2.0 s, then held steady at about 800 ms (Kvant, 2026-12-07, `@moq/watch` 0.22); the test asks for three readings under 1 s within 20 s |
+| MoQ    | The relay cut off for 2 s                                              | Latency peaked at 2.0 s, then held steady at about 800 ms (Kvant, 2026-12-07, `@moq/watch` 0.22); the test asks for three readings under 1 s within 40 s |
 | LL-HLS | Every LL-HLS request held until the video had waited 2 s; 2.5 s in all | 4.9 s behind afterwards, within 200 ms of 2.5 s 53 s later. The rate stayed between 1.00 and 1.05                                                        |
 
 ### What the reading measures
