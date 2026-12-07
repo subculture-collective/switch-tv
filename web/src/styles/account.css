@@ -1,0 +1,64 @@
+/* The account page: one panel for each form or section. */
+.account {
+  max-width: 32rem;
+}
+.status {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.panel {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 20px;
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.panel h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.panel p {
+  margin: 0;
+}
+.panel label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.panel input {
+  min-height: 42px;
+  padding: 0 12px;
+  font: 400 16px var(--display);
+  color: var(--ink);
+  background: var(--felt);
+  border: 1px solid var(--quiet);
+  border-radius: var(--radius);
+}
+.panel input.mono {
+  font: 400 14px var(--mono);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.passkeys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passkeys li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.error {
+  color: var(--live);
+  font-weight: 600;
+}
