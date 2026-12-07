@@ -12,7 +12,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@moq/watch": "0.6.6",
+    "@moq/watch": "0.22.0",
     "centrifuge": "5.8.0",
     "hls.js": "1.7.4",
     "livekit-client": "2.25.0"

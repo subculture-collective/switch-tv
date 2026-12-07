@@ -12,8 +12,7 @@ const MOQ_EPOCH = Date.UTC(2020, 0, 1);
 
 /**
  * The catalog's wall-clock mapping: `sync.clock`, where moq-dev writes it from
- * moq-dev/moq#9633 on, or else the root `clock` of older publishers. `@moq/watch`
- * 0.6.6 parses only the root `clock`, but keeps unknown keys such as `sync`.
+ * moq-dev/moq#9633 on, or else the root `clock` of older publishers.
  */
 export function catalogClock(catalog: unknown): Clock | undefined {
   const { sync, clock } = (catalog ?? {}) as { sync?: { clock?: unknown }; clock?: unknown };
@@ -30,20 +29,6 @@ export function catalogClock(catalog: unknown): Clock | undefined {
     }
   }
   return undefined;
-}
-
-/**
- * Whether `next` is another timeline than `previous`: a new publisher has taken the broadcast
- * over (the Stage mix, or the streamer's feed back after it), and its timestamps count from
- * another zero. A catalog without a clock tells nothing, and a renewal's reload carries the
- * same clock.
- */
-export function newTimeline(previous: Clock | undefined, next: Clock | undefined): boolean {
-  return (
-    previous !== undefined &&
-    next !== undefined &&
-    (next.wall !== previous.wall || next.timescale !== previous.timescale)
-  );
 }
 
 /**
