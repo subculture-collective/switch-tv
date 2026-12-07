@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatDuration, vodPage } from "./past.ts";
+import { formatDuration, pastBroadcasts, vodPage } from "./past.ts";
 
 test("formatDuration writes M:SS and H:MM:SS", () => {
   assert.equal(formatDuration(0), "0:00");
@@ -14,4 +14,18 @@ test("vodPage names the stream and recording", () => {
     vodPage("alice.hang", "20261205T211135.123456Z"),
     "/?broadcast=alice.hang&recording=20261205T211135.123456Z",
   );
+});
+
+test("pastBroadcasts asks for the live recording too only when told to", async (t) => {
+  const asked: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    asked.push(url);
+    return Response.json({ recordings: [] });
+  });
+  await pastBroadcasts("alice.hang");
+  await pastBroadcasts("alice.hang", { live: true });
+  assert.deepEqual(asked, [
+    "/api/vods?broadcast=alice.hang",
+    "/api/vods?broadcast=alice.hang&live=1",
+  ]);
 });
