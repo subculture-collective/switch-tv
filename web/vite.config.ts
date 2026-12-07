@@ -31,6 +31,8 @@ const input = Object.fromEntries(
 
 // scripts/dev.sh passes the host and port on the command line.
 export default defineConfig({
+  // React pages use the automatic JSX runtime (React 19).
+  oxc: { jsx: { runtime: "automatic" } },
   server: { host: "127.0.0.1", headers, proxy },
   preview: { host: "127.0.0.1", headers },
   build: { rollupOptions: { input } },
