@@ -4,38 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Zaal chat</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 16px;
-        background: #000;
-        color: #ddd;
-        font-family: system-ui, sans-serif;
-      }
-      ul {
-        padding: 0;
-        list-style: none;
-        overflow-wrap: anywhere;
-      }
-      form {
-        display: flex;
-        gap: 8px;
-      }
-      input {
-        flex: 1;
-        min-width: 0;
-      }
-    </style>
+    <meta name="theme-color" content="#F4F2F8" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <script>
+      try {
+        const t = localStorage.getItem("zaal-theme");
+        if (t) document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
   </head>
   <body>
-    <h1>Zaal chat</h1>
-    <p id="status" role="status">connecting</p>
-    <ul id="log" aria-live="polite"></ul>
-    <p id="dropped" hidden></p>
-    <form id="send">
-      <input id="text" aria-label="Message" autocomplete="off" maxlength="500" required />
-      <button type="submit">Send</button>
-    </form>
-    <script type="module" src="/src/chat.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/chat.tsx"></script>
   </body>
 </html>
