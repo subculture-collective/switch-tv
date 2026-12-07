@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zaal docs: watch, chat and go live</title>
+<meta name="description" content="How to watch and chat on Zaal, go live from OBS over WHIP, SRT or RTMP, invite guests to Stage, and run the stack yourself.">
+<link rel="canonical" href="https://zaal.subcult.tv/docs/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Zaal docs">
+<meta property="og:description" content="Watch, chat, go live from OBS and run Zaal yourself.">
+<meta property="og:url" content="https://zaal.subcult.tv/docs/">
+<meta property="og:image" content="https://zaal.subcult.tv/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../assets/favicon-16.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem("zaal-theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<script src="../app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="felt">
+  <header class="wrap bar">
+    <a class="brand" href="../"><img src="../assets/mark-primary.svg" alt="" width="44" height="44" data-mark>ZAAL</a>
+    <nav class="nav" aria-label="Main">
+      <a href="./" aria-current="page">Docs</a>
+      <a href="../#run">Install</a>
+      <a href="https://github.com/subculture-collective/switch-tv">Git</a>
+      <a href="https://subcult.tv/support">Support</a>
+    </nav>
+    <div class="themes" role="group" aria-label="Theme" data-themes>
+      <button type="button" data-theme-choice="system" aria-pressed="true">Auto</button>
+      <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-theme-choice="violet" aria-pressed="false">Violet</button>
+    </div>
+  </header>
+</div>
+
+<div class="wrap docs">
+  <nav class="toc" aria-label="On this page">
+    <p class="heading">On this page</p>
+    <ol>
+      <li><a href="#watch">Watch</a></li>
+      <li><a href="#chat">Chat</a></li>
+      <li><a href="#go-live">Go live</a></li>
+      <li><a href="#obs">OBS settings</a></li>
+      <li><a href="#stage">Stage and the front row</a></li>
+      <li><a href="#past">Past broadcasts</a></li>
+      <li><a href="#run">Run it yourself</a></li>
+      <li><a href="#trouble">When something goes wrong</a></li>
+      <li><a href="#more">More</a></li>
+    </ol>
+  </nav>
+
+  <main id="main">
+    <h1>Zaal docs</h1>
+    <p>Zaal is in development. These pages describe what the source does today, at <code>subculture-collective/switch-tv</code> on GitHub. SUBCULT runs one instance at <a href="https://tv.subcult.tv/">tv.subcult.tv</a>.</p>
+
+    <h2 id="watch">Watch</h2>
+    <p>Open <a href="https://tv.subcult.tv/directory.html">the directory</a> to see who is live and how many people are watching each stream, and pick one. Watching needs no account.</p>
+    <p>The player chooses how to reach you:</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Tier</th><th>Used when</th><th>Design target</th></tr></thead>
+      <tbody>
+        <tr><td>Media over QUIC (MoQ)</td><td>your browser and network can use it</td><td>0.3 to 1 s behind live</td></tr>
+        <tr><td>LL-HLS</td><td>MoQ is not available, as on some networks and older browsers</td><td>2 to 4 s behind live</td></tr>
+      </tbody>
+    </table></div>
+    <p>The targets come from the architecture plan; they are not measurements of the live service. The player bar shows how far behind live you are.</p>
+
+    <h2 id="chat">Chat</h2>
+    <p>Chat sits beside the video. Sign up on the account page with an email address, a display name and a password, then sign in with the password or a passkey to send messages.</p>
+    <p>Each message carries the frame that was on the sender's screen. Your chat holds it until your own picture reaches that frame, so you read it beside the same moment, whatever your delay. A message is held for at most 15 seconds.</p>
+    <p>Moderators can delete messages, time people out, ban them from a channel and turn on slow mode.</p>
+
+    <h2 id="go-live">Go live</h2>
+    <p>On SUBCULT's instance, a channel is set up by hand: each streamer gets their own ingest ports. <a href="https://github.com/subculture-collective/switch-tv/issues">Open an issue</a> to ask for one. Once your account has the streamer role:</p>
+    <ol class="steps">
+      <li>Open the account page and make a stream key. Keep it private: anyone with it can stream on your channel.</li>
+      <li>Set up your encoder with the address SUBCULT gave you and your key, as below.</li>
+      <li>Start streaming. Your channel shows up in the directory, and your stream plays at your channel's watch page.</li>
+    </ol>
+    <p>Making a new key replaces the old one. A stream that is already live keeps going until it ends; the old key stops working for the next connection.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Protocol</th><th>Where the key goes</th><th>Use it for</th></tr></thead>
+      <tbody>
+        <tr><td>WHIP</td><td>Bearer Token</td><td>OBS 30 or later; preferred</td></tr>
+        <tr><td>SRT</td><td><code>streamid</code> in the URL: <code>srt://host:port?streamid=&lt;key&gt;</code></td><td>OBS builds without WHIP, ffmpeg</td></tr>
+        <tr><td>RTMP</td><td>Stream Key: <code>rtmp://host:port/live/&lt;key&gt;</code></td><td>tools that have nothing newer; not encrypted</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 id="obs">OBS settings</h3>
+    <ul>
+      <li>Settings → Stream: Service <code>WHIP</code>, Server your WHIP address, Bearer Token your stream key.</li>
+      <li>Settings → Output → Output Mode <code>Advanced</code> → Streaming: an H.264 encoder, Keyframe Interval <code>1 s</code>, B-frames <code>0</code>.</li>
+    </ul>
+    <p>Set the keyframe interval to one second whatever you use. Viewers join at a keyframe, so a longer interval makes them wait for the picture.</p>
+    <p>For SRT from ffmpeg, as a test:</p>
+<pre><code>ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine \
+  -c:v libx264 -preset veryfast -tune zerolatency -g 30 -bf 0 -c:a aac \
+  -f mpegts -pcr_period 20 \
+  "srt://HOST:PORT?mode=caller&amp;latency=120000&amp;streamid=$STREAM_KEY"</code></pre>
+
+    <h2 id="stage">Stage and the front row</h2>
+    <p>A streamer can invite guests into a Stage room to talk on camera. Invite links open the Stage page. While guests are on, the room's mix replaces the stream's picture for everyone watching.</p>
+    <p>While a Stage room is live, a few viewers can take a front-row seat and watch the room directly, with the least delay: five per stream by default. Taking a seat needs no account. A seat frees itself when you leave, or 30 seconds after your tab closes. When the front row is full you stay on MoQ.</p>
+    <p>A room holds up to ten people, front row included: five seats leave room for the streamer, the mixer and three guests.</p>
+
+    <h2 id="past">Past broadcasts</h2>
+    <p>Finished broadcasts are recorded and listed under past broadcasts on the watch page. They play back with their chat.</p>
+
+    <h2 id="run">Run it yourself</h2>
+    <p>You need Linux (x86_64 or aarch64) with <code>make</code>, <code>curl</code>, <code>git</code>, <code>ffmpeg</code> (with libx264, drawtext and libsrt), Rust through <code>rustup</code>, Go 1.27 and Node 26.</p>
+<pre><code>git clone https://github.com/subculture-collective/switch-tv
+cd switch-tv
+make dev</code></pre>
+    <p>This starts the relay, a 720p test pattern and the web app on 127.0.0.1. Open <code>http://127.0.0.1:5180/</code> in Chromium; Ctrl-C stops all three. The first run builds the pinned MoQ tools from source, which takes several minutes.</p>
+    <p>Accounts, chat, ingest, the transcoder, LL-HLS, recording and Stage each have their own <code>make</code> target; the <a href="https://github.com/subculture-collective/switch-tv#run">README</a> lists them. <code>make check</code> runs the format check, lint and tests, and <code>make e2e</code> checks the stack in headless Chromium.</p>
+
+    <h2 id="trouble">When something goes wrong</h2>
+    <ul>
+      <li><b>Your key leaked:</b> make a new key on the account page. The old one stops working for new connections.</li>
+      <li><b>OBS has no WHIP service:</b> some Linux builds ship without the WHIP plugin. Use SRT instead.</li>
+      <li><b>Viewers wait a long time for the picture:</b> check that the keyframe interval is 1 s and B-frames are off.</li>
+      <li><b>Encoder refused:</b> a missing or wrong key is refused (SRT reports 1401, WHIP 401, RTMP "publish denied"). Another channel's key is refused on your ports too.</li>
+    </ul>
+
+    <h2 id="more">More</h2>
+    <ul>
+      <li><a href="https://github.com/subculture-collective/switch-tv">Source on GitHub</a>, under the GNU AGPL-3.0</li>
+      <li><a href="https://github.com/subculture-collective/switch-tv/issues">Issues</a>: bugs, channel requests and questions</li>
+      <li><a href="https://github.com/subculture-collective/switch-tv/blob/main/docs/architecture-plan.md">Architecture plan</a>: how Zaal is built and why</li>
+      <li><a href="https://github.com/subculture-collective/switch-tv/blob/main/services/ingest/README.md">Ingest</a> and <a href="https://github.com/subculture-collective/switch-tv/blob/main/web/chat/README.md">chat</a> internals</li>
+      <li>To contribute, open an issue or a pull request. Report a security problem by email to <a href="mailto:info@subcult.tv">info@subcult.tv</a>, not in a public issue.</li>
+    </ul>
+  </main>
+</div>
+
+<footer class="wrap site">
+  <nav aria-label="Footer">
+    <a href="./">Docs</a>
+    <a href="https://github.com/subculture-collective/switch-tv">Source</a>
+    <a href="https://github.com/subculture-collective/switch-tv/issues">Issues</a>
+    <a href="https://subcult.tv/support">Support</a>
+    <a href="https://subcult.tv">subcult.tv</a>
+  </nav>
+  <p>Zaal (switch-tv) is free software under the GNU AGPL-3.0. A SUBCULT project.</p>
+</footer>
+</body>
+</html>
