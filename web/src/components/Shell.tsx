@@ -52,7 +52,7 @@ export function Shell({
       <header className="shell-bar">
         <a className="brand" href="/directory.html">
           <img src={marks[shownTheme(choice)]} alt="" width="36" height="36" />
-          ZAAL
+          <span className="brand-name">ZAAL</span>
         </a>
         <nav className="shell-nav" aria-label="Main">
           <a href="/directory.html" aria-current={current === "directory" ? "page" : undefined}>
@@ -63,6 +63,18 @@ export function Shell({
           </a>
           <a href="/">About Zaal</a>
         </nav>
+        <select
+          className="themes-compact"
+          aria-label="Theme"
+          value={choice}
+          onChange={(event) => pick(event.currentTarget.value as ThemeChoice)}
+        >
+          {themeChoices.map((option) => (
+            <option key={option} value={option}>
+              {labels[option]}
+            </option>
+          ))}
+        </select>
         <fieldset className="themes">
           <legend className="sr">Theme</legend>
           {themeChoices.map((option) => (

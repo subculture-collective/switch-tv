@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import type { Player } from "../../../player/index.ts";
-import type { Recording } from "../../past.ts";
+import { formatDuration, type Recording } from "../../past.ts";
 import type { PlayerStatus } from "./usePlayerStatus.ts";
 
 /** How long the pointer rests before the bar fades out. */
@@ -322,7 +322,7 @@ export function PlayerFrame({
         }}
       />
       <div className="player-bar" role="toolbar" aria-label="Player controls">
-        <BarButton label={status.paused ? "Play" : "Pause"} keyName="k" onClick={togglePlay}>
+        <BarButton label={paused ? "Play" : "Pause"} keyName="k" onClick={togglePlay}>
           {paused ? <path d="M8 5v14l11-7z" /> : <path d="M6 5h4v14H6zM14 5h4v14h-4z" />}
         </BarButton>
         <BarButton label={status.muted ? "Unmute" : "Mute"} keyName="m" onClick={toggleMute}>
@@ -425,6 +425,13 @@ export function PlayerFrame({
           >
             LIVE
           </button>
+        )}
+        {recording && (
+          // Where the picture is and how long the recording runs, as on a video site.
+          <span className="player-time">
+            {formatDuration(Math.min(mediaPosition, mediaDuration) * 1000)} /{" "}
+            {formatDuration(mediaDuration * 1000)}
+          </span>
         )}
         <span className="player-gap" />
         <div className="player-settings">

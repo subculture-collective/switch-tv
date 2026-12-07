@@ -230,7 +230,11 @@ export function Watch() {
                       ? `${(status.latency.ms / 1000).toFixed(2)} s behind live`
                       : "latency —"
                   } · dropped frames 0`
-                : statusText(status)
+                : recording
+                  ? recording.live
+                    ? "rewound · LIVE returns to the live edge"
+                    : "past broadcast"
+                  : statusText(status)
             }
             actions={
               <>
