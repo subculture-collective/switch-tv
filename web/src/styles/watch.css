@@ -407,6 +407,8 @@
   border-radius: 0;
 }
 .watch .player :is(video, canvas) {
+  /* Keep the picture's 16:9 space before the first frame, as a video site does. */
+  aspect-ratio: 16 / 9;
   max-height: calc(100dvh - 190px);
   object-fit: contain;
 }
