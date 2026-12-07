@@ -6,6 +6,7 @@ export interface Recording {
   started_at: string | null;
   duration_ms: number;
   playlist: string;
+  live?: boolean;
 }
 
 /** Writes a duration as H:MM:SS, or M:SS under an hour. */
@@ -29,34 +30,11 @@ export async function pastBroadcasts(broadcast: string): Promise<Recording[] | u
   return (await response.json()).recordings;
 }
 
-/** Fills `list` with links to the stream's past broadcasts, and shows `section` if any. */
-export async function showPastBroadcasts(
-  section: HTMLElement,
-  list: HTMLUListElement,
-  broadcast: string,
-): Promise<void> {
-  const recordings = await pastBroadcasts(broadcast).catch(() => undefined);
-  if (!recordings) return;
-  section.hidden = false;
-  if (recordings.length === 0) {
-    const empty = document.createElement("li");
-    empty.textContent = "None yet";
-    list.replaceChildren(empty);
-    return;
-  }
-  list.replaceChildren(
-    ...recordings.map((recording) => {
-      const item = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = vodPage(broadcast, recording.id);
-      link.textContent = recording.started_at
-        ? new Date(recording.started_at).toLocaleString()
-        : recording.id;
-      const duration = document.createElement("span");
-      duration.className = "duration";
-      duration.textContent = formatDuration(recording.duration_ms);
-      item.append(link, " · ", duration);
-      return item;
-    }),
-  );
+/** The growing recording of a broadcast that is still live. */
+export async function liveBroadcastRecording(broadcast: string): Promise<Recording | undefined> {
+  const response = await fetch(`/api/vods?${new URLSearchParams({ broadcast, live: "1" })}`);
+  if (response.status === 503 || response.status === 404) return undefined;
+  if (!response.ok) throw new Error(`live recording: ${response.status}`);
+  const { recordings } = (await response.json()) as { recordings: Recording[] };
+  return recordings.find((recording) => recording.live);
 }
