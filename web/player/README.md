@@ -124,7 +124,7 @@ token as its `jwt` parameter and how long the token lasts. The watch page uses
 `relaySession` from `web/src/session.ts`, which asks the control plane's
 `GET /api/session`.
 
-The relay closes a session when its token expires, and `@moq/watch` 0.6.6 cannot
+The relay closes a session when its token expires, and `@moq/watch` 0.22 cannot
 hand a live session a new token. So after three quarters of the lifetime the
 engine fetches a new token, opens a second connection with it, waits until that
 connection sees the broadcast (at most 5 s), and only then moves the player to
@@ -151,21 +151,21 @@ from 200 ms off on MoQ and 500 ms off on LL-HLS. Readings within 25 ms (MoQ) or
   the buffer dry. hls.js starts and resumes playback at the target
   (`liveSyncDuration`), and its own rate control, which only speeds up, is off. It
   does not raise the target after a stall (`liveSyncOnStallIncrease: 0`).
-- **MoQ**: `@moq/watch` 0.6.6 has no playback rate. It presents each frame a set
-  delay after the earliest arrival it has seen for that timestamp, and the engine
-  leaves that delay on `"auto"`, sized from the round trip: about 100 ms on
-  loopback. Until 2026-12-06 the engine used a fixed 300 ms instead and moved it
-  to hold that target. With any fixed delay above about 100 ms the audio buffer
-  stayed stalled, the audio track skipped a group about every 100 ms, and each
-  skip reset the engine's clock, which let every waiting frame out at once. With
-  the sound on, the picture fell to 5–10 frames a second and nothing was heard
-  (#143). Two more `@moq/watch` 0.6.6 faults stopped the sound (#144). It marks only the
-  first audio frame of each group as a key chunk, so a decoder configured on any other
-  frame refused it and the audio task ended; the engine makes every audio chunk a key
-  chunk. And its audio resets the clock each time it skips a group, about 8 times a
-  second, which let waiting frames out at once; the engine keeps only its own reset on a
-  new timeline. With the sound on, the picture draws 30 frames a second and the tone in
-  `make e2e` plays over 90% of the time ([web/e2e/audio.spec.ts](../e2e/audio.spec.ts)).
+- **MoQ**: `@moq/watch` 0.22 presents each frame a set delay after the earliest
+  arrival it has seen for that timestamp, and the engine leaves that delay on
+  `"auto"`, sized from how late frames arrive: about 100 ms on loopback. Audio
+  that falls behind the clock plays up to a few percent faster until it catches
+  up (the engine's time stretch, at most 200 ms behind before it skips), so a
+  burst from the publisher no longer drops audio. Until 2026-12-06 the player
+  used `@moq/watch` 0.6.6, which skipped every audio group older than the delay:
+  RTMP audio arrives in groups of about 107 ms against an 83 ms delay, so the
+  sound popped and stuttered and the picture lost frames when unmuted (#143,
+  #144, #150). The player worked around three 0.6.6 faults that 0.22 fixes
+  itself: only the first audio chunk of a group was a key chunk, each skipped
+  group reset the clock, and a new publisher kept the old clock reference
+  (#136). With the sound on, the picture draws 30 frames a second and the tone
+  in `make e2e` plays over 90% of the time
+  ([web/e2e/audio.spec.ts](../e2e/audio.spec.ts)).
 
 After a stall, MoQ comes back on its own: frames that arrive late are shown as
 soon as they decode, so the picture skips back to the target. LL-HLS plays the
@@ -198,14 +198,13 @@ to both.
 The relay serves the newest publisher of a broadcast name, so the Stage mix
 ([services/mixer](../../services/mixer/README.md)) takes a stream's broadcast over
 and gives it back. Each publisher counts its timestamps from its own zero, which its
-catalog clock places. `@moq/watch` 0.6.6 keeps the earliest arrival it has seen per
-timestamp and starts it again only when a track reports a discontinuity, which a
-new publisher's track does not. On a later timeline it kept the old reference: the
-picture played as soon as it decoded, without the delay, and the latency
-reading was off by the time between the two publishers' zeros (#136). The player
-therefore resets the reference when the catalog's clock changes to another value
-(`newTimeline` in [clock.ts](clock.ts)). A token renewal's new connection loads the
-same clock and resets nothing.
+catalog clock places. `@moq/watch` 0.6.6 kept the earliest arrival it had seen
+per timestamp across publishers, so on a later timeline the picture played
+without the delay and the latency reading was off by the time between the two
+publishers' zeros (#136); the player reset the clock itself when the catalog's
+clock changed. Since 0.22 the engine starts its clock again when a new instance
+of the broadcast replaces the old one. A token renewal's new connection carries
+the same broadcast and resets nothing.
 
 ## QoE
 
@@ -266,6 +265,9 @@ A token renewal's new connection loads the catalog again, and while playing the
 renderer has no frame for a moment and paints the canvas black. For up to 5 s
 after a renewal, `wallClock` keeps the last frame's time through such a gap
 instead of going undefined, which would release all held chat at once.
+While paused, `wallClock` stays at the frame shown when the viewer paused: the
+engine drops its subscription, and a renewal during the pause paints a newer
+frame, which would release chat the viewer has not reached.
 
 The time is when ingest placed the frame, which is within a few tens of
 milliseconds of capture for a live encoder; `make e2e` checks it against the

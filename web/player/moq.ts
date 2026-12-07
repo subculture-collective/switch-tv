@@ -1,7 +1,7 @@
 // The MoQ engine. This is the only file that knows @moq/watch, so a version bump
 // of the wrapped player is made here. See README.md for what the engine does.
 import * as Watch from "@moq/watch";
-import { type Clock, catalogClock, frameWallClock, newTimeline } from "./clock.ts";
+import { frameWallClock } from "./clock.ts";
 import type { EngineFactory, RelayGrant, Rung } from "./player.ts";
 import { renewDelay, retryDelay } from "./renew.ts";
 import { overdueDownswitch, shownRung } from "./rungs.ts";
@@ -14,17 +14,6 @@ const VISIBLE_MARGIN = "20%";
 const STALL_MS = 500;
 // How long a renewed connection may take to see the broadcast before the player switches anyway.
 const HANDOVER_TIMEOUT_MS = 5000;
-
-// @moq/watch 0.6.6 marks only the first audio frame of each group as a key chunk. After it
-// configures the decoder on any other frame, Chrome refuses that chunk with a DataError, the
-// audio task ends, and the sound never starts (#144). Every AAC and Opus frame decodes on its
-// own, so each audio chunk is a key chunk.
-class KeyAudioChunk extends EncodedAudioChunk {
-  constructor(init: EncodedAudioChunkInit) {
-    super({ ...init, type: "key" });
-  }
-}
-if (typeof EncodedAudioChunk !== "undefined") globalThis.EncodedAudioChunk = KeyAudioChunk;
 
 export const moqEngine: EngineFactory = (container, options, emit) => {
   const { Effect, Signal } = Watch.Signals;
@@ -45,48 +34,29 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     const connection = effect.get(active);
     return connection && effect.get(connection.origin);
   });
-  const probe = signals.computed((effect) => {
-    const connection = effect.get(active);
-    return connection && effect.get(connection.probe);
-  });
   const paused = new Signal(false);
   const muted = new Signal(options.muted);
   const volume = new Signal(options.volume);
   const visible = new Signal<Watch.Video.Visible>(VISIBLE_MARGIN);
   const target = new Signal<Watch.Video.Target | undefined>(undefined);
-  // The engine's own "auto" delay, sized from the round trip. A fixed one longer than about
-  // 100 ms left the audio buffer stalled, and each audio skip let the waiting frames out at
-  // once, so the picture fell to a few frames a second whenever the sound was on (#143).
+  // The engine's own "auto" delay, which it sizes from how late frames arrive. Audio that falls
+  // behind plays faster until it catches up (the engine's time stretch) instead of skipping, so a
+  // burst from the publisher no longer pops or stalls the picture (#150). The engine also starts
+  // its clock again when another publisher takes the broadcast over, such as the Stage mix (#136).
+  // Canvas 2D, as before; the engine's default would try WebGPU first.
+  const viewers = signals.computed((effect) => {
+    const connection = effect.get(active);
+    return connection && effect.get(connection.viewers);
+  });
   const player = new Watch.Player({
     origin,
-    probe,
     name: Watch.Net.Path.from(options.broadcast),
-    canvas,
     paused,
-    muted,
-    volume,
-    visible,
-    target,
-  });
-
-  // The relay serves the newest publisher of the name, so the Stage mix takes the broadcast over
-  // and gives it back, each publisher counting its timestamps from its own zero. The engine's
-  // reference, the earliest arrival seen per timestamp, only moves earlier, and the new
-  // subscription does not reset it. On a later timeline (the mix) it would keep the old one:
-  // frames would play as soon as they decode and the latency read seconds high (#136). A new
-  // clock in the catalog marks the change, so the reference starts again there.
-  //
-  // That is the only reset kept. The engine's audio resets the reference each time it skips a
-  // group, about 8 times a second, and each reset lets every waiting frame out at once: the
-  // picture drops to about 23 frames a second while the sound is on (#144).
-  const reset = player.sync.reset.bind(player.sync);
-  player.sync.reset = () => {};
-  let timeline: Clock | undefined;
-  signals.run((effect) => {
-    const clock = catalogClock(effect.get(player.broadcast.out.catalog));
-    if (!clock) return;
-    if (newTimeline(timeline, clock)) reset();
-    timeline = clock;
+    video: { canvas, visible, target, backend: "2d" },
+    audio: { muted, volume },
+    // Claims the connection's receive estimate, so the relay probes and the engine picks a
+    // rendition that fits the link, as the engine's own element does.
+    viewer: { viewers },
   });
 
   // No rung bigger than the picture is shown, as the engine's own element does.
@@ -99,7 +69,7 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   resize.observe(canvas);
 
   signals.run((effect) => {
-    if (effect.get(player.video.source.out.error) !== "unsupported") return;
+    if (effect.get(player.video.source.out.error)?.name !== "NotSupportedError") return;
     emit("error", {
       code: "unsupported",
       message: "this browser can decode none of the video renditions",
@@ -124,6 +94,16 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   // so chat held for the picture is not let go all at once.
   let handoverUntil = 0;
   let lastClock: number | undefined;
+  let pausedClock: number | undefined;
+  const currentClock = () => {
+    const ms = frameWallClock(
+      player.broadcast.out.catalog.peek(),
+      player.renderer.out.timestamp.peek()?.asMillis(),
+    );
+    if (ms !== undefined) lastClock = ms;
+    else if (performance.now() < handoverUntil) return lastClock;
+    return ms;
+  };
   const renew = async () => {
     clearTimeout(renewTimer);
     // One renewal at a time; the one running schedules the next.
@@ -201,12 +181,12 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     const config = player.video.source.out.config.peek();
     if (id === undefined || !config) return;
     const selected = toRung(id, config);
-    const frame = player.renderer.out.frame.peek();
-    const shown = frame
+    const display = player.video.out.display.peek();
+    const shown = display
       ? shownRung(
           selected,
           Object.entries(player.video.source.out.available.peek()).map(([id, c]) => toRung(id, c)),
-          { width: frame.displayWidth, height: frame.displayHeight },
+          display,
         )
       : selected;
     // The catalog is republished for other changes too.
@@ -229,7 +209,7 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
   let moving = false;
   const playbackTimer = setInterval(() => {
     const now = performance.now();
-    const shown = player.renderer.out.timestamp.peek();
+    const shown = player.renderer.out.timestamp.peek()?.asMicros();
     if (shown !== undefined && shown !== lastShown) {
       lastShown = shown;
       movedAt = now;
@@ -243,33 +223,34 @@ export const moqEngine: EngineFactory = (container, options, emit) => {
     }
   }, RUNG_INTERVAL_MS);
 
-  // The engine's clock maps a frame's timestamp to the earliest moment such a frame has
-  // arrived. The age of the frame on screen against that is how far the picture trails the
-  // live edge; the engine aims for its delay.
+  // The engine's clock gives the timestamp that should be on screen now, its delay behind the
+  // newest arrivals. That plus the delay is the live edge; the frame on screen trails it by the
+  // latency, and the engine aims for its delay.
   const latencyTimer = setInterval(() => {
     if (paused.peek() || !player.renderer.out.visible.peek()) return;
-    const reference = player.sync.out.reference.peek();
+    const now = player.sync.now();
     const shown = player.renderer.out.timestamp.peek();
-    if (reference === undefined || shown === undefined) return;
-    const ms = Watch.Net.Time.Milli.now() - reference - shown;
-    emit("latency", { ms: Math.round(ms), targetMs: Math.round(player.sync.out.delay.peek()) });
+    if (now === undefined || shown === undefined) return;
+    const delay = player.sync.out.delay.peek().asMillis();
+    const ms = now.asMillis() + delay - shown.asMillis();
+    emit("latency", { ms: Math.round(ms), targetMs: Math.round(delay) });
   }, LATENCY_INTERVAL_MS);
 
   return {
     tier: "live",
-    setPaused: (value) => paused.set(value),
+    setPaused: (value) => {
+      if (value && !paused.peek()) pausedClock = currentClock();
+      paused.set(value);
+    },
     setAudio: (nextMuted, nextVolume) => {
       muted.set(nextMuted);
       volume.set(nextVolume);
     },
     wallClock: () => {
-      const ms = frameWallClock(
-        player.broadcast.out.catalog.peek(),
-        player.renderer.out.timestamp.peek(),
-      );
-      if (ms !== undefined) lastClock = ms;
-      else if (performance.now() < handoverUntil) return lastClock;
-      return ms;
+      // A paused player drops its subscription, and a renewal's new one paints a fresh frame:
+      // the clock stays where the viewer paused, so chat held for the picture stays held.
+      if (paused.peek()) return pausedClock;
+      return currentClock();
     },
     close: () => {
       closed = true;
@@ -301,13 +282,13 @@ function toRung(
 
 /** Resolves once `connection` sees `broadcast` announced, or after `timeoutMs`. */
 async function sees(connection: Watch.Net.Connection, broadcast: string, timeoutMs: number) {
-  const announced = connection.announced(Watch.Net.Path.Pattern.literal(broadcast));
+  const announced = connection.announced(Watch.Net.Path.from(broadcast));
   const timeout = new Promise<undefined>((resolve) => setTimeout(resolve, timeoutMs));
   try {
     for (;;) {
       const update = await Promise.race([announced.next(), timeout]);
       if (!update) return;
-      if (update.kind !== "retracted") return;
+      if (update.kind === "present") return;
     }
   } finally {
     announced.close();
