@@ -284,6 +284,11 @@
 .player-live[data-live]::before {
   background: #fff;
 }
+.player-time {
+  margin-left: 10px;
+  font: 13px var(--mono);
+  white-space: nowrap;
+}
 .player-gap {
   flex: 1;
 }
@@ -476,8 +481,17 @@
   .rail {
     display: none;
   }
+  /* As in Twitch's app: chat right under the video and the channel's row, past broadcasts
+     after it. */
   .watch-main {
-    overflow: visible;
+    display: contents;
+  }
+  .watch-chat-slot,
+  .chat-expand {
+    order: 1;
+  }
+  .past {
+    order: 2;
   }
   .watch .player :is(video, canvas) {
     max-height: 56dvh;

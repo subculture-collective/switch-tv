@@ -79,6 +79,12 @@ test("phone: one column with chat under the video and no sideways scroll", async
   expect(video && chat).toBeTruthy();
   if (!video || !chat) return;
   expect(chat.y).toBeGreaterThanOrEqual(video.y + video.height);
+  // Chat follows the channel's row directly, and the header keeps to one row.
+  const row = await page.getByRole("region", { name: "Channel" }).boundingBox();
+  expect(row && Math.abs(chat.y - (row.y + row.height))).toBeLessThan(2);
+  expect((await page.locator(".shell-bar").boundingBox())?.height ?? 0).toBeLessThan(70);
+  await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
+  await expect(page.locator(":root")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
