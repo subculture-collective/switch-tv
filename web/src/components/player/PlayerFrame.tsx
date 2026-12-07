@@ -66,6 +66,7 @@ export function PlayerFrame({
   const [speed, setSpeed] = useState(1);
   const [pinnedRung, setPinnedRung] = useState<string | undefined>();
   const lastTouch = useRef<{ at: number; x: number } | undefined>(undefined);
+  const touchShown = useRef(false);
   const recordingPlaylist = recording?.playlist;
   const recordingDuration = recording?.duration_ms;
 
@@ -302,11 +303,18 @@ export function PlayerFrame({
             } else {
               seekMedia(container, 10);
             }
+            touchShown.current = true;
             wake();
             return;
           }
           lastTouch.current = { at: now, x: event.clientX };
-          setIdle((current) => !current);
+          if (touchShown.current) {
+            touchShown.current = false;
+            setIdle(true);
+          } else {
+            touchShown.current = true;
+            setIdle(false);
+          }
           clearTimeout(timer.current);
         }}
       />
