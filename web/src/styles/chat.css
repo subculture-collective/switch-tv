@@ -1,0 +1,73 @@
+/* The chat panel: the status line, the scrolling log and the send box. Its height comes from the
+   page; the log takes whatever is left. */
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+.chat-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.chat-log li {
+  padding: 4px 0;
+}
+.chat-log li.pending {
+  color: var(--quiet);
+}
+.chat-dropped {
+  margin: 0;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.chat-signin {
+  margin: 0;
+  font-size: 14px;
+}
+.chat-send {
+  display: flex;
+  gap: 8px;
+}
+.chat-send input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.chat-send :disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* The pop-out chat page: the panel fills the window. */
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 12px 16px 16px;
+}
+.chat-page h1 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.chat-page .chat-panel {
+  flex: 1;
+}
