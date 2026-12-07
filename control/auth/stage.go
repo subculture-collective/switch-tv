@@ -13,7 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/subculture-collective/switch-tv/control/internal/livekit"
+	"github.com/subculture-collective/zaal/control/internal/livekit"
 )
 
 // Stage rooms are LiveKit rooms where a streamer talks with guests (spike S7).

@@ -18,8 +18,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/subculture-collective/switch-tv/control/health"
-	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
+	"github.com/subculture-collective/zaal/control/health"
+	"github.com/subculture-collective/zaal/control/internal/ratelimit"
 )
 
 const (

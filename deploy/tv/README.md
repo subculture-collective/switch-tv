@@ -1,8 +1,8 @@
-# tv.subcult.tv on Kvant
+# zaal.subcult.tv on Kvant
 
 Issue #134. Everything the phase 2 exit show needs, as system services on Kvant, beside the relay ([deploy/relay](../relay/README.md)) and LiveKit ([deploy/stage](../stage/README.md)) already running there. The owner chose:
 
-- the web app at `https://tv.subcult.tv`, through the Cloudflare tunnel and Caddy on Almaz;
+- the product site and the web app at `https://zaal.subcult.tv`, through the Cloudflare tunnel and Caddy on Almaz (the site answers `/` and `/docs/`; [front.Caddyfile](front.Caddyfile) has the routes);
 - everything on Kvant, Postgres and NATS included;
 - streamers and Stage guests on the LAN only.
 
@@ -25,7 +25,7 @@ streamer on the LAN ── SRT or RTMP ── ingest on 10.0.0.50 ── relay
 | `postgresql` | Unix socket, `127.0.0.1:5432`, `100.89.86.53:5432` | Debian's Postgres 17. Database `switchtv`, owned by role `switchtv` (peer authentication). Role `switchtv_grafana` may only read `qoe_events`, from Dozor |
 | `switch-tv-nats` | `127.0.0.1:4704` | nats-server with JetStream, data in `/var/lib/private/switch-tv-nats` |
 | `switch-tv-chat` | `127.0.0.1:4706` | The chat service |
-| `switch-tv-chat-gateway` | `127.0.0.1:4705` | Centrifugo; accepts the origin `https://tv.subcult.tv` only |
+| `switch-tv-chat-gateway` | `127.0.0.1:4705` | Centrifugo; accepts the origin `https://zaal.subcult.tv` only |
 | `switch-tv-ingest` | per streamer, below | `ingest.sh` and `ingestd`; checks stream keys with controld |
 | `switch-tv-transcode` | none | `moq transcode` with VA-API, as user `switchtv` |
 | `switch-tv-packager` | `127.0.0.1:4707`, MediaMTX on `127.0.0.1:4708` and 4709/udp | LL-HLS of each streamer, and of `probe.hang` so the default watch page has a fallback |
@@ -46,7 +46,7 @@ A listener bridges one broadcast, so each streamer has their own ports. `install
 | 4712 + 10*i* | RTMP, TCP | LAN |
 | 4713 + 10*i* | Stage mix, loopback | the mixer |
 
-So the first streamer sends to `srt://10.0.0.50:4710?streamid=<key>` or `rtmp://10.0.0.50:4712/live` with their stream key, made on `https://tv.subcult.tv/account.html` once they have the streamer role ([control](../../control/README.md#run-locally) shows `set-role`; on Kvant run it as below). Each is transcoded, packaged, recorded and mixed.
+So the first streamer sends to `srt://10.0.0.50:4710?streamid=<key>` or `rtmp://10.0.0.50:4712/live` with their stream key, made on `https://zaal.subcult.tv/account.html` once they have the streamer role ([control](../../control/README.md#run-locally) shows `set-role`; on Kvant run it as below). Each is transcoded, packaged, recorded and mixed.
 
 ```sh
 sudo -u switchtv env DATABASE_URL='postgres://switchtv@/switchtv?host=/run/postgresql' \
@@ -90,12 +90,14 @@ systemd-run --user --scope -p Slice=batch.slice deploy/tv/build.sh
 sudo NODE="$(mise which node)" STREAMERS="<name> ..." deploy/tv/install.sh
 ```
 
-`build.sh` builds as you, into the checkout: the pinned moq, nats-server, Centrifugo and MediaMTX, the Go and Rust services, the web app for `https://tv.subcult.tv` (`TV_ORIGIN` changes it) and the mixer's Chromium. `install.sh` copies all of it to `/usr/local/lib/switch-tv`, installs Postgres 17 if missing, makes the secrets, installs and restarts the units, installs the probe and adds the firewall rules. It is idempotent; leave out `STREAMERS` to keep the list. The relay and LiveKit are not restarted.
+`build.sh` builds as you, into the checkout: the pinned moq, nats-server, Centrifugo and MediaMTX, the Go and Rust services, the web app for `https://zaal.subcult.tv` (`TV_ORIGIN` changes it) and the mixer's Chromium. `install.sh` copies all of it and the product site (`site/`) to `/usr/local/lib/switch-tv`, installs Postgres 17 if missing, makes the secrets, installs and restarts the units, installs the probe and adds the firewall rules. It is idempotent; leave out `STREAMERS` to keep the list. The relay and LiveKit are not restarted.
 
 Then, on Almaz:
 
-1. Copy `tv.Caddyfile` to `/srv/apps/management/config/caddy/sites/tv.Caddyfile`, keep a copy of the Caddyfile as `Caddyfile.before-switch-tv-<timestamp>`, import the new site at its end and reload Caddy. It sends the whole site to `10.0.0.50:4700`.
-2. The tunnel's `*.subcult.tv` rule already covers `tv.subcult.tv`.
+1. Copy `zaal.Caddyfile` to `/srv/apps/management/config/caddy/sites/zaal.Caddyfile`, keep a copy of the Caddyfile as `Caddyfile.before-zaal-<timestamp>`, import the new site at its end and reload Caddy. It sends the whole site to `10.0.0.50:4700`.
+2. The tunnel's `*.subcult.tv` rule already covers `zaal.subcult.tv`.
+
+Until 2026-12-07 the app was at `tv.subcult.tv` (Almaz `sites/tv.Caddyfile`). That name was retired when the app moved here; passkeys made there do not work on the new origin, so those users sign in with their password and add a passkey again.
 
 On Dozor, the dashboards and scrape jobs in [deploy/monitoring](../monitoring/README.md#apply-on-dozor-and-kvant): the Postgres data source uses `100.89.86.53:5432`, database `switchtv`, user `switchtv_grafana` and the password in `/etc/switch-tv/control/grafana-db-password` (copy it file to file into Grafana's secret store).
 
@@ -108,7 +110,7 @@ systemctl is-active switch-tv-{nats,chat,chat-gateway,control,web,ingest,transco
 curl -s -D - -o /dev/null http://10.0.0.50:4700/ | grep -i cross-origin   # both isolation headers
 curl -s http://10.0.0.50:4700/api/directory                               # live channels
 curl -s http://100.89.86.53:9107/metrics | grep '^switchtv_probe_up'      # 1 on both tiers
-curl -s https://tv.subcult.tv/api/directory                               # through the tunnel, once Almaz serves it
+curl -s https://zaal.subcult.tv/api/directory                             # through the tunnel, once Almaz serves it
 ```
 
 While a streamer is live, `http://10.0.0.50:4700/hls/<name>.hang/index.m3u8` lists the source, 720p, 480p and 360p, and after they stop, `/api/vods?broadcast=<name>.hang` lists the recording.

@@ -1,6 +1,6 @@
 # Zaal website
 
-The product site and user docs for Zaal (switch-tv), as static HTML with no build step and no backend. It is meant for <https://zaal.subcult.tv>, served from the files in [deploy/site](../deploy/site/README.md); it is not deployed yet. The app itself runs at <https://tv.subcult.tv>.
+The product site and user docs for Zaal (switch-tv), as static HTML with no build step and no backend. It is served at <https://zaal.subcult.tv> by the web front in [deploy/tv](../deploy/tv/README.md), beside the app: the site answers `/`, `/docs/` and its own files, and the app keeps its pages (`directory.html`, `account.html` and the rest), `/?broadcast=` for the watch page, `/api`, chat and `/hls`. `install.sh` copies this folder, without this README, to `/usr/local/lib/switch-tv/web/site`.
 
 ## Preview
 
@@ -8,7 +8,7 @@ The product site and user docs for Zaal (switch-tv), as static HTML with no buil
 python3 -m http.server 18790 --bind 127.0.0.1 --directory site
 ```
 
-Open `http://127.0.0.1:18790/`, `/docs/` and `/nope` (the 404 page only shows through nginx; locally the server's own 404 appears).
+Open `http://127.0.0.1:18790/`, `/docs/` and `/nope` (the 404 page only shows through the web front; locally the server's own 404 appears). Links to app pages such as `directory.html` work only on the deployed site.
 
 ## Keeping it accurate
 

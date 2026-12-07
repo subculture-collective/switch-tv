@@ -22,8 +22,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/subculture-collective/switch-tv/control/internal/chattoken"
-	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
+	"github.com/subculture-collective/zaal/control/internal/chattoken"
+	"github.com/subculture-collective/zaal/control/internal/ratelimit"
 )
 
 // Role is what a user may do. Each user has exactly one.

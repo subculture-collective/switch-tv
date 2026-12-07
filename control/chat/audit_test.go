@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/chat"
+	"github.com/subculture-collective/zaal/control/chat"
 )
 
 func admin(name string) account { return account{name, "admin"} }

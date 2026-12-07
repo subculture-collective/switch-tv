@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/subculture-collective/switch-tv/control/auth"
+	"github.com/subculture-collective/zaal/control/auth"
 )
 
 func TestStreamKeys(t *testing.T) {

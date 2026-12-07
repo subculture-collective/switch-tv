@@ -9,7 +9,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/subculture-collective/switch-tv/control/auth"
+	"github.com/subculture-collective/zaal/control/auth"
 )
 
 // fakeLiveKit answers ListRooms with the rooms in live, each with a publisher.

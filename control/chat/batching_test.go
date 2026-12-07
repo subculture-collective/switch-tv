@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/chat"
+	"github.com/subculture-collective/zaal/control/chat"
 )
 
 // TestBusyChannel sends 100 messages a second to a channel that delivers the

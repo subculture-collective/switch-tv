@@ -21,7 +21,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
+	"github.com/subculture-collective/zaal/control/internal/ratelimit"
 )
 
 const (

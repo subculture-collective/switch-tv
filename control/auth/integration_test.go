@@ -22,8 +22,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/subculture-collective/switch-tv/control/auth"
-	"github.com/subculture-collective/switch-tv/control/internal/pgtest"
+	"github.com/subculture-collective/zaal/control/auth"
+	"github.com/subculture-collective/zaal/control/internal/pgtest"
 )
 
 // The tests share one Postgres. Each gets its own database, cloned from a

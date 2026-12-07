@@ -10,7 +10,7 @@ Group=switchtv
 Environment=DATABASE_URL=postgres://switchtv@/switchtv?host=/run/postgresql
 Environment=CONTROL_ADDR=127.0.0.1:4701
 Environment=INTERNAL_ADDR=127.0.0.1:4702
-Environment=PUBLIC_URL=https://tv.subcult.tv
+Environment=PUBLIC_URL=https://zaal.subcult.tv
 Environment=TRUST_PROXY=true
 Environment=METRICS_ADDR=100.89.86.53:9102
 Environment=RELAY_URL=https://relay.subcult.tv

@@ -23,8 +23,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/ingest"
-	"github.com/subculture-collective/switch-tv/control/internal/metrics"
+	"github.com/subculture-collective/zaal/control/ingest"
+	"github.com/subculture-collective/zaal/control/internal/metrics"
 )
 
 var streamPattern = regexp.MustCompile(`^([^:]+\.hang):([0-9]+):([0-9]+)(?::([0-9]+))?$`)

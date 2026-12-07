@@ -14,7 +14,7 @@ import (
 
 	"github.com/centrifugal/centrifuge-go"
 
-	"github.com/subculture-collective/switch-tv/control/chat"
+	"github.com/subculture-collective/zaal/control/chat"
 )
 
 const (

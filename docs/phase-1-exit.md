@@ -1,7 +1,7 @@
 # Phase 1 exit test
 
-Issue [#34](https://github.com/subculture-collective/switch-tv/issues/34). The
-roadmap ([#2](https://github.com/subculture-collective/switch-tv/issues/2)) sets
+Issue [#34](https://github.com/subculture-collective/zaal/issues/34). The
+roadmap ([#2](https://github.com/subculture-collective/zaal/issues/2)) sets
 the gate: 10 concurrent streams and 1,000 synthetic viewers, with p95 latency
 under 1 s on MoQ and under 4 s on LL-HLS, and the fallback rate recorded.
 
@@ -72,7 +72,7 @@ fallback reasons.
 
 Only the 3 browser players can fall back. The 1,000 headless viewers stay on
 the tier they were given, so this run does not measure how often real viewers
-fall back. Issue [#14](https://github.com/subculture-collective/switch-tv/issues/14)
+fall back. Issue [#14](https://github.com/subculture-collective/zaal/issues/14)
 (spike S4) is meant to answer that.
 
 ### Server side
@@ -109,7 +109,7 @@ stayed active, and no system unit failed.
   limit or NAT. The roadmap notes that Kvant's 1 Gbps uplink serves about 300
   viewers at 3 Mbps; this run sent about 1.8 Gb/s of LL-HLS alone over loopback.
   Viewers from several machines are
-  [#78](https://github.com/subculture-collective/switch-tv/issues/78).
+  [#78](https://github.com/subculture-collective/zaal/issues/78).
 - **A busy generator.** The load average reached 70 on 24 CPUs, and the test had
   a low CPU weight. That makes the figures worse, not better, but it also means
   the generator and the system under test competed for the same CPUs.

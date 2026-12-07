@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/internal/chattoken"
+	"github.com/subculture-collective/zaal/control/internal/chattoken"
 )
 
 // chatToken gives the signed-in user a short-lived token that connects them to

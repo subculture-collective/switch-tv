@@ -12,7 +12,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/subculture-collective/switch-tv/control/internal/pgtest"
+	"github.com/subculture-collective/zaal/control/internal/pgtest"
 )
 
 func main() {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/subculture-collective/switch-tv/control/health"
+	"github.com/subculture-collective/zaal/control/health"
 )
 
 // Stream keys let a streamer go live on their channel. A key is a random

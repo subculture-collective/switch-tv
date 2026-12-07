@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/internal/livekit"
+	"github.com/subculture-collective/zaal/control/internal/livekit"
 )
 
 // The front row: a few viewers of a stream watch its Stage room directly, as

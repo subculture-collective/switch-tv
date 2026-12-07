@@ -1,4 +1,0 @@
-http://zaal.subcult.tv {
-    encode gzip zstd
-    reverse_proxy zaal-site:8080
-}

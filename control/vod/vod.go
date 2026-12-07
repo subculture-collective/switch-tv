@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/internal/ratelimit"
-	"github.com/subculture-collective/switch-tv/control/internal/s3"
-	"github.com/subculture-collective/switch-tv/control/session"
+	"github.com/subculture-collective/zaal/control/internal/ratelimit"
+	"github.com/subculture-collective/zaal/control/internal/s3"
+	"github.com/subculture-collective/zaal/control/session"
 )
 
 // Store is the bucket the recorder writes to.

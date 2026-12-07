@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/subculture-collective/switch-tv/control/chat"
+	"github.com/subculture-collective/zaal/control/chat"
 )
 
 // replayAll follows chat:replay's pages from fromMS to toMS.

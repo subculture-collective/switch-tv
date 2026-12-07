@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/subculture-collective/switch-tv/control/internal/pgtest"
+	"github.com/subculture-collective/zaal/control/internal/pgtest"
 )
 
 // testPool starts a throwaway Postgres with the QoE tables.
