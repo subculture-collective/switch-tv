@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zaal: live streams where your chat sees what you see</title>
+<meta name="description" content="Zaal is SUBCULT's live streaming platform, in development. Chat sits beside the picture and each message waits for the frame it was sent against. Free and open source under the AGPL-3.0.">
+<link rel="canonical" href="https://zaal.subcult.tv/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Zaal: your chat sees what you see">
+<meta property="og:description" content="Live streams from SUBCULT with chat held to the picture. In development, open source under the AGPL-3.0.">
+<meta property="og:url" content="https://zaal.subcult.tv/">
+<meta property="og:image" content="https://zaal.subcult.tv/assets/og.png">
+<meta property="og:image:alt" content="ZAAL. A lavender letter board reading 'Tonight in the Zaal: your chat sees what you see'.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F4F2F8">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="assets/favicon-16.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem("zaal-theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="felt">
+  <header class="wrap bar">
+    <a class="brand" href="./"><img src="assets/mark-primary.svg" alt="" width="44" height="44" data-mark>ZAAL</a>
+    <nav class="nav" aria-label="Main">
+      <a href="docs/">Docs</a>
+      <a href="#run">Install</a>
+      <a href="https://github.com/subculture-collective/switch-tv">Git</a>
+      <a href="https://subcult.tv/support">Support</a>
+    </nav>
+    <div class="themes" role="group" aria-label="Theme" data-themes>
+      <button type="button" data-theme-choice="system" aria-pressed="true">Auto</button>
+      <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-theme-choice="violet" aria-pressed="false">Violet</button>
+    </div>
+  </header>
+
+  <main id="main">
+  <div class="wrap hero">
+    <p class="heading board" data-board><span class="sr">Tonight in the Zaal</span><span aria-hidden="true"><span class="w"><span class="l">T</span><span class="l">o</span><span class="l">n</span><span class="l">i</span><span class="l">g</span><span class="l">h</span><span class="l">t</span></span><span class="w"><span class="l">i</span><span class="l">n</span></span><span class="w"><span class="l">t</span><span class="l">h</span><span class="l">e</span></span><span class="w"><span class="l">Z</span><span class="l">a</span><span class="l">a</span><span class="l">l</span></span></span></p>
+    <h1 class="board" data-board><span class="sr">Your chat sees what you see</span><span aria-hidden="true"><span class="w"><span class="l">Y</span><span class="l">o</span><span class="l">u</span><span class="l">r</span></span><span class="w"><span class="l">c</span><span class="l">h</span><span class="l">a</span><span class="l">t</span></span><span class="w"><span class="l">s</span><span class="l">e</span><span class="l">e</span><span class="l">s</span></span><span class="w"><span class="l">w</span><span class="l">h</span><span class="l">a</span><span class="l">t</span></span><span class="w"><span class="l">y</span><span class="l">o</span><span class="l">u</span></span><span class="w"><span class="l">s</span><span class="l">e</span><span class="l">e</span></span></span></h1>
+    <p class="lede">Zaal is SUBCULT's live streaming platform. Chat sits beside the picture, and each message waits until your picture reaches the moment it was sent, so everyone in the room reads it beside the same frame.</p>
+    <div class="actions">
+      <a class="btn fill" href="https://tv.subcult.tv/">Watch who's live</a>
+      <a class="btn" href="docs/">Read the docs</a>
+    </div>
+    <p class="status-line">In development. Free to watch. Open source under the AGPL-3.0.</p>
+  </div>
+  </main>
+</div>
+
+<section class="wrap split" aria-labelledby="demo-title">
+  <div>
+    <h2 id="demo-title">Two seats, one moment</h2>
+    <p>Viewers are never exactly together. One watches over Media over QUIC about half a second behind live; another, on a network that needs LL-HLS, is a few seconds behind. In most chats the second viewer reads "what a shot" before the shot.</p>
+    <p>Zaal stamps each message with the frame on the sender's screen. Each viewer's chat holds it until their own picture reaches that frame.</p>
+    <p class="note">A browser mock-up of the watch page, not a live stream. The delays are the design targets (about 0.3 to 1 s on MoQ, 2 to 4 s on LL-HLS), not measurements.</p>
+  </div>
+  <div>
+    <div class="seats" data-demo>
+      <article class="seat" aria-label="Viewer 0.6 seconds behind live">
+        <header><span>Seat A · MoQ</span><span data-delay="0.6">0.6 s behind</span></header>
+        <div class="pic"><span class="tc" data-tc>00:12:04.0</span><span class="lv">Live</span></div>
+        <ol class="chat" data-chat aria-live="polite">
+          <li><span class="at">12:02.0</span><span class="u">mira</span>what a shot</li>
+          <li><span class="at">12:03.5</span><span class="u">jules</span>again, slower</li>
+        </ol>
+      </article>
+      <article class="seat" aria-label="Viewer 3 seconds behind live">
+        <header><span>Seat B · LL-HLS</span><span data-delay="3">3 s behind</span></header>
+        <div class="pic"><span class="tc" data-tc>00:12:04.0</span><span class="lv">Live</span></div>
+        <ol class="chat" data-chat>
+          <li><span class="at">12:02.0</span><span class="u">mira</span>what a shot</li>
+          <li><span class="at">12:03.5</span><span class="u">jules</span>again, slower</li>
+        </ol>
+      </article>
+    </div>
+    <div class="demo-controls">
+      <button class="btn fill" type="button" data-send hidden>Send "now!" from seat A</button>
+      <p class="note" data-demo-status role="status">Both seats show each message beside frame 12:02.0, whatever their delay.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap rule-top" aria-labelledby="covers-title">
+  <h2 id="covers-title">What's in the hall</h2>
+  <ol class="rows">
+    <li><span class="n">2</span><div><h3>Ways to watch</h3><p>Media over QUIC first, aiming for under a second behind live. Browsers and networks that cannot use it get LL-HLS. The player picks for you.</p></div></li>
+    <li><span class="n">3</span><div><h3>Ways to go live</h3><p>WHIP from OBS 30 or later, SRT, or RTMP for older tools, each with your own stream key.</p></div></li>
+    <li><span class="n">5</span><div><h3>Front-row seats</h3><p>While a streamer has guests on Stage, up to five viewers per stream (the default) can take a front-row seat and watch the Stage room directly, with the least delay.</p></div></li>
+    <li><span class="n">10</span><div><h3>People on Stage</h3><p>A streamer invites guests into a Stage room to talk on camera. The room's mix replaces the stream's picture while guests are on. A room holds up to ten, front row included.</p></div></li>
+    <li><span class="n">15</span><div><h3>Seconds of hold, at most</h3><p>Chat holds each message until your picture reaches its frame, for up to 15 seconds. Sign up with a password or a passkey to chat. Moderators can delete messages, time people out, ban and turn on slow mode.</p></div></li>
+  </ol>
+  <p class="note">Finished broadcasts are recorded and play back with their chat. Counts come from the source: <code>STAGE_FRONT_ROW_SEATS</code> in <code>control/</code>, the room limit in <code>deploy/stage/</code> and the hold cap in <code>web/chat/</code>.</p>
+</section>
+
+<section class="wrap rule-top split" id="run" aria-labelledby="run-title">
+  <div>
+    <h2 id="run-title">Watch, stream or run it</h2>
+    <p>Zaal is in development. It runs on SUBCULT's own hardware, and things break and change. Watching is free and needs no account.</p>
+  </div>
+  <div>
+    <h3>Watch</h3>
+    <p>Open <a href="https://tv.subcult.tv/">tv.subcult.tv</a> for the channels that are live now. Sign up there to chat.</p>
+    <h3>Stream on SUBCULT's Zaal</h3>
+    <p>Each streamer gets their own ingest address, set up by SUBCULT, so there is no self-serve sign-up for streaming yet. <a href="https://github.com/subculture-collective/switch-tv/issues">Open an issue</a> to ask for a channel. The <a href="docs/#go-live">docs</a> cover the OBS settings.</p>
+    <h3>Run it yourself</h3>
+    <p>On Linux with <code>make</code>, <code>ffmpeg</code>, Rust, Go 1.27 and Node 26:</p>
+<pre><code>git clone https://github.com/subculture-collective/switch-tv
+cd switch-tv
+make dev</code></pre>
+    <p>That starts a relay, a test pattern and the web app on <code>127.0.0.1:5180</code>. The first run builds the pinned MoQ tools, which takes several minutes.</p>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="support-title">
+  <div class="support">
+    <h2 id="support-title">Kept running by SUBCULT</h2>
+    <p>Zaal has no ads and no paid tiers. SUBCULT is a small collective that builds and hosts it; members' support pays for the machines and the time.</p>
+    <a class="btn fill" href="https://subcult.tv/support">Support SUBCULT</a>
+  </div>
+</section>
+
+<footer class="wrap site">
+  <nav aria-label="Footer">
+    <a href="docs/">Docs</a>
+    <a href="https://github.com/subculture-collective/switch-tv">Source</a>
+    <a href="https://github.com/subculture-collective/switch-tv/issues">Issues</a>
+    <a href="https://subcult.tv/support">Support</a>
+    <a href="https://subcult.tv">subcult.tv</a>
+  </nav>
+  <p>Zaal (switch-tv) is free software under the GNU AGPL-3.0. A SUBCULT project.</p>
+</footer>
+</body>
+</html>
