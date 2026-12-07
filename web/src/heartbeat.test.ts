@@ -42,3 +42,40 @@ test("reports while watching, as often as the control plane asks", async (t) => 
   await after(5000);
   assert.equal(sent.length, 4);
 });
+
+test("a reload in the same tab reports the same viewer", async (t) => {
+  const store = new Map<string, string>();
+  // Node has a sessionStorage of its own; mock.property cannot restore an accessor.
+  const real = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    },
+  });
+  t.after(() => {
+    if (real) Object.defineProperty(globalThis, "sessionStorage", real);
+  });
+  const sent: { viewer: string }[] = [];
+  t.mock.method(globalThis, "fetch", async (_path: string, init: RequestInit) => {
+    sent.push(JSON.parse(init.body as string));
+    return Response.json({ interval_ms: 5000 });
+  });
+  const first = startHeartbeat({ broadcast: "alice.hang", watching: () => true });
+  await settle();
+  first();
+  const second = startHeartbeat({ broadcast: "alice.hang", watching: () => true });
+  await settle();
+  second();
+  assert.equal(sent.length, 2);
+  assert.match(sent[0]?.viewer ?? "", /^[0-9a-f]{32}$/);
+  assert.equal(sent[1]?.viewer, sent[0]?.viewer);
+
+  // Another tab has its own storage, and so its own id.
+  store.clear();
+  const other = startHeartbeat({ broadcast: "alice.hang", watching: () => true });
+  await settle();
+  other();
+  assert.notEqual(sent[2]?.viewer, sent[0]?.viewer);
+});
