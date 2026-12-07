@@ -366,16 +366,35 @@ endpoints needs a session.
 
 | Method and path | Result |
 |---|---|
-| `GET /api/vods?broadcast=NAME` | `recordings`, newest first: `id`, `started_at` (capture time of the first frame, or null), `duration_ms`, `playlist`; 503 without a bucket |
+| `GET /api/vods?broadcast=NAME[&live=1]` | `recordings`, newest first: `id`, `started_at` (capture time of the first frame, or null), `duration_ms`, `playlist`; with `live=1`, the recording the stream is making now comes first, with `"live": true`; 503 without a bucket |
 | `GET /api/vods/{broadcast}/{recording}/index.m3u8` | Multivariant playlist: every video rendition, the source first, with the sound as their audio group |
-| `GET /api/vods/{broadcast}/{recording}/{rendition}/index.m3u8` | Media playlist, `EXT-X-PLAYLIST-TYPE:VOD` |
+| `GET /api/vods/{broadcast}/{recording}/{rendition}/index.m3u8` | Media playlist: `EXT-X-PLAYLIST-TYPE:VOD` and `ENDLIST` when finished, `EVENT` and no `ENDLIST` while the recording is in progress |
 | `GET /api/vods/{broadcast}/{recording}/{rendition}/{init or segment}` | The object from the bucket, `Range` passed through |
 
 - **Finished** means the source rendition's `index.json` says `ended`, or was
   last written more than 5 minutes ago (the recorder rewrites it every minute
-  while it records, so its recorder stopped before the broadcast ended). Only
-  finished recordings are listed or played, and the list looks at the newest 50
-  of a stream.
+  while it records, so its recorder stopped before the broadcast ended). The
+  list offers only finished recordings, plus, on `live=1`, the newest one if
+  it is in progress and its newest segment is under 30 s old; it looks at the
+  newest 50 of a stream.
+- **A recording in progress** is played as it grows, so a player can rewind a
+  live stream (#165). Its playlists are `EXT-X-PLAYLIST-TYPE:EVENT`: segments
+  are only ever added, and there is no `ENDLIST` until the recording is
+  finished, when the same URL answers a VOD playlist. controld reads
+  `index.json`, which the recorder rewrites once a minute, then HEADs each
+  segment written since and reads its `x-amz-meta-*` values (as `liveIndex`
+  does for live clips), and keeps the result for 2 s. After that, a reload
+  carries on from the kept index and HEADs only the segments written since.
+  However many viewers reload, the bucket sees one HEAD per new segment and
+  rendition, plus one that finds nothing, every 2 s. Segments are fetched
+  through the same route as a finished recording's, and the newest ones play
+  before `index.json` lists them. Playlists carry `Cache-Control: max-age=1`.
+  A rendition with no `index.json` yet is found from its folder, so a
+  recording plays from its first segment. The newest stored segment ends 1 to
+  5 s behind the live picture (`make e2e-record` measured 1.3 s at best, 3.4 s
+  at the median, 5.3 s at worst: a 4 s segment and its upload), and the kept
+  index adds up to 2 s, so the newest playlisted segment is up to about 7 s
+  behind.
 - **Playlists** come from each rendition's `index.json`. Each segment carries
   `EXT-X-PROGRAM-DATE-TIME` from its stored capture time, and runs up to the
   start of the next, so a gap a recorder restart left stays in the timeline:
@@ -396,7 +415,8 @@ endpoints needs a session.
   media playlists can point their segments at it, and controld serves only the
   playlists; that is not built.
 - `index.json` files of finished recordings and parsed initialization segments
-  are cached in memory for a day, everything else for 10 s, up to 4,096
+  are cached in memory for a day, everything else for 10 s (a live
+  recording's index for 2 s, and 5 minutes to carry on from), up to 4,096
   entries. The list endpoint takes 30 requests from a client address at once,
   then one a second.
 

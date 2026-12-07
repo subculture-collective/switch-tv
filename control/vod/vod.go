@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +49,16 @@ const (
 	finishedTTL = 24 * time.Hour
 	liveTTL     = 10 * time.Second
 	maxCached   = 4096
+	// liveFresh is how long the index of a recording in progress is reused
+	// before the bucket is asked for the segments written since: the most that
+	// a playlist can lag behind the recorder. liveKept is how long it is kept
+	// to carry on from.
+	liveFresh = 2 * time.Second
+	liveKept  = staleAfter
+	// recentSegment is how recently a live recording's newest segment must
+	// have been written for the list to offer it as live: the recorder writes
+	// one about every 4 s.
+	recentSegment = 30 * time.Second
 )
 
 var (
@@ -89,6 +100,10 @@ type Recording struct {
 	DurationMS int64 `json:"duration_ms"`
 	// Playlist is the multivariant HLS playlist's path.
 	Playlist string `json:"playlist"`
+	// Live is set on the recording a live stream is making now, which the list
+	// offers only on request. Its playlist grows and has no ENDLIST until the
+	// stream ends; DurationMS is how much is stored so far.
+	Live bool `json:"live,omitempty"`
 }
 
 // Handler serves /api/vods.
@@ -158,7 +173,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // list answers GET /api/vods?broadcast=NAME with the stream's finished
-// recordings, newest first.
+// recordings, newest first. With live=1 it starts with the recording the
+// stream is making now, if it is live.
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		h.fail(w, r, &httpError{http.StatusServiceUnavailable, "recordings are not configured"})
@@ -180,9 +196,26 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	found := []Recording{}
-	for _, id := range names {
-		index, finished, err := h.index(r.Context(), broadcast, id, sourceRendition)
-		if errors.Is(err, s3.ErrNotFound) || (err == nil && (!finished || len(index.Segments) == 0)) {
+	for i, id := range names {
+		var index *Index
+		live := false
+		if i == 0 && r.URL.Query().Get("live") == "1" {
+			// Only the newest recording can be in progress.
+			var p playback
+			p, err = h.playback(r.Context(), broadcast, id, sourceRendition)
+			index, live = p.index, p.live
+			if live && h.now().Sub(p.modified) > recentSegment {
+				continue
+			}
+		} else {
+			var finished bool
+			index, finished, err = h.index(r.Context(), broadcast, id, sourceRendition)
+			if err == nil && (!finished || len(index.Segments) == 0) {
+				continue
+			}
+		}
+		var missing *httpError
+		if errors.Is(err, s3.ErrNotFound) || (errors.As(err, &missing) && missing.status == http.StatusNotFound) {
 			continue
 		}
 		if err != nil {
@@ -194,6 +227,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			StartedAt:  index.Segments[0].Capture,
 			DurationMS: playable(index.Segments).Milliseconds(),
 			Playlist:   fmt.Sprintf("/api/vods/%s/%s/index.m3u8", broadcast, id),
+			Live:       live,
 		})
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -274,6 +308,152 @@ func (h *Handler) finishedIndex(ctx context.Context, broadcast, recording, rendi
 	return index, err
 }
 
+// playback is a rendition as a player may fetch it: a finished recording's
+// index, or the index of a recording in progress so far.
+type playback struct {
+	index *Index
+	live  bool
+	// modified is when a live recording's newest segment was written.
+	modified time.Time
+}
+
+// playback is finishedIndex, but also reads a recording in progress, from
+// its index.json and the segments written since.
+func (h *Handler) playback(ctx context.Context, broadcast, recording, rendition string) (playback, error) {
+	notFound := &httpError{http.StatusNotFound, "no such recording"}
+	index, finished, err := h.index(ctx, broadcast, recording, rendition)
+	switch {
+	case err == nil && finished:
+		if len(index.Segments) == 0 {
+			return playback{}, notFound
+		}
+		return playback{index: index}, nil
+	case errors.Is(err, s3.ErrNotFound):
+		// The recorder writes the first index.json a minute in: look for the
+		// recording's folder before asking after its segments.
+		names, err := h.folders(ctx, h.prefix+broadcast+"/")
+		if err != nil {
+			return playback{}, err
+		}
+		if !slices.Contains(names, recording) {
+			return playback{}, notFound
+		}
+	case err != nil:
+		return playback{}, err
+	}
+	live, modified, err := h.live(ctx, broadcast, recording, rendition)
+	if err != nil {
+		return playback{}, err
+	}
+	if len(live.Segments) == 0 {
+		return playback{}, notFound
+	}
+	return playback{index: live, live: true, modified: modified}, nil
+}
+
+type liveEntry struct {
+	index    *Index
+	modified time.Time
+	read     time.Time
+}
+
+// live is liveIndex, remembered for liveFresh. When that has passed, it
+// carries on from the index it remembered, so that a playlist reload asks the
+// bucket about the segments written since and no others.
+func (h *Handler) live(ctx context.Context, broadcast, recording, rendition string) (*Index, time.Time, error) {
+	key := "live " + h.prefix + broadcast + "/" + recording + "/" + rendition
+	var known liveEntry
+	if v, ok := h.cached(key); ok {
+		known = v.(liveEntry)
+		if h.now().Sub(known.read) < liveFresh {
+			return known.index, known.modified, nil
+		}
+	}
+	index, modified, err := h.liveIndex(ctx, broadcast, recording, rendition, known.index, known.modified)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	h.keep(key, liveEntry{index, modified, h.now()}, liveKept)
+	return index, modified, nil
+}
+
+// liveIndex reads a rendition of a recording in progress: its index.json,
+// which the recorder rewrites once a minute, and then the metadata of each
+// segment written since, as the recorder itself does when it restarts. With
+// known (and the modified time it came with), it carries on from there. It
+// never changes known, which may be shared. modified is when the newest
+// segment was written.
+func (h *Handler) liveIndex(ctx context.Context, broadcast, recording, rendition string, known *Index, modified time.Time) (*Index, time.Time, error) {
+	index := known
+	if index == nil {
+		read, _, err := h.index(ctx, broadcast, recording, rendition)
+		switch {
+		case errors.Is(err, s3.ErrNotFound):
+			read = &Index{}
+		case err != nil:
+			return nil, time.Time{}, err
+		}
+		index = &Index{Kind: read.Kind, Segments: read.Segments}
+		if index.Kind == "" {
+			index.Kind = "video"
+			if rendition == "audio" {
+				index.Kind = "audio"
+			}
+		}
+	}
+	folder := h.prefix + broadcast + "/" + recording + "/" + rendition + "/"
+	// Segments are added to a copy: a slice with no spare room is copied by append.
+	segments := slices.Clip(index.Segments)
+	for {
+		uri := fmt.Sprintf("%06d.m4s", len(segments)+1)
+		header, err := h.store.Head(ctx, folder+uri)
+		if errors.Is(err, s3.ErrNotFound) {
+			break
+		}
+		if err != nil {
+			return nil, time.Time{}, err
+		}
+		s, ok := segmentFromMeta(uri, header)
+		if !ok {
+			return nil, time.Time{}, fmt.Errorf("%s%s: unreadable metadata", folder, uri)
+		}
+		segments = append(segments, s)
+		modified, _ = http.ParseTime(header.Get("Last-Modified"))
+	}
+	if len(segments) > len(index.Segments) {
+		index = &Index{Kind: index.Kind, Segments: segments}
+	}
+	if modified.IsZero() && len(segments) > 0 {
+		header, err := h.store.Head(ctx, folder+segments[len(segments)-1].URI)
+		if err != nil && !errors.Is(err, s3.ErrNotFound) {
+			return nil, time.Time{}, err
+		}
+		if header != nil {
+			modified, _ = http.ParseTime(header.Get("Last-Modified"))
+		}
+	}
+	return index, modified, nil
+}
+
+// segmentFromMeta reads a segment's x-amz-meta-* values, which the recorder
+// sets as it sets the index's fields.
+func segmentFromMeta(uri string, header http.Header) (Segment, bool) {
+	number := func(name string) (int64, bool) {
+		n, err := strconv.ParseInt(header.Get("X-Amz-Meta-"+name), 10, 64)
+		return n, err == nil
+	}
+	s := Segment{URI: uri, Init: header.Get("X-Amz-Meta-Init")}
+	var ok [4]bool
+	s.Timescale, ok[0] = number("Timescale")
+	s.Start, ok[1] = number("Start")
+	s.Duration, ok[2] = number("Duration")
+	s.Bytes, ok[3] = number("Bytes")
+	if capture, err := time.Parse(time.RFC3339Nano, header.Get("X-Amz-Meta-Capture")); err == nil {
+		s.Capture = &capture
+	}
+	return s, ok == [4]bool{true, true, true, true} && segmentName.MatchString(s.Init)
+}
+
 func (h *Handler) initTrack(ctx context.Context, broadcast, recording, rendition, init string) (track, error) {
 	i, err := h.readInitSegment(ctx, broadcast, recording, rendition, init)
 	return i.track, err
@@ -336,7 +516,7 @@ func pathParts(r *http.Request) (broadcast, recording string, err error) {
 	return broadcast, recording, nil
 }
 
-// multivariant lists every rendition of a finished recording: the video ones
+// multivariant lists every rendition of a recording: the video ones
 // as variants, best first, and the sound as their audio group.
 func (h *Handler) multivariant(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
@@ -349,7 +529,8 @@ func (h *Handler) multivariant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if _, err := h.finishedIndex(ctx, broadcast, recording, sourceRendition); err != nil {
+	source, err := h.playback(ctx, broadcast, recording, sourceRendition)
+	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
@@ -364,7 +545,7 @@ func (h *Handler) multivariant(w http.ResponseWriter, r *http.Request) {
 		if !renditionName.MatchString(name) {
 			continue
 		}
-		index, err := h.finishedIndex(ctx, broadcast, recording, name)
+		p, err := h.playback(ctx, broadcast, recording, name)
 		var missing *httpError
 		if errors.As(err, &missing) {
 			continue
@@ -373,6 +554,7 @@ func (h *Handler) multivariant(w http.ResponseWriter, r *http.Request) {
 			h.fail(w, r, err)
 			return
 		}
+		index := p.index
 		v := variant{name: name, peak: peakBitrate(index.Segments), average: averageBitrate(index.Segments)}
 		if v.track, err = h.initTrack(ctx, broadcast, recording, name, index.Segments[0].Init); err != nil {
 			h.fail(w, r, err)
@@ -386,10 +568,10 @@ func (h *Handler) multivariant(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(videos) == 0 {
-		h.fail(w, r, &httpError{http.StatusNotFound, "no such finished recording"})
+		h.fail(w, r, &httpError{http.StatusNotFound, "no such recording"})
 		return
 	}
-	playlist(w, multivariantPlaylist(videos, audio))
+	playlist(w, multivariantPlaylist(videos, audio), source.live)
 }
 
 // sortVariants puts the source first, so players start on it, then the rungs
@@ -463,12 +645,12 @@ func (h *Handler) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if file == "index.m3u8" {
-		index, err := h.finishedIndex(r.Context(), broadcast, recording, rendition)
+		p, err := h.playback(r.Context(), broadcast, recording, rendition)
 		if err != nil {
 			h.fail(w, r, err)
 			return
 		}
-		playlist(w, mediaPlaylist(index.Segments))
+		playlist(w, mediaPlaylist(p.index.Segments, p.live), p.live)
 		return
 	}
 	h.proxy(w, r, h.prefix+broadcast+"/"+recording+"/"+rendition+"/"+file)
@@ -509,10 +691,16 @@ func (h *Handler) proxy(w http.ResponseWriter, r *http.Request, key string) {
 	}
 }
 
-func playlist(w http.ResponseWriter, body string) {
+// playlist answers with a playlist body. A live one is reloaded about every
+// target duration, and is not kept longer than controld keeps its index.
+func playlist(w http.ResponseWriter, body string, live bool) {
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
-	// A finished recording's playlists do not change.
-	w.Header().Set("Cache-Control", "public, max-age=300")
+	if live {
+		w.Header().Set("Cache-Control", "public, max-age=1")
+	} else {
+		// A finished recording's playlists do not change.
+		w.Header().Set("Cache-Control", "public, max-age=300")
+	}
 	_, _ = io.WriteString(w, body)
 }
 
@@ -544,12 +732,12 @@ func playable(segments []Segment) time.Duration {
 	return time.Duration(total * float64(time.Second))
 }
 
-func mediaPlaylist(segments []Segment) string {
+func mediaPlaylist(segments []Segment, live bool) string {
 	entries := make([]entry, len(segments))
 	for i, s := range segments {
 		entries[i] = entry{uri: s.URI, init: s.Init, seconds: seconds(segments, i), capture: s.Capture}
 	}
-	return writeMedia(entries)
+	return writeMedia(entries, live)
 }
 
 // entry is one segment of a media playlist, or a byte range of one.
@@ -561,13 +749,19 @@ type entry struct {
 	offset, length int64
 }
 
-func writeMedia(entries []entry) string {
+// writeMedia writes a media playlist. A live one is an EVENT playlist, which
+// only grows, and has no ENDLIST for the player to stop reloading at.
+func writeMedia(entries []entry, live bool) string {
 	target := 1.0
 	for _, e := range entries {
 		target = max(target, math.Ceil(e.seconds))
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:%d\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-INDEPENDENT-SEGMENTS\n", int(target))
+	kind := "VOD"
+	if live {
+		kind = "EVENT"
+	}
+	fmt.Fprintf(&b, "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:%d\n#EXT-X-PLAYLIST-TYPE:%s\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-INDEPENDENT-SEGMENTS\n", int(target), kind)
 	init := ""
 	for _, e := range entries {
 		if e.init != init {
@@ -586,7 +780,9 @@ func writeMedia(entries []entry) string {
 		}
 		fmt.Fprintf(&b, "%s\n", e.uri)
 	}
-	b.WriteString("#EXT-X-ENDLIST\n")
+	if !live {
+		b.WriteString("#EXT-X-ENDLIST\n")
+	}
 	return b.String()
 }
 
