@@ -1,0 +1,40 @@
+/* The Stage page: the join controls, then one tile for each person in the room. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+}
+.row input {
+  min-width: 0;
+  font: 14px var(--mono);
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.row .invite-link {
+  flex: 1 1 20rem;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.tiles figure {
+  margin: 0;
+}
+.tiles video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--player);
+  border-radius: var(--radius);
+}
+.tiles figcaption {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
