@@ -61,7 +61,11 @@ export function Watch() {
     }),
     [config],
   );
-  const requestedRecording = new URLSearchParams(location.search).get("recording");
+  // The recording in the URL the page opened with. The page rewrites the URL as the viewer moves
+  // between live and recordings, so it is read once.
+  const [requestedRecording] = useState(() =>
+    new URLSearchParams(location.search).get("recording"),
+  );
   const [recording, setRecording] = useState<Recording | null>(null);
   const [liveRecording, setLiveRecording] = useState<Recording | null>(null);
   const [rewindPosition, setRewindPosition] = useState<number | undefined>();
@@ -89,7 +93,7 @@ export function Watch() {
   useEffect(() => {
     let current = true;
     const load = async () => {
-      const recordings = await pastBroadcasts(stream).catch(() => undefined);
+      const recordings = await pastBroadcasts(stream, { live: true }).catch(() => undefined);
       if (!current) return;
       if (requestedRecording) {
         const found = recordings?.find((item) => item.id === requestedRecording);
@@ -122,6 +126,8 @@ export function Watch() {
   const name = listed?.name ?? stream.replace(/\.hang$/, "");
   // Live while listed or while the player shows it; a broadcast need not be a listed channel.
   const live = listed !== undefined;
+  // Before the directory first answers, the channel is neither live nor offline.
+  const offline = channels !== undefined && listed === undefined;
   useEffect(() => {
     if (!live || requestedRecording) return;
     let current = true;
@@ -141,10 +147,11 @@ export function Watch() {
   }, [live, requestedRecording, stream]);
   const [seenLive, setSeenLive] = useState(false);
   useEffect(() => {
-    if (live || status.tier !== undefined) setSeenLive(true);
-  }, [live, status.tier]);
+    if (live) setSeenLive(true);
+  }, [live]);
   useEffect(() => {
-    if (!seenLive || live || requestedRecording) return;
+    // A channel that was live and went offline carries on in its recording, as on YouTube.
+    if (!seenLive || !offline || requestedRecording) return;
     const poll = () => {
       void pastBroadcasts(stream).then((found) => {
         if (found?.[0]) setRecording(found[0]);
@@ -153,16 +160,17 @@ export function Watch() {
     poll();
     const timer = setInterval(poll, 5_000);
     return () => clearInterval(timer);
-  }, [seenLive, live, requestedRecording, stream]);
+  }, [seenLive, offline, requestedRecording, stream]);
   useEffect(() => {
     if (recording?.live && liveRecording) setRecording(liveRecording);
   }, [liveRecording, recording?.live]);
   useEffect(() => {
-    if (!recording) return;
     const params = new URLSearchParams(location.search);
     params.set("broadcast", config.broadcast);
-    params.set("recording", recording.id);
-    history.replaceState(null, "", `/?${params}`);
+    if (recording && !recording.live) params.set("recording", recording.id);
+    else params.delete("recording");
+    const url = `/?${params}`;
+    if (url !== `${location.pathname}${location.search}`) history.replaceState(null, "", url);
   }, [recording, config.broadcast]);
 
   const [railOpen, setRailOpen] = useStored("zaal-rail-open", false);

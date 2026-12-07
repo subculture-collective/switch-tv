@@ -22,9 +22,16 @@ export function vodPage(broadcast: string, recording: string): string {
   return `/?${new URLSearchParams({ broadcast, recording })}`;
 }
 
-/** The stream's finished recordings, newest first; undefined if the server keeps none. */
-export async function pastBroadcasts(broadcast: string): Promise<Recording[] | undefined> {
-  const response = await fetch(`/api/vods?${new URLSearchParams({ broadcast })}`);
+/**
+ * The stream's finished recordings, newest first; undefined if the server keeps none. With
+ * `live`, the recording of a broadcast still in progress comes first, marked `live`.
+ */
+export async function pastBroadcasts(
+  broadcast: string,
+  { live = false }: { live?: boolean } = {},
+): Promise<Recording[] | undefined> {
+  const query = new URLSearchParams({ broadcast, ...(live && { live: "1" }) });
+  const response = await fetch(`/api/vods?${query}`);
   if (response.status === 503 || response.status === 404) return undefined;
   if (!response.ok) throw new Error(`past broadcasts: ${response.status}`);
   return (await response.json()).recordings;
