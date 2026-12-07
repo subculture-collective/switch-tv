@@ -1,0 +1,51 @@
+/* The moderator console: dense lists of messages, each with its own buttons, in the brand tokens. */
+.console {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.console ul {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--rule);
+}
+.console li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.console form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.console button {
+  font: 600 14px var(--mono);
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  margin-left: 4px;
+  cursor: pointer;
+}
+.console button[type="submit"] {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--on-mint);
+}
+.console input,
+.console select {
+  font: 14px var(--mono);
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.console input[type="checkbox"] {
+  accent-color: var(--mint);
+}

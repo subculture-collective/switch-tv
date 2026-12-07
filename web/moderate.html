@@ -4,87 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Zaal moderation</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 16px;
-        background: #000;
-        color: #ddd;
-        font-family: system-ui, sans-serif;
-      }
-      main {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-        gap: 24px;
-      }
-      ul {
-        padding: 0;
-        list-style: none;
-        overflow-wrap: anywhere;
-      }
-      li {
-        margin-bottom: 4px;
-      }
-      li button {
-        margin-left: 4px;
-      }
-      form {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        align-items: center;
-      }
-      [hidden] {
-        display: none;
-      }
-    </style>
+    <meta name="theme-color" content="#F4F2F8" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <script>
+      try {
+        const t = localStorage.getItem("zaal-theme");
+        if (t) document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
   </head>
   <body>
-    <h1>Zaal moderation</h1>
-    <p id="status" role="status">checking your account</p>
-    <main>
-      <section id="channel" aria-labelledby="channel-title" hidden>
-        <h2 id="channel-title">Chat</h2>
-        <form id="slow">
-          <label>Slow mode, seconds <input id="slow-seconds" type="number" min="0" max="600" value="0" required /></label>
-          <button type="submit">Set slow mode</button>
-        </form>
-        <p>
-          <label><input id="hold-links" type="checkbox" /> Hold messages with links for review</label>
-        </p>
-        <p>
-          <label>Time-out length
-            <select id="timeout-length">
-              <option value="60">1 minute</option>
-              <option value="600" selected>10 minutes</option>
-              <option value="3600">1 hour</option>
-              <option value="86400">1 day</option>
-            </select>
-          </label>
-        </p>
-        <h3>Held for review</h3>
-        <ul id="queue" aria-label="Held for review"></ul>
-        <h3>Messages</h3>
-        <ul id="messages" aria-label="Messages"></ul>
-      </section>
-      <section id="user" aria-labelledby="user-title" hidden>
-        <h2 id="user-title">User</h2>
-        <p>
-          <button id="timeout" type="button">Time out</button>
-          <button id="ban" type="button">Ban</button>
-          <button id="unban" type="button">Unban</button>
-        </p>
-        <h3>Recent messages, any channel</h3>
-        <ul id="user-messages" aria-label="Their messages"></ul>
-        <h3>Actions against them</h3>
-        <ul id="user-actions" aria-label="Actions against them"></ul>
-      </section>
-      <section id="audit" aria-labelledby="audit-title" hidden>
-        <h2 id="audit-title">Audit log</h2>
-        <ul id="audit-log" aria-label="Audit log"></ul>
-        <button id="older" type="button" hidden>Older</button>
-      </section>
-    </main>
-    <script type="module" src="/src/moderate.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/moderate.tsx"></script>
   </body>
 </html>
