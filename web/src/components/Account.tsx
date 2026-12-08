@@ -13,6 +13,7 @@ import { ChannelInfoSection } from "./ChannelInfo.tsx";
 import { EmotesSection } from "./Emotes.tsx";
 import { Passkeys } from "./Passkeys.tsx";
 import { Preferences } from "./Preferences.tsx";
+import { Sessions } from "./Sessions.tsx";
 import { Shell } from "./Shell.tsx";
 import { StreamKeySection } from "./StreamKey.tsx";
 
@@ -102,6 +103,7 @@ export function Account() {
                 <EmotesSection channel={channelOf(session.user.name)} />
               </>
             )}
+            <Sessions />
             <Passkeys
               onSignedOut={() => {
                 setSession({ kind: "signedOut" });
