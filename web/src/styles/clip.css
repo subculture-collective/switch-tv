@@ -21,3 +21,8 @@
 .clip-details dd {
   margin: 0;
 }
+.clip-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

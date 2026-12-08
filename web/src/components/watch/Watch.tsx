@@ -233,6 +233,15 @@ export function Watch() {
             viewerCount={listed?.viewers}
             live={live}
             info={info}
+            shareUrl={() =>
+              // A past broadcast is shared from where it is playing; the live page as it is.
+              recording && !recording.live
+                ? new URL(
+                    vodPage(config.broadcast, recording.id, mediaRef.current?.currentTime ?? 0),
+                    location.origin,
+                  ).href
+                : location.href
+            }
             status={
               stats
                 ? `Tier ${status.tier ?? "—"} · ${status.rung?.height ? `${status.rung.height}p` : "rung —"} · ${

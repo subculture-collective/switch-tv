@@ -8,6 +8,7 @@ import { endAtLastFragments } from "../ending.ts";
 import { formatDuration, pastBroadcasts, vodPage } from "../past.ts";
 import "../styles/clip.css";
 import { ClipRename } from "./ClipRename.tsx";
+import { ShareControl } from "./ShareControl.tsx";
 import { Shell } from "./Shell.tsx";
 
 type Loaded =
@@ -127,6 +128,15 @@ export function ClipPage() {
             clip={clip}
             onRenamed={(renamed) => setLoaded({ kind: "ready", clip: renamed })}
           />
+        )}
+        {clip && (
+          <p className="clip-share">
+            <ShareControl
+              url={() => location.href}
+              label="Copy link"
+              title={`${channel} clip by ${clip.by}`}
+            />
+          </p>
         )}
         {clip && (
           <dl className="clip-details">
