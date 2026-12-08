@@ -3,11 +3,21 @@
 // control/README.md. Scrolling to the end of the cards shows more, and so does "Load more".
 
 import { useEffect, useRef, useState } from "react";
-import { browsePage, pageSize, parseSort, type Sort, sortChannels } from "../browse.ts";
+import {
+  browsePage,
+  type Filters,
+  filterChannels,
+  pageSize,
+  parseFilters,
+  parseSort,
+  type Sort,
+  sortChannels,
+} from "../browse.ts";
 import { categoryPage } from "../category.ts";
 import { channelPage } from "../channel.ts";
 import { getMature, listable } from "../preferences.ts";
 import "../styles/directory.css";
+import { BrowseFilters } from "./BrowseFilters.tsx";
 import { Shell } from "./Shell.tsx";
 
 export interface Channel {
@@ -35,6 +45,7 @@ interface Listing {
 export function Directory() {
   const [listing, setListing] = useState<Listing>({ channels: [], status: "loading" });
   const [sort, setSort] = useState<Sort>(() => parseSort(window.location.search));
+  const [filters, setFilters] = useState<Filters>(() => parseFilters(window.location.search));
   const [shown, setShown] = useState(pageSize);
 
   useEffect(() => {
@@ -66,12 +77,13 @@ export function Directory() {
     };
   }, []);
 
-  const channels = sortChannels(listing.channels, sort);
+  const channels = sortChannels(filterChannels(listing.channels, filters), sort);
 
-  function choose(next: Sort) {
+  function choose(next: Sort, nextFilters: Filters = filters) {
     setSort(next);
+    setFilters(nextFilters);
     setShown(pageSize);
-    history.replaceState(null, "", browsePage(next));
+    history.replaceState(null, "", browsePage(next, nextFilters));
   }
 
   return (
@@ -82,7 +94,9 @@ export function Directory() {
       </p>
       <div className="browse-bar">
         <p role="status" className="quiet">
-          {listing.status}
+          {listing.channels.length && !channels.length
+            ? "no live channel matches the filters"
+            : listing.status}
         </p>
         <label className="browse-sort">
           Sort by{" "}
@@ -92,6 +106,11 @@ export function Directory() {
           </select>
         </label>
       </div>
+      <BrowseFilters
+        channels={listing.channels}
+        filters={filters}
+        onChange={(next) => choose(sort, next)}
+      />
       <ul className="cards" aria-label="Live channels">
         {channels.slice(0, shown).map((channel) => (
           <Card key={channel.broadcast} channel={channel} />

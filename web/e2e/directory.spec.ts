@@ -134,3 +134,59 @@ test("scrolling to the end loads more cards, and the button does too", async ({ 
   await expect(cards).toHaveCount(60);
   await expect(more).toHaveCount(0);
 });
+
+const mixed = [
+  {
+    name: "Ann",
+    broadcast: "ann.hang",
+    viewers: 4,
+    language: "en",
+    tags: ["PB", "Race"],
+    mature: false,
+  },
+  { name: "Ben", broadcast: "ben.hang", viewers: 3, language: "de", tags: ["race"], mature: true },
+  { name: "Cy", broadcast: "cy.hang", viewers: 2, language: "en", tags: [], mature: true },
+].map((c) => ({ ...c, started_at: "2026-12-08T10:00:00Z", title: "", category: "Chess" }));
+
+test("language, tag and mature filters narrow the cards and are kept in the URL", async ({
+  page,
+}) => {
+  await page.route("**/api/directory", (route) => route.fulfill({ json: { channels: mixed } }));
+  await page.goto("/directory.html");
+  const names = page.locator(".cards .card .channel");
+  await expect(names).toHaveText(["Ann", "Ben", "Cy"]);
+
+  await page.getByLabel("Language").selectOption("en");
+  await expect(page).toHaveURL(/\/directory\.html\?lang=en$/);
+  await expect(names).toHaveText(["Ann", "Cy"]);
+  await page.getByRole("combobox", { name: /^Tag/ }).selectOption("race");
+  await expect(page).toHaveURL(/\?lang=en&tag=race$/);
+  await expect(names).toHaveText(["Ann"]);
+  await page.getByRole("combobox", { name: /^Tag/ }).selectOption("");
+  await page.getByLabel("Mature").selectOption("only");
+  await expect(page).toHaveURL(/\?lang=en&mature=only$/);
+  await expect(names).toHaveText(["Cy"]);
+
+  // A shared URL shows the same selection, and a filter that matches nothing says so.
+  await page.goto("/directory.html?sort=recent&tag=pb&mature=hide");
+  await expect(page.getByRole("combobox", { name: /^Tag/ })).toHaveValue("pb");
+  await expect(page.getByLabel("Mature")).toHaveValue("hide");
+  await expect(names).toHaveText(["Ann"]);
+  await page.goto("/directory.html?lang=fr");
+  await expect(page.getByLabel("Language")).toHaveValue("fr");
+  await expect(page.getByRole("status")).toHaveText("no live channel matches the filters");
+});
+
+test("a viewer who hides mature streams has no mature filter, and none is shown", async ({
+  page,
+}) => {
+  await page.route("**/api/directory", (route) => route.fulfill({ json: { channels: mixed } }));
+  await page.goto("/directory.html");
+  await page.evaluate(() => localStorage.setItem("zaal-mature", '"hide"'));
+  await page.goto("/directory.html?mature=only");
+  await expect(page.getByLabel("Language")).toBeVisible();
+  await expect(page.getByLabel("Mature")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("no live channel matches the filters");
+  await page.goto("/directory.html");
+  await expect(page.locator(".cards .card .channel")).toHaveText(["Ann"]);
+});

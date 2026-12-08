@@ -24,3 +24,15 @@ test("the query gives a slug and a tab, and an unknown tab is live", () => {
   assert.deepEqual(parseCategoryQuery("?name=go&tab=nope"), { slug: "go", tab: "live" });
   assert.deepEqual(parseCategoryQuery(""), { slug: "", tab: "live" });
 });
+
+test("a category page keeps the filters of the live tab only", () => {
+  const filters = { lang: "en", tag: "pb", mature: "only" } as const;
+  assert.equal(
+    categoryPage("Chess", "live", "recent", filters),
+    "/category.html?name=chess&sort=recent&lang=en&tag=pb&mature=only",
+  );
+  assert.equal(
+    categoryPage("Chess", "videos", "viewers", filters),
+    "/category.html?name=chess&tab=videos",
+  );
+});

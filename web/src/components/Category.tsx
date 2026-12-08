@@ -4,7 +4,15 @@
 // The clips tab is a placeholder until the clips epic lists clips by category.
 
 import { useEffect, useState } from "react";
-import { browsePage, parseSort, type Sort, sortChannels } from "../browse.ts";
+import {
+  browsePage,
+  type Filters,
+  filterChannels,
+  parseFilters,
+  parseSort,
+  type Sort,
+  sortChannels,
+} from "../browse.ts";
 import { categoryPage, categorySlug, parseCategoryQuery, type Tab, tabs } from "../category.ts";
 import { channelPage } from "../channel.ts";
 import { formatDuration, formatViews, type Recording, vodPage } from "../past.ts";
@@ -12,6 +20,7 @@ import { getMature, listable } from "../preferences.ts";
 import "../styles/channel.css";
 import "../styles/directory.css";
 import "../styles/category.css";
+import { BrowseFilters } from "./BrowseFilters.tsx";
 import { List, useLoaded } from "./Channel.tsx";
 import { Card } from "./Directory.tsx";
 import { Shell } from "./Shell.tsx";
@@ -25,14 +34,16 @@ interface Past extends Recording {
   broadcast: string;
 }
 
+const readPlace = () => ({
+  ...parseCategoryQuery(location.search),
+  sort: parseSort(location.search),
+  filters: parseFilters(location.search),
+});
+
 export function Category() {
-  const [{ slug, tab, sort }, setPlace] = useState(() => ({
-    ...parseCategoryQuery(location.search),
-    sort: parseSort(location.search),
-  }));
+  const [{ slug, tab, sort, filters }, setPlace] = useState(readPlace);
   useEffect(() => {
-    const onPop = () =>
-      setPlace({ ...parseCategoryQuery(location.search), sort: parseSort(location.search) });
+    const onPop = () => setPlace(readPlace());
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
   }, []);
@@ -42,6 +53,7 @@ export function Category() {
   const live =
     channels &&
     listable(channels, getMature()).filter((channel) => categorySlug(channel.category) === slug);
+  const shown = live && filterChannels(live, filters);
   // Live channels name the category as the most watched of them spells it.
   const name = live?.[0]?.category.trim().replace(/\s+/g, " ") || slug.replaceAll("-", " ");
   const watching = (live ?? []).reduce((sum, channel) => sum + channel.viewers, 0);
@@ -62,8 +74,12 @@ export function Category() {
   }
 
   const go = (next: Tab, nextSort: Sort = "viewers") => {
-    history.pushState(null, "", categoryPage(slug, next, nextSort));
-    setPlace({ slug, tab: next, sort: nextSort });
+    history.pushState(null, "", categoryPage(slug, next, nextSort, filters));
+    setPlace({ slug, tab: next, sort: nextSort, filters });
+  };
+  const filter = (next: Filters) => {
+    history.replaceState(null, "", categoryPage(slug, "live", sort, next));
+    setPlace({ slug, tab, sort, filters: next });
   };
   const plain = (event: React.MouseEvent) =>
     !(event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0);
@@ -95,7 +111,7 @@ export function Category() {
           {tabs.map((id) => (
             <a
               key={id}
-              href={categoryPage(slug, id)}
+              href={categoryPage(slug, id, "viewers", filters)}
               aria-current={id === tab ? "page" : undefined}
               onClick={(event) => {
                 if (!plain(event)) return;
@@ -114,7 +130,7 @@ export function Category() {
                 {(Object.keys(sortLabels) as Sort[]).map((id) => (
                   <a
                     key={id}
-                    href={categoryPage(slug, "live", id)}
+                    href={categoryPage(slug, "live", id, filters)}
                     aria-current={id === sort ? "true" : undefined}
                     onClick={(event) => {
                       if (!plain(event)) return;
@@ -126,13 +142,18 @@ export function Category() {
                   </a>
                 ))}
               </nav>
+              {live && live.length > 0 && (
+                <BrowseFilters channels={live} filters={filters} onChange={filter} />
+              )}
               {live === undefined ? (
                 <p className="quiet">Loading…</p>
               ) : live.length === 0 ? (
                 <p className="quiet">No one is live in {name} right now.</p>
+              ) : shown?.length === 0 ? (
+                <p className="quiet">No live channel in {name} matches the filters.</p>
               ) : (
                 <ul className="cards" aria-label="Live channels">
-                  {sortChannels(live, sort).map((channel) => (
+                  {sortChannels(shown ?? [], sort).map((channel) => (
                     <Card key={channel.broadcast} channel={channel} />
                   ))}
                 </ul>
