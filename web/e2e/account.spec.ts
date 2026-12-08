@@ -28,6 +28,7 @@ test("sign up by email, add a passkey, and sign in with it", async ({ page }) =>
   const signUp = page.getByRole("form", { name: "Sign up" });
   await signUp.getByLabel("Email").fill(email);
   await signUp.getByLabel("Name").fill(name);
+  await signUp.getByLabel("Date of birth").fill("1990-05-05");
   await signUp.getByLabel("Password").fill(password);
   await signUp.getByRole("button", { name: "Sign up" }).click();
   await expect(status).toHaveText(/check your email/);
@@ -126,6 +127,57 @@ test("the top bar offers Log in and Sign up, then an avatar menu once signed in"
   await avatar.click();
   await menu.getByRole("menuitem", { name: "Log out" }).click();
   await expect(bar.getByRole("link", { name: "Log in" })).toBeVisible();
+});
+
+test("sign-up shows the server's message for someone under 13", async ({ page }) => {
+  // Answered by the test: a real attempt would use up the sign-up rate limit.
+  let sent: Record<string, string> = {};
+  await page.route("**/api/auth/sign-up", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({
+      status: 400,
+      json: { error: "you must be 13 or older to make an account" },
+    });
+  });
+  await page.goto("/account.html");
+  const signUp = page.getByRole("form", { name: "Sign up" });
+  await signUp.getByLabel("Email").fill("kid@example.com");
+  await signUp.getByLabel("Name").fill("kid_1");
+  await signUp.getByLabel("Date of birth").fill("2020-01-01");
+  await signUp.getByLabel("Password").fill("correct horse battery");
+  await signUp.getByRole("button", { name: "Sign up" }).click();
+  await expect(signUp.getByRole("alert")).toHaveText("you must be 13 or older to make an account");
+  expect(sent.birth_date).toBe("2020-01-01");
+
+  // The field is required.
+  await signUp.getByLabel("Date of birth").fill("");
+  await expect(signUp.getByLabel("Date of birth")).toHaveJSProperty("validity.valueMissing", true);
+});
+
+test("an account without a date of birth is asked for it once on the account page", async ({
+  page,
+}) => {
+  let needs = true;
+  let sent: Record<string, string> = {};
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ json: { name: "Old_1", role: "viewer", needs_birth_date: needs } }),
+  );
+  await page.route("**/api/me/birth-date", (route) => {
+    sent = route.request().postDataJSON();
+    needs = false;
+    return route.fulfill({ json: { name: "Old_1", role: "viewer", needs_birth_date: false } });
+  });
+  await page.route("**/api/passkeys", (route) => route.fulfill({ json: { passkeys: [] } }));
+  await page.goto("/account.html");
+  const prompt = page.getByRole("form", { name: "Date of birth" });
+  await prompt.getByLabel("Date of birth").fill("1985-03-02");
+  await prompt.getByRole("button", { name: "Save" }).click();
+  await expect(prompt).toBeHidden();
+  expect(sent.birth_date).toBe("1985-03-02");
+
+  await page.reload();
+  await expect(page.getByRole("status")).toHaveText("signed in as Old_1 (viewer)");
+  await expect(prompt).toHaveCount(0);
 });
 
 test("Log in and Sign up keep the phone header to one row", async ({ page }) => {

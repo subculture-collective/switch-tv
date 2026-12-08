@@ -53,6 +53,7 @@ func (s *Service) Handler() http.Handler {
 
 	signedIn := s.require()
 	mux.Handle("GET /api/me", signedIn(s.me))
+	mux.Handle("PUT /api/me/birth-date", signedIn(s.setBirthDate))
 	mux.Handle("GET /api/chat/token", signedIn(s.chatToken))
 	mux.Handle("GET /api/passkeys", signedIn(s.listPasskeys))
 	mux.Handle("POST /api/passkeys/register/begin", signedIn(s.passkeyRegisterBegin))
@@ -85,6 +86,8 @@ type credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 	Name     string `json:"name"`
+	// BirthDate is YYYY-MM-DD; sign-up requires it.
+	BirthDate string `json:"birth_date"`
 }
 
 func (s *Service) signUp(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +103,8 @@ func (s *Service) signUp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name needs 3 to 25 letters, digits or underscores")
 		return
 	}
-	if !s.allow(w, s.mailTo, strings.ToLower(email)) {
+	birthDate, ok := checkBirthDate(w, req.BirthDate)
+	if !ok || !s.allow(w, s.mailTo, strings.ToLower(email)) {
 		return
 	}
 	ctx := r.Context()
@@ -117,8 +121,8 @@ func (s *Service) signUp(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, errNotFound):
 		var u *User
 		u, err = scanUser(s.db.QueryRow(ctx,
-			"INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3) RETURNING "+userColumns,
-			email, req.Name, hash))
+			"INSERT INTO users (email, name, password_hash, birth_date) VALUES ($1, $2, $3, $4) RETURNING "+userColumns,
+			email, req.Name, hash, birthDate))
 		switch constraint(err) {
 		case "users_name_key":
 			writeError(w, http.StatusConflict, "that name is taken")
@@ -288,6 +292,52 @@ func (s *Service) confirmReset(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, UserFrom(r.Context()))
+}
+
+const minAge = 13
+
+// checkBirthDate parses a YYYY-MM-DD date of birth and answers 400 when it is missing,
+// not a past date, or makes the person younger than minAge.
+func checkBirthDate(w http.ResponseWriter, value string) (time.Time, bool) {
+	born, err := time.Parse(time.DateOnly, value)
+	now := time.Now().UTC()
+	if err != nil || born.After(now) || born.Year() < 1900 {
+		writeError(w, http.StatusBadRequest, "enter your date of birth as a real date")
+		return born, false
+	}
+	if born.AddDate(minAge, 0, 0).After(now) {
+		writeError(w, http.StatusBadRequest, "you must be 13 or older to make an account")
+		return born, false
+	}
+	return born, true
+}
+
+// setBirthDate records the date of birth of an account made before it was asked. It is
+// set once; the date is never returned.
+func (s *Service) setBirthDate(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		BirthDate string `json:"birth_date"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	born, ok := checkBirthDate(w, req.BirthDate)
+	if !ok {
+		return
+	}
+	u := UserFrom(r.Context())
+	tag, err := s.db.Exec(r.Context(), "UPDATE users SET birth_date = $2 WHERE id = $1 AND birth_date IS NULL", u.ID, born)
+	if err != nil {
+		s.internal(w, "set birth date", err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusConflict, "the date of birth is already set")
+		return
+	}
+	updated := *u
+	updated.NeedsBirthDate = false
+	writeJSON(w, http.StatusOK, updated)
 }
 
 // PublicUser is what moderators see of an account.

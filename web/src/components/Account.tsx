@@ -8,6 +8,7 @@ import "../styles/account.css";
 import { channelOf } from "../emotes.ts";
 import { sessionChanged } from "../viewer.ts";
 import { ResetForm, SignedOutForms } from "./AccountForms.tsx";
+import { BirthDatePrompt } from "./BirthDatePrompt.tsx";
 import { ChannelInfoSection } from "./ChannelInfo.tsx";
 import { EmotesSection } from "./Emotes.tsx";
 import { Passkeys } from "./Passkeys.tsx";
@@ -91,6 +92,9 @@ export function Account() {
         {session.kind === "reset" && <ResetForm onSignedIn={signedIn} />}
         {session.kind === "signedIn" && (
           <>
+            {session.user.needs_birth_date && (
+              <BirthDatePrompt onUser={(user) => setSession({ kind: "signedIn", user })} />
+            )}
             {(session.user.role === "streamer" || session.user.role === "admin") && (
               <>
                 <StreamKeySection onUser={(user) => setSession({ kind: "signedIn", user })} />

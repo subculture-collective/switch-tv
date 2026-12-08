@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Challenge, fields, type User } from "../account-api.ts";
+import { today } from "../today.ts";
 import { FormError, useAttempt } from "./useAttempt.tsx";
 
 interface Props {
@@ -143,6 +144,11 @@ function SignUp({ onStatus }: { onStatus: (status: string) => void }) {
         {nameState === "free" && "That name is free."}
         {nameState === "taken" && "That name is taken."}
       </p>
+      <label>
+        Date of birth{" "}
+        <input name="birth_date" type="date" autoComplete="bday" max={today()} required />
+      </label>
+      <p className="hint">You must be 13 or older. We never show your date of birth.</p>
       <label>
         Password{" "}
         <input

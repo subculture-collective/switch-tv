@@ -3,6 +3,7 @@ package vod
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,5 +74,35 @@ func TestRecordingsCarryViewsAndCategory(t *testing.T) {
 		if got := filtered(category); got != want {
 			t.Errorf("category=%q lists %d, want %d", category, got, want)
 		}
+	}
+}
+
+func TestRecordingsListByCategory(t *testing.T) {
+	ct := newClipTest(t)
+	ct.h.WithStats(ct.pool)
+	clipRecording(ct.m, 2, 2, true, clipStart.Add(20*time.Second))
+	// Without a category the list still wants a broadcast.
+	if w := ct.do(http.MethodGet, "/api/vods", ""); w.Code != http.StatusBadRequest {
+		t.Errorf("no broadcast, no category: %d", w.Code)
+	}
+	// Stats rows appear when a list or play sees a recording. One has no recording in the
+	// bucket, and one is under another category.
+	if _, err := ct.pool.Exec(t.Context(), `INSERT INTO recording_stats (broadcast, recording, views, category) VALUES
+		('alice.hang', $1, 3, '  Just   Chatting'), ('alice.hang', '20200101T000000Z', 0, 'Just Chatting'), ('bob.hang', $1, 0, 'Chess')`, rec); err != nil {
+		t.Fatal(err)
+	}
+	for _, category := range []string{"just-chatting", "JUST%20CHATTING", "Just%20Chatting"} {
+		w := ct.do(http.MethodGet, "/api/vods?category="+category, "")
+		var got struct{ Recordings []Recording }
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("category %q: %d %s", category, w.Code, w.Body)
+		}
+		if len(got.Recordings) != 1 || got.Recordings[0].Broadcast != "alice.hang" || got.Recordings[0].ID != rec || got.Recordings[0].Views != 3 {
+			t.Errorf("category %q = %+v", category, got.Recordings)
+		}
+	}
+	w := ct.do(http.MethodGet, "/api/vods?category=nothing", "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"recordings":[]`) {
+		t.Errorf("unknown category: %d %s", w.Code, w.Body)
 	}
 }

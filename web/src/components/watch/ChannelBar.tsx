@@ -2,6 +2,7 @@
 // and tags, live viewers, how long it has been live and the player's status, then the front row,
 // clipping and sharing.
 import { type ReactNode, useEffect, useState } from "react";
+import { categoryPage } from "../../category.ts";
 import { channelPage } from "../../channel.ts";
 import { type ChannelInfo, languageName } from "../../channel-info.ts";
 import { formatDuration, type Recording } from "../../past.ts";
@@ -111,7 +112,7 @@ function StreamTags({ info }: { info: ChannelInfo }) {
     <ul className="stream-tags" aria-label="About the stream">
       {info.category && (
         <li className="stream-category" title="Category">
-          {info.category}
+          <a href={categoryPage(info.category)}>{info.category}</a>
         </li>
       )}
       {info.mature && (
