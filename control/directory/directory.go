@@ -168,7 +168,7 @@ func (d *Directory) read(ctx context.Context, now time.Time) ([]Channel, error) 
 	channels := make([]Channel, 0, len(names))
 	for broadcast, name := range names {
 		if _, ok := d.seen[broadcast]; !ok {
-			d.seen[broadcast] = now
+			d.seen[broadcast] = now.UTC()
 		}
 		stream := streams[broadcast]
 		if stream.Tags == nil {

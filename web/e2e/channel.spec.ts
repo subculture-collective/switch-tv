@@ -102,7 +102,7 @@ test("each tab has its own address and survives a reload", async ({ page }) => {
 test("the watch page and the directory link to the channel page", async ({ page }) => {
   await answer(page, true);
   await page.goto("/directory.html");
-  await page.getByRole("main").getByRole("link", { name: "Alice" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Alice", exact: true }).click();
   await expect(page).toHaveURL(page0);
 
   await page.goto("/?broadcast=alice.hang");

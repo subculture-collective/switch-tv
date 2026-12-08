@@ -115,7 +115,7 @@ func TestListsAnnouncedChannelsWithViewers(t *testing.T) {
 	f.beat("b", 2, "bob.hang")
 	f.beat("a", 3, "alice.hang")
 	// Both were first seen by the reading below, one refresh after the clock's start.
-	started := f.clock.Add(refreshEvery)
+	started := f.clock.Add(refreshEvery).UTC()
 	want := []Channel{
 		{Name: "bob", Broadcast: "bob.hang", Viewers: 3, StartedAt: started, Stream: bobStream},
 		{Name: "Alice", Broadcast: "alice.hang", Viewers: 1, StartedAt: started, Stream: channel.Stream{Tags: []string{}}},
