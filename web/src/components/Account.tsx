@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ApiError, api, emailLink, messageOf, type User } from "../account-api.ts";
 import "../styles/account.css";
 import { channelOf } from "../emotes.ts";
+import { sessionChanged } from "../viewer.ts";
 import { ResetForm, SignedOutForms } from "./AccountForms.tsx";
 import { ChannelInfoSection } from "./ChannelInfo.tsx";
 import { EmotesSection } from "./Emotes.tsx";
@@ -72,6 +73,7 @@ export function Account() {
   const signedIn = (user: User) => {
     setSession({ kind: "signedIn", user });
     setStatus(signedInAs(user));
+    window.dispatchEvent(new Event(sessionChanged));
   };
 
   return (
@@ -98,6 +100,7 @@ export function Account() {
               onSignedOut={() => {
                 setSession({ kind: "signedOut" });
                 setStatus("signed out");
+                window.dispatchEvent(new Event(sessionChanged));
               }}
             />
           </>

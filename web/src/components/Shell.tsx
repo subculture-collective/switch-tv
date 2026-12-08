@@ -12,6 +12,7 @@ import {
   type ThemeChoice,
   themeChoices,
 } from "../theme.ts";
+import { AccountMenu } from "./AccountMenu.tsx";
 import markDark from "./marks/mark-dark.svg";
 import markPrimary from "./marks/mark-primary.svg";
 import markViolet from "./marks/mark-violet.svg";
@@ -103,6 +104,7 @@ export function Shell({
             </button>
           ))}
         </fieldset>
+        <AccountMenu />
       </header>
       <main id="main" className={app ? "shell-main app" : "shell-main"}>
         {children}
