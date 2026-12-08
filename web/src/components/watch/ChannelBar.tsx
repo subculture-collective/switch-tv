@@ -33,7 +33,9 @@ export function ChannelBar({ name, stream, viewerCount, live, status, actions, i
         {live && <span className="live-tag">LIVE</span>}
       </div>
       <div className="channel-who">
-        <h1>{name}</h1>
+        <h1>
+          <a href={channelPage(stream)}>{name}</a>
+        </h1>
         {info?.title ? (
           <p className="channel-title">{info.title}</p>
         ) : (
