@@ -102,7 +102,7 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /api/auth/sign-up` | `email`, `name`, `password` | 202; sends a link |
+| `POST /api/auth/sign-up` | `email`, `name`, `password`, `birth_date` (YYYY-MM-DD) | 202; sends a link; 400 under 13 |
 | `POST /api/auth/verify-email` | `token` | 200 user, signed in |
 | `POST /api/auth/sign-in` | `email`, `password` | 200 user, signed in; 401; 403 if unconfirmed |
 | `POST /api/auth/sign-out` | | 204 |
@@ -111,6 +111,7 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `POST /api/auth/passkey/begin` | | `challenge_id`, `options` for `navigator.credentials.get` |
 | `POST /api/auth/passkey/finish` | `challenge_id`, `credential` | 200 user, signed in |
 | `GET /api/me` | | the signed-in user |
+| `PUT /api/me/birth-date` | `birth_date` | 200 user; 400 under 13; 409 if already set. The date is never returned, only `needs_birth_date` |
 | `GET /api/chat/token` | | `token`, `name`, `expires_at`; 503 without `CHAT_TOKEN_SECRET` |
 | `GET /api/passkeys` | | `passkeys` |
 | `POST /api/passkeys/register/begin` | | `challenge_id`, `options` for `navigator.credentials.create` |
