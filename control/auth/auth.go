@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -168,6 +169,15 @@ var errNotFound = errors.New("not found")
 
 func (s *Service) userByEmail(ctx context.Context, email string) (*User, error) {
 	return scanUser(s.db.QueryRow(ctx, "SELECT "+userColumns+" FROM users WHERE lower(email) = lower($1)", email))
+}
+
+// userByLogin finds an account by email address or, when the text has no "@"
+// (names never do), by name. Both match without regard to case.
+func (s *Service) userByLogin(ctx context.Context, login string) (*User, error) {
+	if strings.Contains(login, "@") {
+		return s.userByEmail(ctx, login)
+	}
+	return scanUser(s.db.QueryRow(ctx, "SELECT "+userColumns+" FROM users WHERE lower(name) = lower($1)", login))
 }
 
 func (s *Service) userByID(ctx context.Context, id string) (*User, error) {

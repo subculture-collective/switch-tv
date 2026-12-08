@@ -55,7 +55,8 @@ function SignIn({ onSignedIn }: Props) {
     >
       <h2 id="sign-in-title">Sign in</h2>
       <label>
-        Email <input name="email" type="email" autoComplete="username webauthn" required />
+        Email or username{" "}
+        <input name="email" type="text" autoComplete="username webauthn" required />
       </label>
       <label>
         Password <input name="password" type="password" autoComplete="current-password" required />

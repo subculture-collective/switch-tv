@@ -172,10 +172,10 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	u, err := s.userByEmail(ctx, strings.TrimSpace(req.Email))
+	u, err := s.userByLogin(ctx, strings.TrimSpace(req.Email))
 	if errors.Is(err, errNotFound) {
 		_, _ = s.hasher.verify(req.Password, s.dummyHash)
-		writeError(w, http.StatusUnauthorized, "wrong email address or password")
+		writeError(w, http.StatusUnauthorized, "wrong email, username or password")
 		return
 	}
 	if err != nil {
@@ -188,7 +188,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !match {
-		writeError(w, http.StatusUnauthorized, "wrong email address or password")
+		writeError(w, http.StatusUnauthorized, "wrong email, username or password")
 		return
 	}
 	if !u.EmailVerified {
