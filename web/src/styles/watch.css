@@ -611,3 +611,21 @@
     margin: 8px 16px;
   }
 }
+
+/* Stands in for the picture of a mature stream until the viewer confirms. */
+.mature-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  aspect-ratio: 16 / 9;
+  padding: 24px;
+  text-align: center;
+  background: var(--player);
+  border-radius: 12px;
+}
+.mature-gate h2,
+.mature-gate p {
+  margin: 0;
+}
