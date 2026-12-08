@@ -15,6 +15,16 @@ export interface Passkey {
   created_at: string;
 }
 
+export interface SessionInfo {
+  // Opaque; not the session token.
+  id: string;
+  // A coarse label such as "Firefox on Linux".
+  device: string;
+  created_at: string;
+  last_used_at: string;
+  current: boolean;
+}
+
 export interface StreamKey {
   broadcast: string;
   created_at: string | null;
