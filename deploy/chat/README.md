@@ -90,12 +90,18 @@ against `ws://<gateway>/connection/websocket`.
 2. Subscribe to `chat:<stream>`, for example `chat:test.hang`. A stream name is
    up to 100 characters: words of letters, digits, `_` and `-`, joined by dots.
 3. Once subscribed, call `chat:history` with `{"channel": "chat:test.hang"}`. The
-   reply is `{"messages": [...], "deleted": [...], "pending": [...]}`: the
-   channel's last 50 messages from the past 24 hours, oldest first, the IDs of
-   up to 500 messages deleted or rejected in that time, and the caller's own
-   messages that [wait for review](#held-for-review). Call it again after a
-   reconnect, and remove the deleted ones from the screen. A message can arrive
-   both live and in history, so drop repeats by `id`.
+   reply is `{"messages": [...], "deleted": [...], "pending": [...], "room": {...}}`:
+   the channel's last 50 messages from the past 24 hours, oldest first, the IDs
+   of up to 500 messages deleted or rejected in that time, the caller's own
+   messages that [wait for review](#held-for-review), and the room's rules as
+   the caller meets them. Call it again after a reconnect, and remove the
+   deleted ones from the screen. A message can arrive both live and in history,
+   so drop repeats by `id`. `room` is
+   `{"slow_seconds", "hold_links", "user_id", "moderator", "banned", "timeout_ms", "slow_wait_ms"}`:
+   slow mode and the link rule, the caller's account ID (empty for a guest) to
+   match live `timeout`, `ban` and `unban` actions with, whether the caller is a
+   moderator, and how long the caller's time-out and slow-mode wait have left,
+   in milliseconds from the reply, as the client's clock may differ.
 4. Send with `chat:send` and `{"channel": "chat:test.hang", "text": "hi"}`. Text
    is one line of 1 to 500 characters. The reply is the stored message; show it
    from there, as a busy channel's batch may leave it out. If the reply has

@@ -108,6 +108,29 @@ type History struct {
 	Deleted []string `json:"deleted"`
 	// Pending are the caller's own messages that wait for review, oldest first.
 	Pending []Message `json:"pending"`
+	// Room is the channel's rules and where the caller stands with them.
+	Room Room `json:"room"`
+}
+
+// Room is a channel's rules as one caller meets them, so a client can say why
+// it cannot send before it tries. Times are durations from the reply, as the
+// client's clock may differ from the service's.
+type Room struct {
+	// SlowSeconds is the channel's slow mode interval; 0 is off.
+	SlowSeconds int `json:"slow_seconds"`
+	// HoldLinks is whether messages with links wait for review.
+	HoldLinks bool `json:"hold_links"`
+	// UserID is the caller's account, to match live time-outs and bans with;
+	// empty for a guest.
+	UserID string `json:"user_id"`
+	// Moderator callers skip slow mode and review.
+	Moderator bool `json:"moderator"`
+	// Banned is whether the caller is banned from the channel.
+	Banned bool `json:"banned"`
+	// TimeoutMS is how long the caller's time-out has left; 0 is none.
+	TimeoutMS int64 `json:"timeout_ms"`
+	// SlowWaitMS is how long the caller must wait to send in slow mode.
+	SlowWaitMS int64 `json:"slow_wait_ms"`
 }
 
 // Config sets the limits. The zero value has no blocklist and the default rate
@@ -376,7 +399,11 @@ func (s *Service) recent(ctx context.Context, channel string, from caller) (Hist
 	if err != nil {
 		return History{}, err
 	}
-	history := History{Messages: []Message{}, Deleted: []string{}, Pending: pending}
+	room, err := s.room(ctx, stream, from, time.Now())
+	if err != nil {
+		return History{}, err
+	}
+	history := History{Messages: []Message{}, Deleted: []string{}, Pending: pending, Room: room}
 	for _, raw := range removed {
 		var event Event
 		if err := json.Unmarshal(raw.Data(), &event); err != nil {

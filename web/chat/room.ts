@@ -27,6 +27,28 @@ export interface ChatLine {
   pending: boolean;
 }
 
+/** The room's rules as this viewer meets them. Deadlines are in local `Date.now()` time. */
+export interface RoomRules {
+  /** Slow mode's interval; 0 is off. */
+  slowSeconds: number;
+  /** Messages with links wait for a moderator. */
+  holdLinks: boolean;
+  /** Moderators skip slow mode. */
+  moderator: boolean;
+  banned: boolean;
+  /** When this viewer's time-out ends; 0 is none. */
+  timeoutUntil: number;
+  /** When slow mode lets this viewer send again; 0 is now. */
+  nextSendAt: number;
+}
+
+/** Why the last message was not sent. */
+export interface SendError {
+  /** The chat service's refusal code, as in deploy/chat/README.md; 0 when it gave none. */
+  code: number;
+  text: string;
+}
+
 export interface ChatState {
   status: string;
   lines: readonly ChatLine[];
@@ -34,6 +56,68 @@ export interface ChatState {
   dropped: number;
   /** Signed in, so this viewer can send. */
   canSend: boolean;
+  room: RoomRules;
+  /** Why the last message was not sent; null after a message goes through. */
+  sendError: SendError | null;
+}
+
+interface RoomReply {
+  slow_seconds: number;
+  hold_links: boolean;
+  user_id: string;
+  moderator: boolean;
+  banned: boolean;
+  timeout_ms: number;
+  slow_wait_ms: number;
+}
+
+export const openRoom: RoomRules = {
+  slowSeconds: 0,
+  holdLinks: false,
+  moderator: false,
+  banned: false,
+  timeoutUntil: 0,
+  nextSendAt: 0,
+};
+
+export const initialChat: ChatState = {
+  status: "connecting",
+  lines: [],
+  dropped: 0,
+  canSend: false,
+  room: openRoom,
+  sendError: null,
+};
+
+interface ModeratorEvent {
+  type: string;
+  user_id?: string;
+  until_ms?: number;
+  at_ms?: number;
+  slow_seconds?: number;
+  hold_links?: boolean;
+}
+
+/**
+ * What to tell a viewer whose message the chat service refused, by its code in
+ * deploy/chat/README.md. The service's own words say how long to wait.
+ */
+export function describeRefusal(code: number, message: string): SendError {
+  const sentence = message.charAt(0).toUpperCase() + message.slice(1);
+  switch (code) {
+    case 401:
+      return { code, text: "Sign in to send messages." };
+    case 422:
+      return {
+        code,
+        text: "Not sent: your message contains a blocked word. Edit it and try again.",
+      };
+    case 423:
+    case 429:
+      return { code, text: `${sentence}.` };
+    default:
+      return { code, text: `Not sent: ${message}` };
+  }
 }
 
 /** How often held messages are checked against the picture. */
@@ -45,7 +129,9 @@ const TICK_MS = 50;
  * While it gives undefined, messages show as they arrive.
  */
 export class ChatRoom {
-  #state: ChatState = { status: "connecting", lines: [], dropped: 0, canSend: false };
+  #state: ChatState = initialChat;
+  // This viewer's account, to tell which live time-outs and bans are theirs.
+  #userId = "";
   readonly #listeners = new Set<() => void>();
   readonly #seen = new Set<string>();
   // Remembered, as a deletion can arrive before the history that still holds the message,
@@ -96,7 +182,10 @@ export class ChatRoom {
     // are samples; `dropped` counts what they left out.
     sub.on("publication", ({ data }) => {
       if (data.type === "delete" || data.type === "reject") this.#remove(data.id);
-      if (data.type !== "batch") return;
+      if (data.type !== "batch") {
+        this.#moderated(data);
+        return;
+      }
       for (const message of data.messages as Message[]) this.#receive(message);
       this.#showDue();
       this.#set({ dropped: this.#state.dropped + data.dropped });
@@ -111,6 +200,7 @@ export class ChatRoom {
         // The sender's own held messages; any approved meanwhile came in above.
         for (const message of data.pending as Message[]) this.#receive(message);
         this.#showDue();
+        this.#joinedRoom(data.room as RoomReply);
         this.#set({
           status: name ? `joined ${channel} as ${name}` : `reading ${channel}; sign in to send`,
         });
@@ -131,7 +221,7 @@ export class ChatRoom {
     this.#client?.disconnect();
   }
 
-  /** Sends a message; on failure the status says why and the promise rejects. */
+  /** Sends a message; on failure `sendError` says why and the promise rejects. */
   async send(text: string): Promise<void> {
     const client = this.#client;
     if (!client) throw new Error("not connected");
@@ -139,10 +229,57 @@ export class ChatRoom {
       // Taken from the reply, as a busy channel's batch may leave it out.
       this.#receive((await client.rpc("chat:send", { channel: this.config.channel, text })).data);
       this.#showDue();
+      const { room } = this.#state;
+      const nextSendAt =
+        room.slowSeconds > 0 && !room.moderator ? Date.now() + room.slowSeconds * 1000 : 0;
+      this.#set({ sendError: null, room: { ...room, nextSendAt } });
     } catch (error) {
-      this.#set({ status: `not sent: ${(error as { message: string }).message}` });
+      const refusal = error as { code?: number; message?: string };
+      const sendError = describeRefusal(refusal.code ?? 0, refusal.message ?? String(error));
+      const room =
+        refusal.code === 423 && /banned/.test(refusal.message ?? "")
+          ? { ...this.#state.room, banned: true }
+          : this.#state.room;
+      this.#set({ sendError, room });
       throw error;
     }
+  }
+
+  /** Takes the room's rules from a history reply. */
+  #joinedRoom(reply: RoomReply): void {
+    this.#userId = reply.user_id;
+    const now = Date.now();
+    this.#set({
+      room: {
+        slowSeconds: reply.slow_seconds,
+        holdLinks: reply.hold_links,
+        moderator: reply.moderator,
+        banned: reply.banned,
+        timeoutUntil: reply.timeout_ms > 0 ? now + reply.timeout_ms : 0,
+        nextSendAt: reply.slow_wait_ms > 0 ? now + reply.slow_wait_ms : 0,
+      },
+    });
+  }
+
+  /** Applies a moderator's action that changes what this viewer can send. */
+  #moderated(event: ModeratorEvent): void {
+    const room = { ...this.#state.room };
+    if (event.type === "slow") {
+      room.slowSeconds = event.slow_seconds ?? 0;
+      if (!room.slowSeconds) room.nextSendAt = 0;
+    } else if (event.type === "links") {
+      room.holdLinks = Boolean(event.hold_links);
+    } else if (this.#userId && event.user_id === this.#userId) {
+      if (event.type === "ban") room.banned = true;
+      if (event.type === "unban") Object.assign(room, { banned: false, timeoutUntil: 0 });
+      // The service's clock may differ from this one, so only the length counts.
+      if (event.type === "timeout" && event.until_ms && event.at_ms) {
+        room.timeoutUntil = Date.now() + (event.until_ms - event.at_ms);
+      }
+    } else {
+      return;
+    }
+    this.#set({ room });
   }
 
   #set(change: Partial<ChatState>): void {

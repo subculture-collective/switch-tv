@@ -296,6 +296,35 @@ func (s *Service) checkSlowMode(ctx context.Context, stream, userID string, now 
 	return nil
 }
 
+// room reads the channel's rules and the caller's standing at now.
+func (s *Service) room(ctx context.Context, stream string, from caller, now time.Time) (Room, error) {
+	room := Room{UserID: from.id, Moderator: from.moderator()}
+	seconds, _, err := s.get(ctx, slowKey(stream))
+	if err != nil {
+		return Room{}, err
+	}
+	room.SlowSeconds = int(seconds)
+	if _, room.HoldLinks, err = s.get(ctx, linksKey(stream)); err != nil {
+		return Room{}, err
+	}
+	if from.id == "" {
+		return room, nil
+	}
+	if _, room.Banned, err = s.get(ctx, banKey(stream, from.id)); err != nil {
+		return Room{}, err
+	}
+	until, _, err := s.get(ctx, timeoutKey(stream, from.id))
+	if err != nil {
+		return Room{}, err
+	}
+	room.TimeoutMS = max(0, time.UnixMilli(until).Sub(now).Milliseconds())
+	if seconds > 0 && !room.Moderator {
+		wait := s.slow.wait(stream+" "+from.id, time.Duration(seconds)*time.Second, now)
+		room.SlowWaitMS = wait.Milliseconds()
+	}
+	return room, nil
+}
+
 // get reads a number from the state bucket; an empty value reads as 0.
 func (s *Service) get(ctx context.Context, key string) (int64, bool, error) {
 	entry, err := s.state.Get(ctx, key)
@@ -326,6 +355,17 @@ type pacer struct {
 	mu     sync.Mutex
 	last   map[string]time.Time
 	pruned time.Time
+}
+
+// wait returns how long the key must still wait at now, without counting a
+// message.
+func (p *pacer) wait(key string, every time.Duration, now time.Time) time.Duration {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if at, ok := p.last[key]; ok {
+		return max(0, every-now.Sub(at))
+	}
+	return 0
 }
 
 // take counts a message at now and returns 0, or, if the key's last one was
