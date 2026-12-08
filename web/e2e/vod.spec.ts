@@ -90,13 +90,15 @@ test("a finished broadcast lists with its duration, and plays and seeks with its
   expect(media).toContain("#EXT-X-ENDLIST");
   expect(media).toContain(`#EXT-X-PROGRAM-DATE-TIME:${new Date(started).toISOString()}`);
 
-  // The streamer's page lists it with its duration.
-  await page.goto(`${control.webUrl}/?broadcast=${stream}`);
-  const entry = page.locator("#past-list li");
+  // The channel's videos tab lists it with its duration and the one view this test made by
+  // fetching its playlist above.
+  await page.goto(`${control.webUrl}/channel.html?name=${stream.replace(".hang", "")}&tab=videos`);
+  const entry = page.locator(".channel-video");
   await expect(entry).toHaveCount(1);
   await expect(entry.locator(".duration")).toHaveText(minutesSeconds(recording.duration_ms));
+  await expect(entry.locator(".views")).toHaveText("1 view");
 
-  await entry.getByRole("link").click();
+  await entry.getByRole("link").first().click();
   await expect(page).toHaveURL(/\?broadcast=.*&recording=/);
   await expect(page.locator("#chat-status")).toHaveText(`3 messages in chat:${stream}`);
   const video = page.locator("video");

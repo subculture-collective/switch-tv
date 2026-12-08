@@ -4,12 +4,27 @@
 // the tab panel; the videos, about and clips tabs (#249, #250, #255) replace their panels.
 
 import { type ReactNode, useEffect, useState } from "react";
-import { broadcastOf, channelPage, parseChannelQuery, type Tab, tabs } from "../channel.ts";
+import {
+  broadcastOf,
+  channelPage,
+  parseChannelQuery,
+  type Tab,
+  tabs,
+  type VideoSort,
+} from "../channel.ts";
 import type { Clip } from "../clips.ts";
-import { formatDuration, pastBroadcasts, type Recording, vodPage } from "../past.ts";
+import {
+  formatDuration,
+  formatViews,
+  pastBroadcasts,
+  type Recording,
+  sortRecordings,
+  vodPage,
+} from "../past.ts";
 import "../styles/channel.css";
 import { Shell } from "./Shell.tsx";
 import { viewers } from "./watch/ChannelRail.tsx";
+import { ReportMenu } from "./watch/ReportMenu.tsx";
 import { initial, useLiveChannels } from "./watch/useLiveChannels.ts";
 
 const tabLabels: Record<Tab, string> = {
@@ -20,7 +35,7 @@ const tabLabels: Record<Tab, string> = {
 };
 
 export function Channel() {
-  const [{ name, tab }, setPlace] = useState(() => parseChannelQuery(location.search));
+  const [{ name, tab, sort }, setPlace] = useState(() => parseChannelQuery(location.search));
   useEffect(() => {
     const onPop = () => setPlace(parseChannelQuery(location.search));
     addEventListener("popstate", onPop);
@@ -49,7 +64,7 @@ export function Channel() {
 
   const go = (next: Tab) => {
     history.pushState(null, "", channelPage(broadcast, next));
-    setPlace({ name, tab: next });
+    setPlace({ name, tab: next, sort: "recent" });
   };
 
   return (
@@ -112,7 +127,16 @@ export function Channel() {
         </nav>
         <section className="channel-panel" aria-label={tabLabels[tab]}>
           {tab === "home" && <Home broadcast={broadcast} live={listed !== undefined} />}
-          {tab === "videos" && <Videos broadcast={broadcast} />}
+          {tab === "videos" && (
+            <VideosTab
+              broadcast={broadcast}
+              sort={sort}
+              onSort={(next) => {
+                history.pushState(null, "", channelPage(broadcast, "videos", next));
+                setPlace({ name, tab, sort: next });
+              }}
+            />
+          )}
           {tab === "clips" && <Clips broadcast={broadcast} />}
           {tab === "about" && <p className="quiet">About this channel is coming.</p>}
         </section>
@@ -171,25 +195,75 @@ function List<T>({
   return <>{children(state.items)}</>;
 }
 
-function Videos({ broadcast, limit }: { broadcast: string; limit?: number }) {
+const sortLabels: Record<VideoSort, string> = { recent: "Recent", popular: "Popular" };
+
+/** The videos tab: past broadcasts, sorted recent or popular, the sort kept in the address. */
+function VideosTab({
+  broadcast,
+  sort,
+  onSort,
+}: {
+  broadcast: string;
+  sort: VideoSort;
+  onSort: (sort: VideoSort) => void;
+}) {
+  return (
+    <>
+      <nav className="channel-sort" aria-label="Sort videos">
+        {(Object.keys(sortLabels) as VideoSort[]).map((id) => (
+          <a
+            key={id}
+            href={channelPage(broadcast, "videos", id)}
+            aria-current={id === sort ? "true" : undefined}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              onSort(id);
+            }}
+          >
+            {sortLabels[id]}
+          </a>
+        ))}
+      </nav>
+      <Videos broadcast={broadcast} sort={sort} />
+    </>
+  );
+}
+
+function Videos({
+  broadcast,
+  limit,
+  sort = "recent",
+}: {
+  broadcast: string;
+  limit?: number;
+  sort?: VideoSort;
+}) {
   const state = useLoaded<Recording>(
-    async () => ((await pastBroadcasts(broadcast)) ?? []).slice(0, limit),
-    `${broadcast}/${limit}`,
+    async () => sortRecordings((await pastBroadcasts(broadcast)) ?? [], sort).slice(0, limit),
+    `${broadcast}/${limit}/${sort}`,
   );
   return (
     <List state={state} empty="No past broadcasts yet.">
       {(recordings) => (
         <ul className="channel-list">
-          {recordings.map((recording) => (
-            <li key={recording.id}>
-              <a href={vodPage(broadcast, recording.id)}>
-                {recording.started_at
-                  ? new Date(recording.started_at).toLocaleString()
-                  : "Past broadcast"}
-              </a>{" "}
-              <span className="mono quiet">{formatDuration(recording.duration_ms)}</span>
-            </li>
-          ))}
+          {recordings.map((recording) => {
+            const when = recording.started_at
+              ? new Date(recording.started_at).toLocaleString()
+              : "Past broadcast";
+            return (
+              <li key={recording.id} className="channel-video">
+                <a href={vodPage(broadcast, recording.id)}>{when}</a>
+                <span className="mono quiet duration">{formatDuration(recording.duration_ms)}</span>
+                <span className="quiet category">{recording.category}</span>
+                <span className="quiet views">{formatViews(recording.views ?? 0)}</span>
+                <ReportMenu
+                  target={{ type: "broadcast", id: `${broadcast}/${recording.id}` }}
+                  subject={`the broadcast of ${when}`}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
     </List>

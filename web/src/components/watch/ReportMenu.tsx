@@ -4,6 +4,7 @@
 import { type FormEvent, useId, useState } from "react";
 import { signedIn } from "../../clips.ts";
 import { MAX_NOTE, REPORT_REASONS, type ReportTarget, sendReport } from "../../reports.ts";
+import "../../styles/report.css";
 
 type Step = "closed" | "menu" | "sign-in" | "form" | "sent";
 

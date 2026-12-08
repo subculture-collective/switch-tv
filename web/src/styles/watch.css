@@ -29,7 +29,7 @@
 .watch[data-theater] {
   background: var(--player);
 }
-.watch[data-theater] :is(.rail, .channel-bar, .about, .past) {
+.watch[data-theater] :is(.rail, .channel-bar, .about) {
   display: none;
 }
 
@@ -468,15 +468,6 @@
 .clip-result:empty {
   display: none;
 }
-.past {
-  margin: 8px 20px 32px;
-}
-.past h2 {
-  font-size: 18px;
-}
-.past ul {
-  padding-left: 20px;
-}
 
 /* Chat: a full-height column with a handle on its left edge that sets its width. */
 .watch-chat-slot {
@@ -574,7 +565,7 @@
     display: none;
   }
   /* As in Twitch's app: chat right under the video and the channel's row, the about section
-     and past broadcasts after it. */
+     after it. */
   .watch-main {
     display: contents;
   }
@@ -582,8 +573,7 @@
   .chat-expand {
     order: 1;
   }
-  .about,
-  .past {
+  .about {
     order: 2;
   }
   .watch .player :is(video, canvas) {
@@ -620,48 +610,4 @@
     position: static;
     margin: 8px 16px;
   }
-}
-
-/* The "more" menu with Report (#265). */
-.report-menu {
-  position: relative;
-  display: inline-block;
-}
-.report-pop {
-  position: absolute;
-  right: 0;
-  z-index: 20;
-  min-width: 240px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  background: var(--board);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-}
-.report-pop select,
-.report-pop textarea {
-  font: inherit;
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  padding: 6px 8px;
-}
-.report-pop [role="menuitem"] {
-  font: inherit;
-  text-align: left;
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-.report-buttons {
-  display: flex;
-  gap: 8px;
-}
-#past-list .report-menu .report-more {
-  min-height: 28px;
-  padding: 0 8px;
 }

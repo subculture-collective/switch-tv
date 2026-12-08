@@ -1,6 +1,6 @@
 // The watch page, laid out like Twitch around a player that works like YouTube's: live channels
-// on the left, the video with the channel's row and past broadcasts under it, and chat held to
-// the picture in a column on the right whose width the viewer sets.
+// on the left, the video with the channel's row under it, and chat held to the picture in a
+// column on the right whose width the viewer sets.
 
 import { Centrifuge } from "centrifuge";
 import {
@@ -18,13 +18,7 @@ import { type Clip, createClip, MAX_LIVE_CLIP_MS, signedIn } from "../../clips.t
 import { type ChatConfig, chatConfig, watchConfig } from "../../config.ts";
 import { frontRowSeats } from "../../frontrow.ts";
 import { startHeartbeat } from "../../heartbeat.ts";
-import {
-  formatDuration,
-  liveBroadcastRecording,
-  pastBroadcasts,
-  type Recording,
-  vodPage,
-} from "../../past.ts";
+import { liveBroadcastRecording, pastBroadcasts, type Recording, vodPage } from "../../past.ts";
 import { relaySession } from "../../session.ts";
 import "../../styles/watch.css";
 import { ChatPanel } from "../ChatPanel.tsx";
@@ -42,7 +36,6 @@ import { About } from "./About.tsx";
 import { ChannelBar } from "./ChannelBar.tsx";
 import { ChannelRail } from "./ChannelRail.tsx";
 import { ChatColumn } from "./ChatColumn.tsx";
-import { ReportMenu } from "./ReportMenu.tsx";
 import { useStored } from "./stored.ts";
 import { useChannelInfo } from "./useChannelInfo.ts";
 import { useLiveChannels } from "./useLiveChannels.ts";
@@ -268,7 +261,6 @@ export function Watch() {
             }
           />
           <About name={name} info={info} />
-          <PastBroadcasts stream={stream} />
         </div>
         {!chatOpen && (
           <button
@@ -501,45 +493,6 @@ function ReplayChat({
       <ul id="chat-log" className="chat-log" aria-live="polite">
         {lines.slice(0, shown).map((line) => (
           <ChatRow key={line.id} line={line} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The stream's finished recordings, if the server keeps any. */
-function PastBroadcasts({ stream }: { stream: string }) {
-  const [recordings, setRecordings] = useState<Recording[] | undefined>();
-  useEffect(() => {
-    let current = true;
-    void pastBroadcasts(stream)
-      .catch(() => undefined)
-      .then((found) => {
-        if (current) setRecordings(found);
-      });
-    return () => {
-      current = false;
-    };
-  }, [stream]);
-  if (!recordings) return null;
-  return (
-    <section id="past" className="past" aria-labelledby="past-title">
-      <h2 id="past-title">Past broadcasts</h2>
-      <ul id="past-list">
-        {recordings.length === 0 && <li>None yet</li>}
-        {recordings.map((recording) => (
-          <li key={recording.id}>
-            <a href={vodPage(stream, recording.id)}>
-              {recording.started_at
-                ? new Date(recording.started_at).toLocaleString()
-                : recording.id}
-            </a>{" "}
-            · <span className="duration">{formatDuration(recording.duration_ms)}</span>{" "}
-            <ReportMenu
-              target={{ type: "broadcast", id: `${stream}/${recording.id}` }}
-              subject={`the broadcast of ${recording.started_at ? new Date(recording.started_at).toLocaleString() : recording.id}`}
-            />
-          </li>
         ))}
       </ul>
     </section>

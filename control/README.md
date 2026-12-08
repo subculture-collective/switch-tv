@@ -382,14 +382,14 @@ MoQ or LL-HLS. `auth/frontrow.go` hands out the seats:
 ## Past broadcasts
 
 `control/vod` plays back what the [recorder](../services/recorder/README.md)
-stored. Watch pages list a stream's finished broadcasts under the picture, and
+stored. A channel page's videos tab lists a stream's finished broadcasts (sorted recent or popular, the sort in `&sort=popular`), and
 each opens `/vod.html`, which plays it in hls.js (or Safari's own player) and
 [replays its chat](../web/chat/README.md#beside-a-recording). None of these
 endpoints needs a session.
 
 | Method and path | Result |
 |---|---|
-| `GET /api/vods?broadcast=NAME[&live=1]` | `recordings`, newest first: `id`, `started_at` (capture time of the first frame, or null), `duration_ms`, `playlist`; with `live=1`, the recording the stream is making now comes first, with `"live": true`; 503 without a bucket |
+| `GET /api/vods?broadcast=NAME[&live=1]` | `recordings`, newest first: `id`, `started_at` (capture time of the first frame, or null), `duration_ms`, `playlist`, `views` (plays of the finished recording, counted when its multivariant playlist is fetched), `category` (the channel's category when the list first saw it, if it had one); with `live=1`, the recording the stream is making now comes first, with `"live": true`; 503 without a bucket |
 | `GET /api/vods/{broadcast}/{recording}/index.m3u8` | Multivariant playlist: every video rendition, the source first, with the sound as their audio group |
 | `GET /api/vods/{broadcast}/{recording}/{rendition}/index.m3u8` | Media playlist: `EXT-X-PLAYLIST-TYPE:VOD` and `ENDLIST` when finished, `EVENT` and no `ENDLIST` while the recording is in progress |
 | `GET /api/vods/{broadcast}/{recording}/{rendition}/{init or segment}` | The object from the bucket, `Range` passed through |

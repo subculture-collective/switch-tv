@@ -57,9 +57,9 @@ test("viewers report a channel and a past broadcast, and moderators read the rep
   await alice.getByRole("button", { name: "Close" }).click();
 
   // A past broadcast.
+  await alice.goto(`${control.webUrl}/channel.html?name=${stream.replace(".hang", "")}&tab=videos`);
   await alice
-    .getByRole("list")
-    .filter({ has: alice.locator(".duration") })
+    .locator(".channel-video")
     .getByRole("button", { name: /More about the broadcast/ })
     .click();
   await alice.getByRole("menuitem", { name: "Report" }).click();

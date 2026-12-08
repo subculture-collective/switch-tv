@@ -1,4 +1,5 @@
-// A stream's finished broadcasts, listed on its watch page from controld's /api/vods.
+// A stream's finished broadcasts, listed on its channel page's videos tab from controld's /api/vods.
+import type { VideoSort } from "./channel.ts";
 
 export interface Recording {
   id: string;
@@ -7,6 +8,26 @@ export interface Recording {
   duration_ms: number;
   playlist: string;
   live?: boolean;
+  /** How many times the finished recording was played; absent from an older server. */
+  views?: number;
+  /** The channel's category when the server first listed the recording. */
+  category?: string;
+}
+
+/** The recordings newest first, or most played first with the newest first among equals. */
+export function sortRecordings(recordings: Recording[], sort: VideoSort): Recording[] {
+  const newest = (a: Recording, b: Recording) =>
+    (Date.parse(b.started_at ?? "") || 0) - (Date.parse(a.started_at ?? "") || 0) ||
+    b.id.localeCompare(a.id);
+  const views = (r: Recording) => r.views ?? 0;
+  return [...recordings].sort(
+    sort === "popular" ? (a, b) => views(b) - views(a) || newest(a, b) : newest,
+  );
+}
+
+/** "1 view" or "12 views". */
+export function formatViews(count: number): string {
+  return `${count} ${count === 1 ? "view" : "views"}`;
 }
 
 /** Writes a duration as H:MM:SS, or M:SS under an hour. */

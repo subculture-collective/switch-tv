@@ -99,6 +99,68 @@ test("each tab has its own address and survives a reload", async ({ page }) => {
   await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 });
 
+test("the videos tab shows date, length, category and views, sorted recent or popular", async ({
+  page,
+}) => {
+  await answer(page, false);
+  await page.route("**/api/vods?*", (route) =>
+    route.fulfill({
+      json: {
+        recordings: [
+          {
+            id: "new",
+            started_at: "2026-12-03T10:00:00Z",
+            duration_ms: 65_000,
+            playlist: "",
+            views: 2,
+            category: "Chess",
+          },
+          {
+            id: "old",
+            started_at: "2026-12-01T10:00:00Z",
+            duration_ms: 3_723_000,
+            playlist: "",
+            views: 40,
+          },
+        ],
+      },
+    }),
+  );
+  const rows = page.locator(".channel-video");
+  await page.goto("/channel.html?name=alice&tab=videos");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("1:05");
+  await expect(rows.nth(0)).toContainText("Chess");
+  await expect(rows.nth(0)).toContainText("2 views");
+  await expect(rows.nth(1)).toContainText("1:02:03");
+  await expect(rows.nth(1)).toContainText("40 views");
+  await expect(rows.nth(0).getByRole("link")).toHaveAttribute(
+    "href",
+    "/?broadcast=alice.hang&recording=new",
+  );
+
+  const sort = page.getByRole("navigation", { name: "Sort videos" });
+  await expect(sort.getByRole("link", { name: "Recent" })).toHaveAttribute("aria-current", "true");
+  await sort.getByRole("link", { name: "Popular" }).click();
+  await expect(page).toHaveURL("/channel.html?name=alice&tab=videos&sort=popular");
+  await expect(rows.nth(0)).toContainText("40 views");
+
+  // The sort survives a reload and a visit straight to it, and back goes to recent.
+  await page.reload();
+  await expect(rows.nth(0)).toContainText("40 views");
+  await page.goBack();
+  await expect(rows.nth(0)).toContainText("2 views");
+  await page.goto("/channel.html?name=alice&tab=videos&sort=popular");
+  await expect(sort.getByRole("link", { name: "Popular" })).toHaveAttribute("aria-current", "true");
+});
+
+test("the watch page no longer lists past broadcasts", async ({ page }) => {
+  await answer(page, true);
+  await page.goto("/?broadcast=alice.hang");
+  await expect(page.getByRole("region", { name: "Channel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Past broadcasts" })).toHaveCount(0);
+});
+
 test("the watch page and the directory link to the channel page", async ({ page }) => {
   await answer(page, true);
   await page.goto("/directory.html");
