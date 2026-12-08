@@ -13,7 +13,7 @@ export interface SearchResults {
   query: string;
   suggestions: string[];
   channels: { name: string; broadcast: string; live: boolean; viewers: number }[];
-  live: { name: string; broadcast: string; viewers: number }[];
+  live: { name: string; broadcast: string; viewers: number; mature?: boolean }[];
   /** channels and viewers count what is live in the category now; absent from an older server. */
   categories: { name: string; slug: string; channels?: number; viewers?: number }[];
   clips: { id: string; broadcast: string; by: string; duration_ms: number; page: string }[];
@@ -52,6 +52,21 @@ function viewers(n: number): string {
 function minutes(ms: number): string {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Leaves mature streams out for a viewer who chose to hide them (#264): they leave the live
+ * group, and their channel stays listed but no longer shows as live. */
+export function withoutMature(results: SearchResults, hide: boolean): SearchResults {
+  if (!hide) return results;
+  const hidden = new Set(results.live.filter((s) => s.mature).map((s) => s.broadcast));
+  if (hidden.size === 0) return results;
+  return {
+    ...results,
+    live: results.live.filter((s) => !s.mature),
+    channels: results.channels.map((c) =>
+      hidden.has(c.broadcast) ? { ...c, live: false, viewers: 0 } : c,
+    ),
+  };
 }
 
 /** The hits of each group, in the order the page lists them. */

@@ -11,6 +11,7 @@ import { ResetForm, SignedOutForms } from "./AccountForms.tsx";
 import { ChannelInfoSection } from "./ChannelInfo.tsx";
 import { EmotesSection } from "./Emotes.tsx";
 import { Passkeys } from "./Passkeys.tsx";
+import { Preferences } from "./Preferences.tsx";
 import { Shell } from "./Shell.tsx";
 import { StreamKeySection } from "./StreamKey.tsx";
 
@@ -83,6 +84,7 @@ export function Account() {
         <p role="status" className="status">
           {status}
         </p>
+        {session.kind !== "loading" && <Preferences />}
         {session.kind === "signedOut" && (
           <SignedOutForms onSignedIn={signedIn} onStatus={setStatus} />
         )}

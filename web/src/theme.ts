@@ -7,6 +7,8 @@ export type Theme = Exclude<ThemeChoice, "system">;
 
 export const themeChoices: ThemeChoice[] = ["system", "light", "dark", "violet"];
 const key = "zaal-theme";
+/** Fired on window when a choice is saved, so a second picker on the page can follow. */
+export const themeChanged = "zaal-theme-changed";
 const dark = () => matchMedia("(prefers-color-scheme: dark)");
 
 export function storedChoice(): ThemeChoice {
@@ -28,6 +30,7 @@ export function choose(choice: ThemeChoice): void {
   }
   if (choice === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = choice;
+  window.dispatchEvent(new Event(themeChanged));
 }
 
 /** The theme on screen for a choice. */

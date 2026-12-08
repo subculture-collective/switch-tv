@@ -184,8 +184,9 @@ export function Watch() {
   const [railOpen, setRailOpen] = useStored("zaal-rail-open", false);
   const [chatOpen, setChatOpen] = useStored("zaal-chat-open", true);
   const [chatWidth, setChatWidth] = useStored("zaal-chat-width", 340);
-  const [theater, setTheater] = useState(false);
-  const toggleTheater = useCallback(() => setTheater((on) => !on), []);
+  // Shared with the theater preference on the account page (#264).
+  const [theater, setTheater] = useStored("zaal-theater", false);
+  const toggleTheater = useCallback(() => setTheater(!theater), [theater, setTheater]);
   useEffect(() => {
     // The header lives in the shell, outside this component.
     document.documentElement.toggleAttribute("data-theater", theater);

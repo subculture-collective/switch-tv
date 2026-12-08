@@ -31,6 +31,10 @@ test("missing or throwing storage means not confirmed", () => {
   assert.equal(matureConfirmed("alice", broken), false);
 });
 
-test("no preference skips the question yet", () => {
-  assert.equal(allowsMature(), false);
+test("only the show preference skips the question", () => {
+  const saved = (value: string) => ({ getItem: () => value });
+  assert.equal(allowsMature(saved("null")), false);
+  assert.equal(allowsMature(saved('"ask"')), false);
+  assert.equal(allowsMature(saved('"hide"')), false);
+  assert.equal(allowsMature(saved('"show"')), true);
 });
