@@ -1,6 +1,40 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatDuration, pastBroadcasts, vodPage } from "./past.ts";
+import { formatDuration, formatViews, pastBroadcasts, sortRecordings, vodPage } from "./past.ts";
+
+test("sortRecordings puts the newest first, or the most played with the newest among equals", () => {
+  const at = (id: string, started_at: string | null, views?: number) => ({
+    id,
+    started_at,
+    views,
+    duration_ms: 1,
+    playlist: "",
+  });
+  const list = [
+    at("a", "2026-12-01T00:00:00Z", 5),
+    at("b", "2026-12-03T00:00:00Z", 1),
+    at("c", "2026-12-02T00:00:00Z", 5),
+    at("d", null),
+  ];
+  assert.deepEqual(
+    sortRecordings(list, "recent").map((r) => r.id),
+    ["b", "c", "a", "d"],
+  );
+  assert.deepEqual(
+    sortRecordings(list, "popular").map((r) => r.id),
+    ["c", "a", "b", "d"],
+  );
+  assert.deepEqual(
+    list.map((r) => r.id),
+    ["a", "b", "c", "d"],
+  );
+});
+
+test("formatViews counts one view and many", () => {
+  assert.equal(formatViews(0), "0 views");
+  assert.equal(formatViews(1), "1 view");
+  assert.equal(formatViews(12), "12 views");
+});
 
 test("formatDuration writes M:SS and H:MM:SS", () => {
   assert.equal(formatDuration(0), "0:00");

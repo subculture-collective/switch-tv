@@ -37,3 +37,7 @@
   display: flex;
   gap: 8px;
 }
+.channel-list .report-menu .report-more {
+  min-height: 28px;
+  padding: 0 8px;
+}

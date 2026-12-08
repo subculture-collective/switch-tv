@@ -14,7 +14,30 @@ test("the page address keeps the tab, and home needs none", () => {
 });
 
 test("the query is read back, and an unknown tab is home", () => {
-  assert.deepEqual(parseChannelQuery("?name=alice&tab=about"), { name: "alice", tab: "about" });
-  assert.deepEqual(parseChannelQuery("?name=alice&tab=nope"), { name: "alice", tab: "home" });
-  assert.deepEqual(parseChannelQuery(""), { name: "", tab: "home" });
+  assert.deepEqual(parseChannelQuery("?name=alice&tab=about"), {
+    name: "alice",
+    tab: "about",
+    sort: "recent",
+  });
+  assert.deepEqual(parseChannelQuery("?name=alice&tab=nope"), {
+    name: "alice",
+    tab: "home",
+    sort: "recent",
+  });
+  assert.deepEqual(parseChannelQuery(""), { name: "", tab: "home", sort: "recent" });
+});
+
+test("the videos sort is kept in the address, and recent needs none", () => {
+  assert.equal(
+    channelPage("alice.hang", "videos", "popular"),
+    "/channel.html?name=alice&tab=videos&sort=popular",
+  );
+  assert.equal(
+    channelPage("alice.hang", "videos", "recent"),
+    "/channel.html?name=alice&tab=videos",
+  );
+  // Only the videos tab has a sort.
+  assert.equal(channelPage("alice.hang", "clips", "popular"), "/channel.html?name=alice&tab=clips");
+  assert.equal(parseChannelQuery("?name=alice&tab=videos&sort=popular").sort, "popular");
+  assert.equal(parseChannelQuery("?name=alice&tab=videos&sort=nope").sort, "recent");
 });
