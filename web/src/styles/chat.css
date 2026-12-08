@@ -28,6 +28,21 @@
 .chat-log li.pending {
   color: var(--quiet);
 }
+.chat-time {
+  font-size: 12px;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+.chat-user {
+  font-weight: 700;
+}
+.chat-text a {
+  color: var(--mint-text);
+  text-decoration: underline;
+}
+.chat-mention {
+  font-weight: 700;
+}
 .chat-dropped {
   margin: 0;
   font-size: 13px;

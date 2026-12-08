@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { loadReplay, type ReplayMessage, reached } from "../../../chat/replay.ts";
+import { loadReplay, type ReplayMessage, reached, replayLine } from "../../../chat/replay.ts";
 import type { Player, PlayerOptions } from "../../../player/index.ts";
 import { type Clip, createClip, MAX_LIVE_CLIP_MS, signedIn } from "../../clips.ts";
 import { type ChatConfig, chatConfig, watchConfig } from "../../config.ts";
@@ -28,6 +28,7 @@ import {
 import { relaySession } from "../../session.ts";
 import "../../styles/watch.css";
 import { ChatPanel } from "../ChatPanel.tsx";
+import { ChatRow } from "../ChatRow.tsx";
 import { PlayerFrame } from "../player/PlayerFrame.tsx";
 import { usePlayer } from "../player/usePlayer.ts";
 import {
@@ -430,6 +431,7 @@ function ReplayChat({
 }) {
   const [status, setStatus] = useState("loading replay");
   const [messages, setMessages] = useState<ReplayMessage[]>([]);
+  const lines = useMemo(() => messages.map(replayLine), [messages]);
   const [shown, setShown] = useState(0);
   useEffect(() => {
     let current = true;
@@ -478,10 +480,8 @@ function ReplayChat({
         {status}
       </p>
       <ul id="chat-log" className="chat-log" aria-live="polite">
-        {messages.slice(0, shown).map((message) => (
-          <li key={message.id} data-id={message.id} data-received-at={message.received_at_ms}>
-            {new Date(message.received_at_ms).toLocaleTimeString()} {message.user}: {message.text}
-          </li>
+        {lines.slice(0, shown).map((line) => (
+          <ChatRow key={line.id} line={line} />
         ))}
       </ul>
     </section>
