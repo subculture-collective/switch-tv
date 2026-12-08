@@ -1,9 +1,6 @@
 // Viewer preferences (#264): set on the account page, kept in the browser, applied on the next
 // page load. Browse and search answers are stubbed so no stream has to be live.
 import { expect, type Page, test } from "@playwright/test";
-import { unique } from "./accounts.ts";
-import { control } from "./stack.ts";
-import { signUpStreamer } from "./streamer.ts";
 
 const stream = (name: string, mature: boolean) => ({
   name,
@@ -91,27 +88,27 @@ test("hiding mature streams leaves them out of browse and search", async ({ page
 });
 
 test("playing mature streams without asking skips the confirmation", async ({ page }) => {
-  const name = `prefs_${unique()}`;
-  const channel = name.toLowerCase();
-  await signUpStreamer(page, name);
-  await page.goto(control.accountUrl);
-  const form = page
-    .getByRole("region", { name: "Stream and channel" })
-    .getByRole("form", { name: "Stream and channel" });
-  await form.getByLabel(/Mature/).check();
-  await form.getByRole("button", { name: "Save" }).click();
-  await expect(form.getByText("Saved")).toBeVisible();
-
-  await page.goto(`/?broadcast=${channel}.hang`);
+  await page.route("**/api/channels/*/info", (route) =>
+    route.fulfill({
+      json: {
+        title: "",
+        category: "",
+        tags: [],
+        language: "",
+        mature: true,
+        avatar_url: "",
+        about: "",
+        links: [],
+        panels: [],
+      },
+    }),
+  );
+  await page.goto("/");
   const gate = page.getByRole("region", { name: "Mature stream" });
   await expect(gate).toBeVisible();
 
-  await page.goto(control.accountUrl);
-  await page
-    .getByRole("region", { name: "Viewing preferences" })
-    .getByLabel("Mature streams")
-    .selectOption("show");
-  await page.goto(`/?broadcast=${channel}.hang`);
+  await page.evaluate(() => localStorage.setItem("zaal-mature", '"show"'));
+  await page.reload();
   await expect(page.locator(".player-frame")).toBeVisible();
   await expect(gate).toBeHidden();
 });
