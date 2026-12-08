@@ -5,7 +5,7 @@ import type { ILogger } from "hls.js";
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "../clips.ts";
 import { endAtLastFragments } from "../ending.ts";
-import { formatDuration, vodPage } from "../past.ts";
+import { formatDuration, pastBroadcasts, vodPage } from "../past.ts";
 import "../styles/clip.css";
 import { Shell } from "./Shell.tsx";
 
@@ -19,6 +19,8 @@ export function ClipPage() {
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [status, setStatus] = useState("");
   const video = useRef<HTMLVideoElement>(null);
+  // Where the clip starts in its recording; undefined when the recording is not listed.
+  const [fullBroadcast, setFullBroadcast] = useState<string | undefined>();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,6 +46,25 @@ export function ClipPage() {
 
   useEffect(() => {
     if (clip) document.title = `${clip.broadcast} clip by ${clip.by}`;
+  }, [clip]);
+
+  useEffect(() => {
+    if (!clip) return;
+    let current = true;
+    const stream = clip.broadcast.split("/")[0] ?? clip.broadcast;
+    pastBroadcasts(stream)
+      .then((recordings) => {
+        const recording = recordings?.find((item) => item.id === clip.recording);
+        if (!current || !recording) return;
+        const from = Date.parse(recording.started_at ?? "");
+        const at = Date.parse(clip.started_at ?? "");
+        const seconds = Number.isNaN(from) || Number.isNaN(at) ? 0 : (at - from) / 1000;
+        setFullBroadcast(vodPage(clip.broadcast, clip.recording, seconds));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
   }, [clip]);
 
   useEffect(() => {
@@ -83,18 +104,15 @@ export function ClipPage() {
     };
   }, [clip]);
 
-  let about = "loading";
-  if (loaded.kind === "missing") about = loaded.message;
-  if (clip) {
-    const started = clip.started_at ? ` from ${new Date(clip.started_at).toLocaleString()}` : "";
-    about = `${clip.broadcast}${started} · ${formatDuration(clip.duration_ms)} · clipped by ${clip.by}`;
-  }
+  const channel = clip?.broadcast.split("/")[0]?.replace(/\.hang$/, "");
+  const channelPage = clip && `/?${new URLSearchParams({ broadcast: clip.broadcast })}`;
 
   return (
     <Shell>
       <div className="clip">
         <h1>Clip</h1>
-        <p>{about}</p>
+        {loaded.kind === "loading" && <p>loading</p>}
+        {loaded.kind === "missing" && <p>{loaded.message}</p>}
         {loaded.kind !== "missing" && (
           <div className="clip-player">
             <video ref={video} controls muted playsInline />
@@ -104,11 +122,37 @@ export function ClipPage() {
           <output>{status}</output>
         </p>
         {clip && (
+          <dl className="clip-details">
+            <dt>Channel</dt>
+            <dd>
+              <a id="clip-channel" href={channelPage}>
+                {channel}
+              </a>
+            </dd>
+            <dt>Clipped by</dt>
+            <dd id="clip-by">{clip.by}</dd>
+            <dt>Date</dt>
+            <dd id="clip-date">
+              {new Date(clip.created_at).toLocaleDateString(undefined, { dateStyle: "medium" })}
+            </dd>
+            <dt>Views</dt>
+            <dd id="clip-views">{clip.views.toLocaleString()}</dd>
+            <dt>Length</dt>
+            <dd>{formatDuration(clip.duration_ms)}</dd>
+            {clip.category && (
+              <>
+                <dt>Category</dt>
+                <dd>{clip.category}</dd>
+              </>
+            )}
+          </dl>
+        )}
+        {fullBroadcast && (
           <p>
-            <a href={`/?${new URLSearchParams({ broadcast: clip.broadcast })}`}>The channel</a>
-            {" · "}
-            {/* A clip of a live stream is listed with the past broadcasts once the stream ends. */}
-            <a href={vodPage(clip.broadcast, clip.recording)}>The whole broadcast</a>
+            {/* Without the recording the clip still plays, but there is nothing to link to. */}
+            <a id="clip-broadcast" href={fullBroadcast}>
+              Watch the full broadcast from this moment
+            </a>
           </p>
         )}
       </div>

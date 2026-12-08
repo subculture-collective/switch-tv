@@ -70,6 +70,8 @@ interface Clip {
   duration_ms: number;
   playlist: string;
   page: string;
+  views: number;
+  by: string;
 }
 
 test("a viewer clips a live stream and its recording, and each clip plays from its own link", async ({
@@ -145,6 +147,21 @@ test("a viewer clips a live stream and its recording, and each clip plays from i
   expect(media).toContain("#EXT-X-BYTERANGE:");
   expect(media).toContain(`/api/vods/${stream}/${recording?.id}/source/`);
   await playThrough(page, past);
+
+  // The page says where the clip came from and links to the broadcast at the clip's time.
+  await expect(page.locator("#clip-channel")).toHaveText(stream.replace(/\.hang$/, ""));
+  await expect(page.locator("#clip-by")).toHaveText(past.by);
+  await expect(page.locator("#clip-date")).not.toBeEmpty();
+  await expect(page.locator("#clip-views")).toHaveText(/^[1-9]/);
+  const full = page.locator("#clip-broadcast");
+  await expect(full).toHaveAttribute("href", new RegExp(`recording=${recording?.id}&t=1[12]$`));
+  await full.click();
+  await expect(page).toHaveURL(/\/\?broadcast=.*&recording=.*&t=1[12]/);
+  const watching = page.locator("video");
+  await expect(watching).toHaveJSProperty("videoWidth", 1280, { timeout: 30_000 });
+  await expect
+    .poll(() => watching.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
+    .toBeGreaterThan(11);
   await stop(recorder.child);
 });
 

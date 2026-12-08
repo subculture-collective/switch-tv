@@ -18,8 +18,10 @@ export function formatDuration(ms: number): string {
 }
 
 /** The page that plays a recording. */
-export function vodPage(broadcast: string, recording: string): string {
-  return `/?${new URLSearchParams({ broadcast, recording })}`;
+export function vodPage(broadcast: string, recording: string, startSeconds = 0): string {
+  const params = new URLSearchParams({ broadcast, recording });
+  if (startSeconds > 0) params.set("t", String(Math.floor(startSeconds)));
+  return `/?${params}`;
 }
 
 /**

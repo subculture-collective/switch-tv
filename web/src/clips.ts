@@ -13,6 +13,9 @@ export interface Clip {
   created_at: string;
   playlist: string;
   page: string;
+  /** How many times its page was opened. */
+  views: number;
+  category?: string;
 }
 
 /** The longest clip of a recording, and of a live stream. */
