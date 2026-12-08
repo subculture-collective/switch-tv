@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/subculture-collective/zaal/control/auth"
+	"github.com/subculture-collective/zaal/control/channel"
 	"github.com/subculture-collective/zaal/control/internal/pgtest"
 	"github.com/subculture-collective/zaal/control/vod"
 )
@@ -60,6 +61,9 @@ func newSearchEnv(t *testing.T) *searchEnv {
 	if err := vod.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
+	if err := channel.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
 	ids := map[string]string{}
 	for _, u := range [][2]string{{"Alice", "streamer"}, {"bob", "admin"}, {"Carol_Live", "streamer"}, {"dave", "viewer"}, {"moddy", "moderator"}} {
 		var id string
@@ -97,6 +101,9 @@ func newSearchEnv(t *testing.T) *searchEnv {
 				names[b] = strings.TrimSuffix(b, ".hang")
 			}
 			return names, nil
+		},
+		Streams: func(ctx context.Context, broadcasts []string) (map[string]channel.Stream, error) {
+			return channel.Streams(ctx, pool, broadcasts)
 		},
 		ClientIP: func(r *http.Request) string { return r.RemoteAddr },
 		DB:       pool,
@@ -387,5 +394,66 @@ func TestNoSearchWithoutDatabase(t *testing.T) {
 	f.handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/search?q=alice", nil))
 	if w.Code != http.StatusNotFound {
 		t.Errorf("without DB: %d", w.Code)
+	}
+}
+
+// setCategory gives a user's channel a category, as the streamer's info does.
+func (e *searchEnv) setCategory(user, category string) {
+	e.t.Helper()
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO channel_info (user_id, category)
+		SELECT id, $2 FROM users WHERE name = $1`, user, category); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *searchEnv) liveCategories() []Category {
+	e.t.Helper()
+	e.clock = e.clock.Add(time.Second)
+	r := httptest.NewRequest(http.MethodGet, "/api/categories", nil)
+	w := httptest.NewRecorder()
+	e.handler.ServeHTTP(w, r)
+	var got struct{ Categories []Category }
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Categories == nil {
+		e.t.Fatalf("categories: %d %s", w.Code, w.Body)
+	}
+	return got.Categories
+}
+
+func TestCategoriesFoldCaseAndCountLive(t *testing.T) {
+	e := newSearchEnv(t)
+	e.announced = []string{"alice.hang", "carol_live.hang", "bob.hang"}
+	e.setCategory("Alice", "Speedrunning")
+	e.setCategory("Carol_Live", "  speedrunning ")
+	e.setCategory("bob", "Just Chatting")
+	// A recording made under a category that nobody streams now.
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO recording_stats (broadcast, recording, category) VALUES ('dave.hang', 'r1', 'Chess')`); err != nil {
+		t.Fatal(err)
+	}
+	e.d.viewers.beat("1.1.1.1", "viewer-aaaaaaaaaaaa", "alice.hang", e.clock.Add(time.Second))
+	e.d.viewers.beat("1.1.1.2", "viewer-bbbbbbbbbbbb", "carol_live.hang", e.clock.Add(time.Second))
+	e.d.viewers.beat("1.1.1.3", "viewer-cccccccccccc", "bob.hang", e.clock.Add(time.Second))
+	e.d.viewers.beat("1.1.1.4", "viewer-dddddddddddd", "bob.hang", e.clock.Add(time.Second))
+	e.d.viewers.beat("1.1.1.5", "viewer-eeeeeeeeeeee", "bob.hang", e.clock.Add(time.Second))
+
+	// Two spellings are one category, counted together; the most watched comes first.
+	want := []Category{
+		{Name: "Just Chatting", Slug: "just-chatting", Channels: 1, Viewers: 3},
+		{Name: "Speedrunning", Slug: "speedrunning", Channels: 2, Viewers: 2},
+	}
+	if got := e.liveCategories(); !slices.Equal(got, want) {
+		t.Errorf("live categories = %+v, want %+v", got, want)
+	}
+
+	// Search finds each category once, with its live counts, and finds one that is not live.
+	if got := e.search("SPEED").Categories; !slices.Equal(got, []CategoryMatch{{Name: "Speedrunning", Slug: "speedrunning", Channels: 2, Viewers: 2}}) {
+		t.Errorf("search speed = %+v", got)
+	}
+	if got := e.search("chess").Categories; !slices.Equal(got, []CategoryMatch{{Name: "Chess", Slug: "chess"}}) {
+		t.Errorf("search chess = %+v", got)
+	}
+	// Names that start with the query come before names that only contain it; ties go by slug.
+	e.setCategory("dave", "Chat about chess")
+	if got := e.search("ch", "limit=1").Categories; len(got) != 1 || got[0].Slug != "chat-about-chess" {
+		t.Errorf("search ch limit 1 = %+v", got)
 	}
 }

@@ -10,7 +10,8 @@ export interface Recording {
   live?: boolean;
   /** How many times the finished recording was played; absent from an older server. */
   views?: number;
-  /** The channel's category when the server first listed the recording. */
+  /** The channel's title and category when the server first listed or played the recording. */
+  title?: string;
   category?: string;
 }
 

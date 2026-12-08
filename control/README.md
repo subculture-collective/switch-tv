@@ -171,6 +171,7 @@ the clips tab sorts `&sort=top` and takes `&window=24h`, `7d` or `30d` (recent a
 | Method and path | Body | Result |
 |---|---|---|
 | `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, `started_at` (when the directory first saw the stream announced, so a control-plane restart resets it) and the stream's `title`, `category`, `tags`, `language` and `mature` from [Channel info](#channel-info) (empty when unset), most watched first; 503 if the relay or database cannot be asked |
+| `GET /api/categories` | | `categories`: the categories with a live channel, most watched first: `name`, `slug` (lower case, spaces and hyphens as one hyphen), `channels` live, `viewers`; 503 if the relay cannot be asked |
 | `POST /api/directory/heartbeat` | `viewer` (a random ID of 16 to 64 characters), `broadcast` | 200 `interval_ms`, how long to wait before the next one |
 | `GET /api/search?q=&limit=` | | Search; see below. 200 with every list empty for an empty `q`; 429 with `Retry-After` past 20 searches then 4 a second from one client; 503 if the database cannot be asked |
 
@@ -180,7 +181,7 @@ that start with it first. `channels` are users with the streamer or admin role
 (`name`, `broadcast`, `live`, `viewers`); `live` is the live streams that match, in the
 directory's shape; `clips` are the newest clips, whose recording still exists, of a matching
 channel or made by a matching viewer (`id`, `broadcast`, `by`, `duration_ms`, `created_at`,
-`page`). `categories` is always empty until streams have categories. A one-character `q`
+`page`). `categories` are the categories a channel has set or a recording was made under, once each however case, spaces or hyphens differ (`name`, `slug`, and `channels` and `viewers` live in it now, 0 when none). A one-character `q`
 answers `suggestions` only, the channel names that start with it, from one small query and
 without reading the relay. Each list is cut to `limit` (default 10, at most 25), `suggestions`
 to 5, and `q` to 64 characters. If the relay cannot be asked, channels and clips still
@@ -390,7 +391,7 @@ endpoints needs a session.
 
 | Method and path | Result |
 |---|---|
-| `GET /api/vods?broadcast=NAME[&live=1]` | `recordings`, newest first: `id`, `started_at` (capture time of the first frame, or null), `duration_ms`, `playlist`, `views` (plays of the finished recording, counted when its multivariant playlist is fetched), `category` (the channel's category when the list first saw it, if it had one); with `live=1`, the recording the stream is making now comes first, with `"live": true`; 503 without a bucket |
+| `GET /api/vods?broadcast=NAME[&live=1][&category=NAME]` | `recordings`, newest first: `id`, `started_at` (capture time of the first frame, or null), `duration_ms`, `playlist`, `views` (plays of the finished recording, counted when its multivariant playlist is fetched), `title` and `category` (what the channel said when the list or a play first saw the recording, left out when unset; the live recording is listed while its stream is live); with `live=1`, the recording the stream is making now comes first, with `"live": true`; `category` keeps the recordings under that category, as a name or slug in any case; 503 without a bucket |
 | `GET /api/vods/{broadcast}/{recording}/index.m3u8` | Multivariant playlist: every video rendition, the source first, with the sound as their audio group |
 | `GET /api/vods/{broadcast}/{recording}/{rendition}/index.m3u8` | Media playlist: `EXT-X-PLAYLIST-TYPE:VOD` and `ENDLIST` when finished, `EVENT` and no `ENDLIST` while the recording is in progress |
 | `GET /api/vods/{broadcast}/{recording}/{rendition}/{init or segment}` | The object from the bucket, `Range` passed through |

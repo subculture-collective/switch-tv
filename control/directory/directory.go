@@ -100,12 +100,13 @@ func New(cfg Config) *Directory {
 	return &Directory{cfg: cfg, viewers: newViewers(cfg.Heartbeat * 5 / 2), now: time.Now, searchLimit: newSearchLimit(), seen: map[string]time.Time{}}
 }
 
-// Handler serves GET /api/directory, POST /api/directory/heartbeat and, with
+// Handler serves GET /api/directory, GET /api/categories, POST /api/directory/heartbeat and, with
 // Config.DB, GET /api/search, none of which needs a session.
 func (d *Directory) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/directory", d.list)
 	mux.HandleFunc("POST /api/directory/heartbeat", d.heartbeat)
+	mux.HandleFunc("GET /api/categories", d.categoryList)
 	if d.cfg.DB != nil {
 		mux.HandleFunc("GET /api/search", d.search)
 	}

@@ -351,7 +351,12 @@ function Videos({
               : "Past broadcast";
             return (
               <li key={recording.id} className="channel-video">
-                <a href={vodPage(broadcast, recording.id)}>{when}</a>
+                <a
+                  href={vodPage(broadcast, recording.id)}
+                  title={recording.title ? when : undefined}
+                >
+                  {recording.title || when}
+                </a>
                 <span className="mono quiet duration">{formatDuration(recording.duration_ms)}</span>
                 <span className="quiet category">{recording.category}</span>
                 <span className="quiet views">{formatViews(recording.views ?? 0)}</span>

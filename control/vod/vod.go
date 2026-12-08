@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/subculture-collective/zaal/control/channel"
 	"github.com/subculture-collective/zaal/control/internal/ratelimit"
 	"github.com/subculture-collective/zaal/control/internal/s3"
 	"github.com/subculture-collective/zaal/control/session"
@@ -105,10 +106,16 @@ type Recording struct {
 	// stream ends; DurationMS is how much is stored so far.
 	Live bool `json:"live,omitempty"`
 	// Views is how many times the finished recording was played (0 without
-	// stats), and Category the stream's category when the list first saw it.
+	// stats), and Title and Category what the stream's channel said when the list or a play
+	// first saw the recording. They are left out when the streamer had set none, and for a
+	// recording nobody has listed since stats began.
 	Views    int    `json:"views"`
+	Title    string `json:"title,omitempty"`
 	Category string `json:"category,omitempty"`
 }
+
+// categorySlug is the key a category goes by, so that case and spacing do not split one.
+var categorySlug = channel.CategorySlug
 
 // Handler serves /api/vods.
 type Handler struct {
@@ -179,7 +186,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 
 // list answers GET /api/vods?broadcast=NAME with the stream's finished
 // recordings, newest first. With live=1 it starts with the recording the
-// stream is making now, if it is live.
+// stream is making now, if it is live. With category=NAME (a name or its slug, any case) it
+// keeps the recordings made under that category.
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		h.fail(w, r, &httpError{http.StatusServiceUnavailable, "recordings are not configured"})
@@ -246,7 +254,13 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for i, recording := range found {
-			found[i].Views, found[i].Category = stats[recording.ID].views, stats[recording.ID].category
+			stat := stats[recording.ID]
+			found[i].Views, found[i].Title, found[i].Category = stat.views, stat.title, stat.category
+		}
+		if want := categorySlug(r.URL.Query().Get("category")); want != "" {
+			found = slices.DeleteFunc(found, func(recording Recording) bool {
+				return categorySlug(recording.Category) != want
+			})
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")

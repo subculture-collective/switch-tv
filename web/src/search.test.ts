@@ -38,6 +38,10 @@ test("hits link to the channel, the player and the clip", () => {
     ...none,
     channels: [{ name: "Alice", broadcast: "alice.hang", live: true, viewers: 1 }],
     live: [{ name: "Alice", broadcast: "alice.hang", viewers: 2 }],
+    categories: [
+      { name: "Chess", slug: "chess", channels: 2, viewers: 5 },
+      { name: "Go", slug: "go", channels: 0, viewers: 0 },
+    ],
     clips: [
       {
         id: "c1",
@@ -54,6 +58,8 @@ test("hits link to the channel, the player and the clip", () => {
   assert.equal(groups.live[0]?.href, "/?broadcast=alice.hang");
   assert.equal(groups.live[0]?.note, "2 viewers");
   assert.equal(groups.clips[0]?.note, "1:05");
+  assert.equal(groups.categories[0]?.note, "2 live, 5 viewers");
+  assert.equal(groups.categories[1]?.note, "");
   assert.equal(firstHit(results)?.href, "/channel.html?name=alice");
   assert.equal(firstHit(none), undefined);
 });
