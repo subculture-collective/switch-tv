@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { browsePage, pageSize, parseSort, type Sort, sortChannels } from "../browse.ts";
+import { categoryPage } from "../category.ts";
 import { channelPage } from "../channel.ts";
 import "../styles/directory.css";
 import { Shell } from "./Shell.tsx";
@@ -120,7 +121,7 @@ function LoadMore({ onMore }: { onMore: () => void }) {
   );
 }
 
-function Card({
+export function Card({
   // The tags are missing from an older control plane.
   channel: { name, broadcast, viewers, title, category, tags = [] },
 }: {
@@ -135,7 +136,14 @@ function Card({
         <a className="channel" href={channelPage(broadcast)}>
           {name}
         </a>
-        {category && <span className="quiet"> · {category}</span>}
+        {category && (
+          <span className="quiet">
+            {" · "}
+            <a className="category-link" href={categoryPage(category)}>
+              {category}
+            </a>
+          </span>
+        )}
       </p>
       {tags.length > 0 && (
         <ul className="card-tags" aria-label="Tags">
