@@ -113,7 +113,7 @@ func main() {
 	internal := &http.Server{Addr: internalAddr, Handler: service.InternalHandler(), ReadHeaderTimeout: 5 * time.Second}
 	go func() { log.Fatal(internal.ListenAndServe()) }()
 
-	channels, err := newDirectory(service)
+	channels, err := newDirectory(service, db)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -121,6 +121,7 @@ func main() {
 	public.Handle("/", service.Handler())
 	public.Handle("/api/directory", channels)
 	public.Handle("/api/directory/", channels)
+	public.Handle("GET /api/search", channels)
 	sessions, err := sessionHandler()
 	if err != nil {
 		log.Fatal(err)
@@ -142,14 +143,14 @@ func main() {
 }
 
 // newDirectory serves the live channels the relay announces and their viewers.
-func newDirectory(service *auth.Service) (http.Handler, error) {
+func newDirectory(service *auth.Service, db directory.Querier) (http.Handler, error) {
 	// Its own variable: this URL may hold a token for every channel, which must
 	// never be the relay URL that viewers are given.
 	relay, err := directory.NewRelay(cmp.Or(os.Getenv("DIRECTORY_RELAY_URL"), "http://127.0.0.1:4480"))
 	if err != nil {
 		return nil, fmt.Errorf("DIRECTORY_RELAY_URL: %w", err)
 	}
-	cfg := directory.Config{Announced: relay.Announced, ChannelNames: service.ChannelNames, ClientIP: service.ClientIP}
+	cfg := directory.Config{Announced: relay.Announced, ChannelNames: service.ChannelNames, ClientIP: service.ClientIP, DB: db}
 	if every := os.Getenv("VIEWER_HEARTBEAT"); every != "" {
 		d, err := time.ParseDuration(every)
 		if err != nil || d < time.Second {

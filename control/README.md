@@ -162,6 +162,19 @@ counts, and asks again every 2 s. Neither endpoint needs a session.
 |---|---|---|
 | `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, most watched first; 503 if the relay or database cannot be asked |
 | `POST /api/directory/heartbeat` | `viewer` (a random ID of 16 to 64 characters), `broadcast` | 200 `interval_ms`, how long to wait before the next one |
+| `GET /api/search?q=&limit=` | | Search; see below. 200 with every list empty for an empty `q`; 429 with `Retry-After` past 20 searches then 4 a second from one client; 503 if the database cannot be asked |
+
+**Search** (`GET /api/search`) answers `{query, suggestions, channels, live, categories, clips}`,
+every list always present. Matching ignores case and finds `q` anywhere in a name, with names
+that start with it first. `channels` are users with the streamer or admin role
+(`name`, `broadcast`, `live`, `viewers`); `live` is the live streams that match, in the
+directory's shape; `clips` are the newest clips, whose recording still exists, of a matching
+channel or made by a matching viewer (`id`, `broadcast`, `by`, `duration_ms`, `created_at`,
+`page`). `categories` is always empty until streams have categories. A one-character `q`
+answers `suggestions` only, the channel names that start with it, from one small query and
+without reading the relay. Each list is cut to `limit` (default 10, at most 25), `suggestions`
+to 5, and `q` to 64 characters. If the relay cannot be asked, channels and clips still
+answer, with none live.
 
 **Live status** comes from the relay: `controld` reads its HTTP list of announced
 broadcasts (`GET /announced` under `DIRECTORY_RELAY_URL`), at most once a second however
