@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { lastMailTo, type Mail, signUp, unique } from "./accounts.ts";
+import { lastMailTo, type Mail, unique } from "./accounts.ts";
 import { control } from "./stack.ts";
 
 test("sign up by email, add a passkey, and sign in with it", async ({ page }) => {
@@ -84,22 +84,32 @@ test("the watch and directory pages lead to sign-up", async ({ page }) => {
 test("the top bar offers Log in and Sign up, then an avatar menu once signed in", async ({
   page,
 }) => {
-  await page.goto("/directory.html");
+  // The control plane is answered by the test, so no account is made (sign-ups are rate limited).
+  let signedIn = true;
+  await page.route("**/api/me", (route) =>
+    signedIn
+      ? route.fulfill({ json: { name: "Alice_1", role: "viewer" } })
+      : route.fulfill({ status: 401, json: { error: "signed out" } }),
+  );
+  await page.route("**/api/auth/sign-out", (route) => {
+    signedIn = false;
+    return route.fulfill({ status: 204 });
+  });
   const bar = page.locator(".shell-bar");
+  signedIn = false;
+  await page.goto("/directory.html");
   await expect(bar.getByRole("link", { name: "Log in" })).toBeVisible();
   await expect(bar.getByRole("link", { name: "Sign up" })).toBeVisible();
 
-  const name = `e2e_${unique()}`;
-  await signUp(page, name);
-  // Signing up leaves the browser on the signed-in origin, which has the session cookie.
-  await page.goto(`${control.webUrl}/directory.html`);
+  signedIn = true;
+  await page.goto("/directory.html");
   await expect(bar.getByRole("link", { name: "Log in" })).toHaveCount(0);
-  const avatar = bar.getByRole("button", { name: `Account menu for ${name}` });
+  const avatar = bar.getByRole("button", { name: "Account menu" });
   await avatar.click();
   const menu = page.getByRole("menu", { name: "Account" });
   await expect(menu.getByRole("menuitem", { name: "Your channel" })).toHaveAttribute(
     "href",
-    `/channel.html?name=${name.toLowerCase()}`,
+    "/channel.html?name=alice_1",
   );
   await expect(menu.getByRole("menuitem", { name: "Settings" })).toHaveAttribute(
     "href",

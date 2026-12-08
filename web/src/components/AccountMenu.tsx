@@ -68,7 +68,8 @@ export function AccountMenu() {
         ref={button}
         type="button"
         className="avatar"
-        aria-label={`Account menu for ${viewer.name}`}
+        aria-label="Account menu"
+        title={viewer.name}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
