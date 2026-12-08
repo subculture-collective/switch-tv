@@ -1,5 +1,4 @@
-// search.html: a placeholder for the search results page (#241). The top bar's search field
-// sends its term here as ?q=.
+// search.html: the search results page. The top bar's search field sends its term here as ?q=.
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

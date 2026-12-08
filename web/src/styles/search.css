@@ -1,0 +1,45 @@
+/* The search page: tabs of result types, and the hits of each group. */
+.search-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.search-tabs button,
+.search-more {
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--board);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.search-tabs button[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--board);
+}
+.search-tabs button:focus-visible,
+.search-more:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+.search-panel {
+  max-width: 48rem;
+}
+.search-hits {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+}
+.search-hits li {
+  padding: 12px 0;
+  border-bottom: 2px solid var(--ink);
+  overflow-wrap: anywhere;
+}
+.search-hits a {
+  font-weight: 800;
+  color: var(--ink);
+}
