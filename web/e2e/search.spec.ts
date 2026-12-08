@@ -109,7 +109,7 @@ test("suggestions mark live channels, and arrows, Enter and Escape drive them", 
   const field = page.getByRole("combobox", { name: "Search Zaal" });
   await field.click();
   await page.keyboard.type("al");
-  const options = page.getByRole("option");
+  const options = page.getByRole("listbox").getByRole("option");
   await expect(options).toHaveCount(6);
   await expect(field).toHaveAttribute("aria-expanded", "true");
   await expect(options.first()).toContainText("alice");
@@ -141,7 +141,7 @@ test("typing quickly asks once", async ({ page }) => {
   await page.goto("/directory.html");
   await page.getByRole("combobox", { name: "Search Zaal" }).click();
   await page.keyboard.type("ali", { delay: 20 });
-  await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(page.getByRole("listbox").getByRole("option").first()).toBeVisible();
   expect(queries).toEqual(["ali"]);
 });
 
@@ -154,11 +154,11 @@ test("recent searches are kept in this browser, and Clear removes them", async (
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/q=jazz$/);
   await field.click();
-  await expect(page.getByRole("option")).toHaveText(["jazzRecent"]);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveText(["jazzRecent"]);
   await page.getByRole("button", { name: "Clear" }).click();
-  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(0);
   await field.click();
-  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("zaal.recent-searches"))).toBeNull();
 });
 
@@ -176,6 +176,6 @@ test("a failed request keeps the typed text and offers a retry", async ({ page }
   await expect(page.getByRole("alert")).toContainText("Cannot load suggestions");
   await expect(field).toHaveValue("al");
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByRole("option").first()).toContainText("alice");
+  await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("alice");
   await expect(field).toHaveValue("al");
 });
