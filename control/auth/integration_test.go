@@ -163,7 +163,7 @@ func (m *mailbox) last(t *testing.T) auth.Message {
 	return m.sent[len(m.sent)-1]
 }
 
-var linkPattern = regexp.MustCompile(`https://localhost/account\.html#(verify|reset)=([A-Za-z0-9_-]{43})\b`)
+var linkPattern = regexp.MustCompile(`https://localhost/account\.html#(verify|reset|email)=([A-Za-z0-9_-]{43})\b`)
 
 // token returns the token in an emailed link for purpose.
 func token(t *testing.T, msg auth.Message, purpose string) string {

@@ -13,6 +13,7 @@ import { ChannelInfoSection } from "./ChannelInfo.tsx";
 import { EmotesSection } from "./Emotes.tsx";
 import { Passkeys } from "./Passkeys.tsx";
 import { Preferences } from "./Preferences.tsx";
+import { Profile } from "./Profile.tsx";
 import { Shell } from "./Shell.tsx";
 import { StreamKeySection } from "./StreamKey.tsx";
 
@@ -37,6 +38,26 @@ async function start(): Promise<Start> {
       return { kind: "signedIn", user, status: signedInAs(user) };
     } catch (error) {
       return { kind: "signedOut", status: messageOf(error) };
+    }
+  }
+  if (link.kind === "email") {
+    try {
+      const user = await api<User>("POST", "/api/me/email/confirm", { token: link.token });
+      history.replaceState(null, "", location.pathname);
+      return { kind: "signedIn", user, status: `email address changed to ${user.email}` };
+    } catch (error) {
+      // Signed out, the link is kept: it works once the owner signs in and opens it again.
+      if (error instanceof ApiError && error.status === 401) {
+        return { kind: "signedOut", status: "sign in, then open the link in your email again" };
+      }
+      history.replaceState(null, "", location.pathname);
+      const reason = messageOf(error);
+      try {
+        const user = await api<User>("GET", "/api/me");
+        return { kind: "signedIn", user, status: reason };
+      } catch {
+        return { kind: "signedOut", status: reason };
+      }
     }
   }
   if (link.kind === "reset") return { kind: "reset", status: "choose a new password" };
@@ -95,6 +116,15 @@ export function Account() {
             {session.user.needs_birth_date && (
               <BirthDatePrompt onUser={(user) => setSession({ kind: "signedIn", user })} />
             )}
+            <Profile
+              user={session.user}
+              onUser={(user) => {
+                setSession({ kind: "signedIn", user });
+                setStatus(signedInAs(user));
+                window.dispatchEvent(new Event(sessionChanged));
+              }}
+              onStatus={setStatus}
+            />
             {(session.user.role === "streamer" || session.user.role === "admin") && (
               <>
                 <StreamKeySection onUser={(user) => setSession({ kind: "signedIn", user })} />

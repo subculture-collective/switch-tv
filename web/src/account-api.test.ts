@@ -23,9 +23,9 @@ test("api sends JSON and returns the reply", async () => {
 
 test("api throws the server's message, or the status line", async () => {
   globalThis.fetch = async () => Response.json({ error: "wrong password" }, { status: 401 });
-  await assert.rejects(api("POST", "/api/auth/sign-in", {}), new ApiError("wrong password"));
+  await assert.rejects(api("POST", "/api/auth/sign-in", {}), new ApiError("wrong password", 401));
   globalThis.fetch = async () => new Response("", { status: 502, statusText: "Bad Gateway" });
-  await assert.rejects(api("GET", "/api/me"), new ApiError("502 Bad Gateway"));
+  await assert.rejects(api("GET", "/api/me"), new ApiError("502 Bad Gateway", 502));
 });
 
 test("api accepts an empty 204 reply", async () => {
@@ -36,6 +36,7 @@ test("api accepts an empty 204 reply", async () => {
 test("emailLink reads the token from the fragment", () => {
   assert.deepEqual(emailLink("#verify=abc-123"), { kind: "verify", token: "abc-123" });
   assert.deepEqual(emailLink("#reset=abc"), { kind: "reset" });
+  assert.deepEqual(emailLink("#email=xyz_9"), { kind: "email", token: "xyz_9" });
   assert.deepEqual(emailLink(""), { kind: "none" });
   assert.deepEqual(emailLink("#other=1"), { kind: "none" });
 });
