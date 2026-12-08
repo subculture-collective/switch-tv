@@ -15,12 +15,14 @@ import (
 
 	"github.com/subculture-collective/zaal/control/auth"
 	"github.com/subculture-collective/zaal/control/internal/pgtest"
+	"github.com/subculture-collective/zaal/control/vod"
 )
 
 type reportTest struct {
 	t     *testing.T
 	h     *Handler
 	mux   *http.ServeMux
+	pool  *pgxpool.Pool
 	users map[string]string
 }
 
@@ -52,7 +54,11 @@ func newReportTest(t *testing.T) *reportTest {
 			t.Fatal(err)
 		}
 	}
-	rt := &reportTest{t: t, users: map[string]string{}}
+	// Clips are reportable, and a reported one is hidden.
+	if err := vod.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	rt := &reportTest{t: t, pool: pool, users: map[string]string{}}
 	for name, role := range map[string]auth.Role{"Alice_1": auth.Streamer, "viewer_3": auth.Viewer, "other_4": auth.Viewer, "mod_5": auth.Moderator} {
 		var id string
 		if err := pool.QueryRow(ctx, "INSERT INTO users (email, name, password_hash, role) VALUES ($1, $2, 'x', $3) RETURNING id",
@@ -139,7 +145,9 @@ func TestRefusesBadReports(t *testing.T) {
 		"unknown reason":       {request{"channel", "alice_1", "boring", ""}, 400},
 		"no reason":            {request{"channel", "alice_1", "", ""}, 400},
 		"long note":            {request{"channel", "alice_1", "spam", strings.Repeat("x", MaxNote+1)}, 400},
-		"unknown type":         {request{"clip", "abcdefghijkl", "spam", ""}, 400},
+		"unknown type":         {request{"video", "abcdefghijkl", "spam", ""}, 400},
+		"no such clip":         {request{"clip", "abcdefghijkl", "spam", ""}, 404},
+		"bad clip id":          {request{"clip", "../x", "spam", ""}, 404},
 		"no such channel":      {request{"channel", "nobody", "spam", ""}, 404},
 		"a viewer, no channel": {request{"channel", "viewer_3", "spam", ""}, 404},
 		"bad broadcast":        {request{"broadcast", "alice_1.hang/latest", "spam", ""}, 400},
@@ -172,5 +180,51 @@ func TestLimitsReportsPerUser(t *testing.T) {
 	now = now.Add(2 * time.Minute)
 	if w := rt.do("POST", "viewer_3", body); w.Code != http.StatusAccepted {
 		t.Fatalf("after waiting: %d", w.Code)
+	}
+}
+
+func TestEnoughReportsHideAClip(t *testing.T) {
+	rt := newReportTest(t)
+	ctx := context.Background()
+	const id = "abcdefghijkl"
+	if _, err := rt.pool.Exec(ctx, `INSERT INTO clips (id, user_id, broadcast, recording, duration_ms, renditions)
+		VALUES ($1, $2, 'alice_1.hang', '20260101T120000Z', 5000, '[]')`, id, rt.users["viewer_3"]); err != nil {
+		t.Fatal(err)
+	}
+	hidden := func() bool {
+		var at *time.Time
+		if err := rt.pool.QueryRow(ctx, "SELECT hidden_at FROM clips WHERE id = $1", id).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at != nil
+	}
+	body := request{TargetType: TargetClip, TargetID: id, Reason: "spam"}
+	// One viewer reporting again and again counts once.
+	for range 2 {
+		if w := rt.do("POST", "other_4", body); w.Code != http.StatusAccepted {
+			t.Fatalf("report: %d %s", w.Code, w.Body)
+		}
+	}
+	if hidden() {
+		t.Fatal("hidden by one viewer")
+	}
+	var last *httptest.ResponseRecorder
+	for _, user := range []string{"mod_5", "Alice_1"} {
+		last = rt.do("POST", user, body)
+		if last.Code != http.StatusAccepted {
+			t.Fatalf("report by %s: %d %s", user, last.Code, last.Body)
+		}
+	}
+	if !hidden() {
+		t.Fatalf("%d open reports did not hide the clip", HideThreshold)
+	}
+	// The reporter is told no more than for any report.
+	if last.Body.String() != "{\"status\":\"received\"}\n" {
+		t.Errorf("answer = %s", last.Body)
+	}
+	w := rt.do("GET", "mod_5", nil)
+	var got struct{ Reports []Report }
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Reports) != 3 || got.Reports[0].TargetType != "clip" {
+		t.Fatalf("moderators' list: %s %v", w.Body, err)
 	}
 }

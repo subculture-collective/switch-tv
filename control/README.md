@@ -502,8 +502,10 @@ The page shows the channel, who clipped it, the date, the views and the clip's l
   that are hidden (`hidden_at` set) are left out. `views` counts requests of
   `GET /api/clips/{id}`. `category` is the category the channel's streamer
   had set in [Channel info](#channel-info) when the clip was made, or null if
-  none; changing the category later leaves old clips as they were. `hidden_at` is for clip reports (#259) to
-  set; it only affects lists so far.
+  none; changing the category later leaves old clips as they were. `hidden_at`
+  is set by clip reports ([Reports](#reports)); a hidden clip is also left out
+  of `GET /api/clips/{id}` and its playlists, which answer 404 unless the
+  viewer made the clip or is a moderator or admin.
 - Clips are deleted with the account that made them. Nothing yet lets a viewer
   delete one clip.
 
@@ -619,7 +621,7 @@ anything that acts on `mature`.
 ## Reports
 
 A signed-in viewer reports a channel or a past broadcast from the "more" menu on
-the watch page. `control/report` keeps the reports in Postgres (`reports`, one
+the watch page, or a clip from the "more" menu on its page. `control/report` keeps the reports in Postgres (`reports`, one
 row each) and the moderator console lists the open ones: who reported, what, the
 reason, the note and when.
 
@@ -629,17 +631,25 @@ reason, the note and when.
 | `GET /api/reports` | | `reports`: `id`, `reporter`, `target_type`, `target_id`, `reason`, `note`, `created_at`, newest first, at most 200 open ones; 401 or 403 |
 
 - **Targets:** `channel` with the channel's lower-case name, or `broadcast` with
-  `<stream>/<recording>`, such as `alice.hang/20260101T120000Z`. A channel must
-  exist; a recording is only checked for its shape. The table keeps a type and an
-  id, so another kind of target, such as a clip, adds a case in `checkTarget`
-  with no change to the table.
+  `<stream>/<recording>`, such as `alice.hang/20260101T120000Z`. or `clip` with the
+  clip's id. A channel or a clip must exist (a clip whose recording is gone does
+  not); a recording is only checked for its shape. The table keeps a type and an
+  id, so another kind of target adds a case in `checkTarget` with no change to
+  the table.
+- **Hiding clips:** when a clip has open reports from 3 different viewers
+  (`HideThreshold`), the report that makes the third sets `clips.hidden_at`.
+  The clip leaves every list and its page answers 404, as do its playlists,
+  except for the viewer who made it and moderators and admins, who still open
+  it. Nothing shows it again yet: reports stay open, and clearing `hidden_at`
+  is a manual step until a review action exists. The reporter's answer does not
+  change.
 - **Reasons:** `spam`, `harassment`, `hate`, `sexual`, `violence`, `self_harm`,
   `other`. The note is at most 500 characters.
 - **Answer:** the same 202 whatever becomes of the report, so the page can only
   thank the viewer. A second report of the same target by the same user while
   the first is open is accepted and dropped.
 - **Limit:** 5 reports at once and then one every 2 minutes per user, in memory.
-- **Migration:** `report/migrations/00001_reports.sql`, run by controld at start
+- **Migration:** `report/migrations/00001_reports.sql` (clip reports need no new one; `clips.hidden_at` is from `vod/migrations/00002_clip_lists.sql`), run by controld at start
   with its own version table (`report_db_version`), after the account tables.
 
 ## Configuration

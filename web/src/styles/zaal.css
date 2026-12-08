@@ -218,11 +218,60 @@ code {
   border-radius: var(--radius);
   padding: 6px 8px;
 }
+.shell-account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+}
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font: 800 16px var(--display);
+  color: var(--on-mint);
+  background: var(--mint);
+  border: 0;
+  cursor: pointer;
+}
+.avatar:focus-visible,
+.account-menu :is(a, button):focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+.account-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.account-menu :is(a, button) {
+  font: 600 15px var(--display);
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 9px 10px;
+  cursor: pointer;
+}
+.account-menu :is(a, button):hover {
+  background: var(--rule);
+}
 /* Phones: the header keeps to one row, with the mark alone and the themes in a menu. */
 @media (max-width: 640px) {
   .shell-bar {
     flex-wrap: nowrap;
-    gap: 12px;
+    gap: 8px;
     padding: 8px 12px;
   }
   .brand-name {
@@ -242,9 +291,17 @@ code {
     font-size: 15px;
   }
   .shell-search input {
-    width: 96px;
+    width: 80px;
     font-size: 14px;
     padding: 6px 8px;
+  }
+  .shell-account {
+    gap: 6px;
+  }
+  .shell-account .btn {
+    min-height: 34px;
+    padding: 0 8px;
+    font-size: 14px;
   }
   .themes {
     display: none;
@@ -286,6 +343,9 @@ code {
   background: var(--mint);
   border-color: var(--mint);
   color: var(--on-mint);
+}
+.shell-account .btn {
+  text-decoration: none;
 }
 .quiet {
   color: var(--quiet);

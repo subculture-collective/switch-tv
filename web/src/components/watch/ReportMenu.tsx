@@ -1,10 +1,10 @@
-// A small "more" menu with a Report action, for a channel or a past broadcast (#265). Signed-out
+// A small "more" menu with a Report action, for a channel, a past broadcast or a clip (#265, #259). Signed-out
 // viewers are asked to sign in. The form takes one of a short list of reasons and an optional
 // note; the confirmation thanks the viewer and says nothing about what happens to the report.
 import { type FormEvent, useId, useState } from "react";
 import { signedIn } from "../../clips.ts";
-import { MAX_NOTE, REPORT_REASONS, type ReportTarget, sendReport } from "../../reports.ts";
 import "../../styles/report.css";
+import { MAX_NOTE, REPORT_REASONS, type ReportTarget, sendReport } from "../../reports.ts";
 
 type Step = "closed" | "menu" | "sign-in" | "form" | "sent";
 

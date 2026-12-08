@@ -80,3 +80,57 @@ test("the watch and directory pages lead to sign-up", async ({ page }) => {
   await page.getByRole("link", { name: "Sign in or sign up" }).click();
   await expect(page.getByRole("form", { name: "Sign up" })).toBeVisible();
 });
+
+test("the top bar offers Log in and Sign up, then an avatar menu once signed in", async ({
+  page,
+}) => {
+  // The control plane is answered by the test, so no account is made (sign-ups are rate limited).
+  let signedIn = true;
+  await page.route("**/api/me", (route) =>
+    signedIn
+      ? route.fulfill({ json: { name: "Alice_1", role: "viewer" } })
+      : route.fulfill({ status: 401, json: { error: "signed out" } }),
+  );
+  await page.route("**/api/auth/sign-out", (route) => {
+    signedIn = false;
+    return route.fulfill({ status: 204 });
+  });
+  const bar = page.locator(".shell-bar");
+  signedIn = false;
+  await page.goto("/directory.html");
+  await expect(bar.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Sign up" })).toBeVisible();
+
+  signedIn = true;
+  await page.goto("/directory.html");
+  await expect(bar.getByRole("link", { name: "Log in" })).toHaveCount(0);
+  const avatar = bar.getByRole("button", { name: "Account menu" });
+  await avatar.click();
+  const menu = page.getByRole("menu", { name: "Account" });
+  await expect(menu.getByRole("menuitem", { name: "Your channel" })).toHaveAttribute(
+    "href",
+    "/channel.html?name=alice_1",
+  );
+  await expect(menu.getByRole("menuitem", { name: "Settings" })).toHaveAttribute(
+    "href",
+    "/account.html",
+  );
+
+  // Escape closes it, and so does a click outside.
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await avatar.click();
+  await page.locator("main").click({ position: { x: 5, y: 5 } });
+  await expect(menu).toBeHidden();
+
+  await avatar.click();
+  await menu.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(bar.getByRole("link", { name: "Log in" })).toBeVisible();
+});
+
+test("Log in and Sign up keep the phone header to one row", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/directory.html");
+  await expect(page.locator(".shell-bar").getByRole("link", { name: "Sign up" })).toBeVisible();
+  expect((await page.locator(".shell-bar").boundingBox())?.height ?? 0).toBeLessThan(70);
+});

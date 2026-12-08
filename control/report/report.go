@@ -1,4 +1,4 @@
-// Package report takes viewers' reports of a channel or a past broadcast and
+// Package report takes viewers' reports of a channel, a past broadcast or a clip and
 // shows the open ones to moderators. See control/README.md.
 package report
 
@@ -32,10 +32,15 @@ import (
 )
 
 const (
-	// Target types. A later one, such as a clip, adds a constant and a case in
-	// checkTarget; the table needs no change.
+	// Target types. Another one adds a constant and a case in checkTarget; the
+	// table needs no change.
 	TargetChannel   = "channel"
 	TargetBroadcast = "broadcast"
+	TargetClip      = "clip"
+
+	// HideThreshold is how many viewers must have an open report of a clip for
+	// it to be hidden until moderators have reviewed it.
+	HideThreshold = 3
 
 	// MaxNote is the longest note, in characters; ListLimit how many open
 	// reports the list shows.
@@ -49,6 +54,7 @@ var Reasons = []string{"spam", "harassment", "hate", "sexual", "violence", "self
 var (
 	channelPattern   = regexp.MustCompile(`^[a-z0-9_]{3,25}$`)
 	recordingPattern = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}(\.[0-9]{1,9})?Z$`)
+	clipPattern      = regexp.MustCompile(`^[A-Za-z0-9_-]{12}$`)
 )
 
 //go:embed migrations/*.sql
@@ -166,8 +172,21 @@ func (h *Handler) checkTarget(ctx context.Context, req request) (string, error) 
 			return "", &httpError{http.StatusBadRequest, "target_id: need a stream and a recording, such as alice.hang/20260101T120000Z"}
 		}
 		return req.TargetID, nil
+	case TargetClip:
+		// The clip must exist, so a made-up id gives moderators nothing to open.
+		var exists bool
+		if clipPattern.MatchString(req.TargetID) {
+			err := h.db.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM clips WHERE id = $1 AND gone_at IS NULL)", req.TargetID).Scan(&exists)
+			if err != nil {
+				return "", err
+			}
+		}
+		if !exists {
+			return "", &httpError{http.StatusNotFound, "no such clip"}
+		}
+		return req.TargetID, nil
 	}
-	return "", &httpError{http.StatusBadRequest, "target_type: need channel or broadcast"}
+	return "", &httpError{http.StatusBadRequest, "target_type: need channel, broadcast or clip"}
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -216,6 +235,17 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, err)
 		return
+	}
+	if req.TargetType == TargetClip {
+		// Hidden until moderators have reviewed it; the answer to the reporter is unchanged.
+		_, err = h.db.Exec(r.Context(),
+			`UPDATE clips SET hidden_at = $2 WHERE id = $1 AND hidden_at IS NULL AND
+			 (SELECT count(*) FROM reports WHERE target_type = 'clip' AND target_id = $1 AND status = 'open') >= $3`,
+			target, h.now(), HideThreshold)
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
 	}
 	log.Printf("report: user %s reported %s %s: %s", u.ID, req.TargetType, target, req.Reason)
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "received"})
