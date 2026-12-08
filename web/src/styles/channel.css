@@ -111,6 +111,20 @@
 .channel-video .report-menu {
   margin-left: auto;
 }
+.channel-offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.channel-offline p {
+  margin: 0;
+}
 @media (max-width: 640px) {
   .channel-head {
     grid-template-columns: auto minmax(0, 1fr);

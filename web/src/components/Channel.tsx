@@ -134,7 +134,14 @@ export function Channel() {
           ))}
         </nav>
         <section className="channel-panel" aria-label={tabLabels[tab]}>
-          {tab === "home" && <Home broadcast={broadcast} live={listed !== undefined} />}
+          {tab === "home" && (
+            <Home
+              broadcast={broadcast}
+              name={shownName}
+              live={listed !== undefined}
+              offline={channels !== undefined && listed === undefined}
+            />
+          )}
           {tab === "videos" && (
             <VideosTab
               broadcast={broadcast}
@@ -195,9 +202,20 @@ function AboutTab({ name, shownName }: { name: string; shownName: string }) {
   );
 }
 
-function Home({ broadcast, live }: { broadcast: string; live: boolean }) {
+function Home({
+  broadcast,
+  name,
+  live,
+  offline,
+}: {
+  broadcast: string;
+  name: string;
+  live: boolean;
+  offline: boolean;
+}) {
   return (
     <>
+      {offline && <OfflineBanner broadcast={broadcast} name={name} />}
       {live && (
         <p>
           <a className="btn fill" href={`/?broadcast=${encodeURIComponent(broadcast)}`}>
@@ -208,6 +226,36 @@ function Home({ broadcast, live }: { broadcast: string; live: boolean }) {
       <h2>Recent videos</h2>
       <Videos broadcast={broadcast} limit={4} />
     </>
+  );
+}
+
+/** The home tab of a channel that is not live: its last broadcast, or that it never streamed. */
+function OfflineBanner({ broadcast, name }: { broadcast: string; name: string }) {
+  const state = useLoaded<Recording>(
+    async () => sortRecordings((await pastBroadcasts(broadcast)) ?? [], "recent").slice(0, 1),
+    broadcast,
+  );
+  if (state.kind !== "ready") return null;
+  const last = state.items[0];
+  const when = last?.started_at ? new Date(last.started_at).toLocaleString() : "earlier";
+  return (
+    <div className="channel-offline" data-testid="channel-offline">
+      <p>
+        <strong>{name} is offline.</strong>{" "}
+        {last
+          ? `Last streamed ${when}, ${formatDuration(last.duration_ms)}.`
+          : `${name} has not streamed yet.`}
+      </p>
+      {last ? (
+        <a className="btn fill" href={vodPage(broadcast, last.id)}>
+          Watch the last broadcast
+        </a>
+      ) : (
+        <button type="button" className="btn" disabled title="Following is coming">
+          Follow
+        </button>
+      )}
+    </div>
   );
 }
 
