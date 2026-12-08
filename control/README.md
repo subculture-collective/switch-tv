@@ -170,7 +170,7 @@ the clips tab sorts `&sort=top` and takes `&window=24h`, `7d` or `30d` (recent a
 
 | Method and path | Body | Result |
 |---|---|---|
-| `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, and the stream's `title`, `category`, `tags`, `language` and `mature` from [Channel info](#channel-info) (empty when unset), most watched first; 503 if the relay or database cannot be asked |
+| `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, `started_at` (when the directory first saw the stream announced, so a control-plane restart resets it) and the stream's `title`, `category`, `tags`, `language` and `mature` from [Channel info](#channel-info) (empty when unset), most watched first; 503 if the relay or database cannot be asked |
 | `POST /api/directory/heartbeat` | `viewer` (a random ID of 16 to 64 characters), `broadcast` | 200 `interval_ms`, how long to wait before the next one |
 | `GET /api/search?q=&limit=` | | Search; see below. 200 with every list empty for an empty `q`; 429 with `Retry-After` past 20 searches then 4 a second from one client; 503 if the database cannot be asked |
 

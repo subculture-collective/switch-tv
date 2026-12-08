@@ -1,5 +1,6 @@
 // The channel's About section under the video: the streamer's text, links and panels. Panels are
 // plain text, an image and a link; nothing the streamer writes is read as HTML.
+import "../../styles/about.css";
 import { type ChannelInfo, hasAbout, type Panel } from "../../channel-info.ts";
 
 // Links lead off the site to places the streamer chose.

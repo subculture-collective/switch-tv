@@ -16,7 +16,9 @@ import {
   tabs,
   type VideoSort,
 } from "../channel.ts";
+import { type ChannelInfo, hasAbout, infoPath } from "../channel-info.ts";
 import type { Clip } from "../clips.ts";
+import { channelOf } from "../emotes.ts";
 import {
   formatDuration,
   formatViews,
@@ -26,7 +28,9 @@ import {
   vodPage,
 } from "../past.ts";
 import "../styles/channel.css";
+import { loadViewer } from "../viewer.ts";
 import { Shell } from "./Shell.tsx";
+import { About } from "./watch/About.tsx";
 import { viewers } from "./watch/ChannelRail.tsx";
 import { ReportMenu } from "./watch/ReportMenu.tsx";
 import { initial, useLiveChannels } from "./watch/useLiveChannels.ts";
@@ -151,10 +155,43 @@ export function Channel() {
               }}
             />
           )}
-          {tab === "about" && <p className="quiet">About this channel is coming.</p>}
+          {tab === "about" && <AboutTab name={name} shownName={shownName} />}
         </section>
       </div>
     </Shell>
+  );
+}
+
+/** The about tab: the streamer's bio, links and panels, or a line saying there are none. */
+function AboutTab({ name, shownName }: { name: string; shownName: string }) {
+  const state = useLoaded<ChannelInfo>(async (signal) => {
+    const response = await fetch(infoPath(name), { signal });
+    if (!response.ok) throw new Error(`info: ${response.status}`);
+    return [(await response.json()) as ChannelInfo];
+  }, name);
+  const [owner, setOwner] = useState(false);
+  useEffect(() => {
+    let current = true;
+    loadViewer().then((user) => {
+      if (current) setOwner(user !== null && channelOf(user.name) === name);
+    });
+    return () => {
+      current = false;
+    };
+  }, [name]);
+  return (
+    <List state={state} empty="">
+      {([info]) =>
+        hasAbout(info) ? (
+          <About name={shownName} info={info} />
+        ) : (
+          <p className="quiet" data-testid="about-empty">
+            {shownName} has not written a bio yet.{" "}
+            {owner && <a href="/account.html">Add one on your account page.</a>}
+          </p>
+        )
+      }
+    </List>
   );
 }
 
