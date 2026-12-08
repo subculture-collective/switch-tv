@@ -114,6 +114,7 @@ func NewClips(vod *Handler, db *pgxpool.Pool, viewer func(*http.Request) (string
 func (c *Clips) Routes(mux *http.ServeMux) {
 	// It changes state, so it refuses requests from other sites, as control/auth does.
 	mux.Handle("POST /api/clips", http.NewCrossOriginProtection().Handler(http.HandlerFunc(c.create)))
+	mux.HandleFunc("GET /api/clips", c.list)
 	mux.HandleFunc("GET /api/clips/{id}", c.get)
 	mux.HandleFunc("GET /api/clips/{id}/index.m3u8", c.multivariant)
 	mux.HandleFunc("GET /api/clips/{id}/{rendition}/index.m3u8", c.media)
@@ -132,6 +133,10 @@ type Clip struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	Playlist   string     `json:"playlist"`
 	Page       string     `json:"page"`
+	// Views is how many times its page was opened.
+	Views int `json:"views"`
+	// Category is the stream's category when the clip was made, if known.
+	Category string `json:"category,omitempty"`
 }
 
 // clipRendition is one rendition of a clip, as stored.
@@ -625,10 +630,11 @@ func (c *Clips) load(ctx context.Context, id string) (*Clip, *storedClip, error)
 	var stored storedClip
 	var renditions []byte
 	var goneAt *time.Time
+	var category *string
 	err := c.db.QueryRow(ctx, `SELECT c.id, c.broadcast, c.recording, u.name, c.started_at, c.duration_ms, c.created_at,
-		c.renditions, c.checked_at, c.gone_at FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = $1`, id).
+		c.renditions, c.checked_at, c.gone_at, c.views, c.category FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = $1`, id).
 		Scan(&clip.ID, &clip.Broadcast, &clip.Recording, &clip.By, &clip.StartedAt, &clip.DurationMS, &clip.CreatedAt,
-			&renditions, &stored.checkedAt, &goneAt)
+			&renditions, &stored.checkedAt, &goneAt, &clip.Views, &category)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, &httpError{http.StatusNotFound, "no such clip"}
 	}
@@ -640,6 +646,9 @@ func (c *Clips) load(ctx context.Context, id string) (*Clip, *storedClip, error)
 	}
 	if err := json.Unmarshal(renditions, &stored.renditions); err != nil || len(stored.renditions) == 0 {
 		return nil, nil, fmt.Errorf("clip %s: bad renditions: %v", id, err)
+	}
+	if category != nil {
+		clip.Category = *category
 	}
 	clip.Playlist = "/api/clips/" + clip.ID + "/index.m3u8"
 	clip.Page = "/clip.html?id=" + clip.ID
@@ -664,6 +673,12 @@ func (c *Clips) get(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	// The page's own request counts as a view.
+	if _, err := c.db.Exec(r.Context(), "UPDATE clips SET views = views + 1 WHERE id = $1", clip.ID); err != nil {
+		log.Printf("vod: count a view of clip %s: %v", clip.ID, err)
+	} else {
+		clip.Views++
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
