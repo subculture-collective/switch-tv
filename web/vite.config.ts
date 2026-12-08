@@ -17,6 +17,7 @@ const proxy = { "/api": process.env.CONTROL_URL || "http://127.0.0.1:4484" };
 const pages = [
   "index",
   "account",
+  "category",
   "channel",
   "chat",
   "clip",

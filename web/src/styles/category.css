@@ -1,0 +1,17 @@
+/* A category's page: the head with its name, viewers and Follow button. */
+.category-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.category-head h1 {
+  margin: 0;
+}
+.category-head .channel-meta {
+  margin: 4px 0 0;
+}
+.category-link {
+  color: inherit;
+}

@@ -112,6 +112,8 @@ type Recording struct {
 	Views    int    `json:"views"`
 	Title    string `json:"title,omitempty"`
 	Category string `json:"category,omitempty"`
+	// Broadcast names the stream; only a list by category (no broadcast in the request) sets it.
+	Broadcast string `json:"broadcast,omitempty"`
 }
 
 // categorySlug is the key a category goes by, so that case and spacing do not split one.
@@ -187,13 +189,18 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 // list answers GET /api/vods?broadcast=NAME with the stream's finished
 // recordings, newest first. With live=1 it starts with the recording the
 // stream is making now, if it is live. With category=NAME (a name or its slug, any case) it
-// keeps the recordings made under that category.
+// keeps the recordings made under that category. With category and no broadcast it lists
+// finished recordings of every stream under that category, newest first; see listCategory.
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		h.fail(w, r, &httpError{http.StatusServiceUnavailable, "recordings are not configured"})
 		return
 	}
 	broadcast := r.URL.Query().Get("broadcast")
+	if broadcast == "" && categorySlug(r.URL.Query().Get("category")) != "" {
+		h.listCategory(w, r)
+		return
+	}
 	if !session.ValidBroadcast(broadcast) {
 		h.fail(w, r, &httpError{http.StatusBadRequest, "broadcast: need a name such as alice.hang"})
 		return
@@ -262,6 +269,70 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 				return categorySlug(recording.Category) != want
 			})
 		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"recordings": found})
+}
+
+// categoryListed is how many recordings a list by category returns.
+const categoryListed = 24
+
+// listCategory answers GET /api/vods?category=NAME, with no broadcast: the newest finished
+// recordings of any stream that were made under the category (a name or slug, any case), as
+// the stats table knows them. Each carries its broadcast.
+func (h *Handler) listCategory(w http.ResponseWriter, r *http.Request) {
+	if h.stats == nil {
+		h.fail(w, r, &httpError{http.StatusServiceUnavailable, "recordings are not configured"})
+		return
+	}
+	category := r.URL.Query().Get("category")
+	if len(category) > 128 {
+		h.fail(w, r, &httpError{http.StatusBadRequest, "category: too long"})
+		return
+	}
+	if ok, wait := h.limit.Allow(h.clientIP(r), h.now()); !ok {
+		w.Header().Set("Retry-After", fmt.Sprint(int(math.Ceil(wait.Seconds()))))
+		h.fail(w, r, &httpError{http.StatusTooManyRequests, "too many requests"})
+		return
+	}
+	// Twice the page, so recordings that are live or gone do not leave it short.
+	rows, err := h.stats.db.Query(r.Context(), `SELECT broadcast, recording, views, coalesce(title, ''), coalesce(category, '')
+		FROM recording_stats
+		WHERE regexp_replace(lower(btrim(category)), '[[:space:]-]+', '-', 'g') = $1
+		ORDER BY recording DESC, broadcast LIMIT $2`, categorySlug(category), 2*categoryListed)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	defer rows.Close()
+	found := []Recording{}
+	for rows.Next() && len(found) < categoryListed {
+		var recording Recording
+		if err := rows.Scan(&recording.Broadcast, &recording.ID, &recording.Views, &recording.Title, &recording.Category); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		index, finished, err := h.index(r.Context(), recording.Broadcast, recording.ID, sourceRendition)
+		var missing *httpError
+		if errors.Is(err, s3.ErrNotFound) || (errors.As(err, &missing) && missing.status == http.StatusNotFound) {
+			continue
+		}
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		if !finished || len(index.Segments) == 0 {
+			continue
+		}
+		recording.StartedAt = index.Segments[0].Capture
+		recording.DurationMS = playable(index.Segments).Milliseconds()
+		recording.Playlist = fmt.Sprintf("/api/vods/%s/%s/index.m3u8", recording.Broadcast, recording.ID)
+		found = append(found, recording)
+	}
+	if err := rows.Err(); err != nil {
+		h.fail(w, r, err)
+		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

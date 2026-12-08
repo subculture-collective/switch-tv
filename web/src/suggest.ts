@@ -2,6 +2,7 @@
 // with a viewer count) and categories from GET /api/search, and the viewer's recent searches,
 // which stay in this browser only.
 
+import { categoryPage } from "./category.ts";
 import { channelPage } from "./channel.ts";
 import { type SearchResults, searchPage } from "./search.ts";
 
@@ -33,7 +34,7 @@ export function suggestions(results: SearchResults): Suggestion[] {
   const categories: Suggestion[] = results.categories.map((c) => ({
     key: `category:${c.slug}`,
     label: c.name,
-    href: searchPage(c.name),
+    href: categoryPage(c.slug),
   }));
   return [...channels, ...categories].slice(0, maxSuggestions);
 }

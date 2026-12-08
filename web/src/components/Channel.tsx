@@ -4,6 +4,7 @@
 // the tab panel; the videos, about and clips tabs (#249, #250, #255) replace their panels.
 
 import { type ReactNode, useEffect, useState } from "react";
+import { categoryPage } from "../category.ts";
 import {
   broadcastOf,
   type ClipSort,
@@ -261,7 +262,7 @@ function OfflineBanner({ broadcast, name }: { broadcast: string; name: string })
 
 type Loaded<T> = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; items: T[] };
 
-function useLoaded<T>(load: (signal: AbortSignal) => Promise<T[]>, key: string): Loaded<T> {
+export function useLoaded<T>(load: (signal: AbortSignal) => Promise<T[]>, key: string): Loaded<T> {
   const [state, setState] = useState<Loaded<T>>({ kind: "loading" });
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `load`.
   useEffect(() => {
@@ -278,7 +279,7 @@ function useLoaded<T>(load: (signal: AbortSignal) => Promise<T[]>, key: string):
   return state;
 }
 
-function List<T>({
+export function List<T>({
   state,
   empty,
   children,
@@ -358,7 +359,13 @@ function Videos({
                   {recording.title || when}
                 </a>
                 <span className="mono quiet duration">{formatDuration(recording.duration_ms)}</span>
-                <span className="quiet category">{recording.category}</span>
+                <span className="quiet category">
+                  {recording.category && (
+                    <a className="category-link" href={categoryPage(recording.category)}>
+                      {recording.category}
+                    </a>
+                  )}
+                </span>
                 <span className="quiet views">{formatViews(recording.views ?? 0)}</span>
                 <ReportMenu
                   target={{ type: "broadcast", id: `${broadcast}/${recording.id}` }}
