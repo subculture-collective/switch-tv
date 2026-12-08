@@ -45,6 +45,10 @@ const (
 	// before its row is deleted too.
 	goneKept     = 30 * 24 * time.Hour
 	segmentLimit = 64 << 20
+	// renameWindow is how long after making a clip its creator may rename it,
+	// and maxTitle the longest title, in characters.
+	renameWindow = 24 * time.Hour
+	maxTitle     = 100
 )
 
 var clipID = regexp.MustCompile(`^[A-Za-z0-9_-]{12}$`)
@@ -114,6 +118,7 @@ func NewClips(vod *Handler, db *pgxpool.Pool, viewer func(*http.Request) (string
 func (c *Clips) Routes(mux *http.ServeMux) {
 	// It changes state, so it refuses requests from other sites, as control/auth does.
 	mux.Handle("POST /api/clips", http.NewCrossOriginProtection().Handler(http.HandlerFunc(c.create)))
+	mux.Handle("PATCH /api/clips/{id}", http.NewCrossOriginProtection().Handler(http.HandlerFunc(c.rename)))
 	mux.HandleFunc("GET /api/clips", c.list)
 	mux.HandleFunc("GET /api/clips/{id}", c.get)
 	mux.HandleFunc("GET /api/clips/{id}/index.m3u8", c.multivariant)
@@ -137,6 +142,11 @@ type Clip struct {
 	Views int `json:"views"`
 	// Category is the stream's category when the clip was made, if known.
 	Category string `json:"category,omitempty"`
+	// Title is what its creator named it; empty until then.
+	Title string `json:"title,omitempty"`
+	// CanRename is set on GET /api/clips/{id} when the viewer made the clip and
+	// may still rename it.
+	CanRename bool `json:"can_rename,omitempty"`
 }
 
 // clipRendition is one rendition of a clip, as stored.
@@ -621,6 +631,7 @@ type storedClip struct {
 	renditions []clipRendition
 	checkedAt  time.Time
 	gone       bool
+	userID     string
 }
 
 var errGone = &httpError{http.StatusGone, "the broadcast this clip came from has been deleted"}
@@ -636,9 +647,9 @@ func (c *Clips) load(ctx context.Context, id string) (*Clip, *storedClip, error)
 	var goneAt *time.Time
 	var category *string
 	err := c.db.QueryRow(ctx, `SELECT c.id, c.broadcast, c.recording, u.name, c.started_at, c.duration_ms, c.created_at,
-		c.renditions, c.checked_at, c.gone_at, c.views, c.category FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = $1`, id).
+		c.renditions, c.checked_at, c.gone_at, c.views, c.category, c.title, c.user_id FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = $1`, id).
 		Scan(&clip.ID, &clip.Broadcast, &clip.Recording, &clip.By, &clip.StartedAt, &clip.DurationMS, &clip.CreatedAt,
-			&renditions, &stored.checkedAt, &goneAt, &clip.Views, &category)
+			&renditions, &stored.checkedAt, &goneAt, &clip.Views, &category, &clip.Title, &stored.userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, &httpError{http.StatusNotFound, "no such clip"}
 	}
@@ -677,6 +688,10 @@ func (c *Clips) get(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	// A signed-in viewer who made the clip is told whether they may rename it.
+	if viewer, err := c.viewer(r); err == nil && viewer != "" && viewer == stored.userID {
+		clip.CanRename = h.now().Sub(clip.CreatedAt) <= renameWindow
 	}
 	// The page's own request counts as a view.
 	if _, err := c.db.Exec(r.Context(), "UPDATE clips SET views = views + 1 WHERE id = $1", clip.ID); err != nil {

@@ -76,6 +76,7 @@ interface Clip {
 
 test("a viewer clips a live stream and its recording, and each clip plays from its own link", async ({
   page,
+  browser,
 }) => {
   test.setTimeout(240_000);
   const run = unique();
@@ -147,6 +148,27 @@ test("a viewer clips a live stream and its recording, and each clip plays from i
   expect(media).toContain("#EXT-X-BYTERANGE:");
   expect(media).toContain(`/api/vods/${stream}/${recording?.id}/source/`);
   await playThrough(page, past);
+
+  // The creator renames it; another viewer is offered no rename, and sees the new title.
+  const clipUrl = page.url();
+  await expect(page.locator("#clip-title")).toHaveText(`Clip by ${past.by}`);
+  await page.locator("#clip-rename").click();
+  await page.getByLabel("Title").fill("  The save  ");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#clip-title")).toHaveText("The save");
+  await expect(page).toHaveTitle(/^The save by /);
+  await page.reload();
+  await expect(page.locator("#clip-title")).toHaveText("The save");
+  await expect(page.locator("#clip-rename")).toBeVisible();
+  const other = await (await browser.newContext()).newPage();
+  await signUp(other, `other_${run}`);
+  await other.goto(clipUrl);
+  await expect(other.locator("#clip-title")).toHaveText("The save");
+  await expect(other.locator("#clip-views")).toHaveText(/^[1-9]/);
+  await expect(other.locator("#clip-rename")).toHaveCount(0);
+  await other.close();
+  const listed = await page.request.get(`/api/clips?channel=${stream}`);
+  expect((await listed.json()).clips.map((c: { title?: string }) => c.title)).toContain("The save");
 
   // The page says where the clip came from and links to the broadcast at the clip's time.
   await expect(page.locator("#clip-channel")).toHaveText(stream.replace(/\.hang$/, ""));

@@ -123,12 +123,14 @@ func clipRecording(m *memStore, count, indexed int, ended bool, written time.Tim
 }
 
 type clipTest struct {
-	m     *memStore
-	h     *Handler
-	c     *Clips
-	pool  *pgxpool.Pool
-	now   time.Time
-	user  string
+	m    *memStore
+	h    *Handler
+	c    *Clips
+	pool *pgxpool.Pool
+	now  time.Time
+	user string
+	// other is a second signed-in user, whose requests carry the cookie "other".
+	other string
 	mux   *http.ServeMux
 	slept int
 }
@@ -169,6 +171,9 @@ func newClipTest(t *testing.T) *clipTest {
 	if err := pool.QueryRow(ctx, "INSERT INTO users (email, name, password_hash) VALUES ('v@example.com', 'viewer_1', 'x') RETURNING id").Scan(&ct.user); err != nil {
 		t.Fatal(err)
 	}
+	if err := pool.QueryRow(ctx, "INSERT INTO users (email, name, password_hash) VALUES ('o@example.com', 'viewer_2', 'x') RETURNING id").Scan(&ct.other); err != nil {
+		t.Fatal(err)
+	}
 	_, ct.h = newTest(t)
 	ct.m = ct.h.store.(*memStore)
 	ct.h.now = func() time.Time { return ct.now }
@@ -176,6 +181,9 @@ func newClipTest(t *testing.T) *clipTest {
 	ct.c = NewClips(ct.h, pool, func(r *http.Request) (string, error) {
 		if r.Header.Get("Cookie") == "" {
 			return "", nil
+		}
+		if strings.Contains(r.Header.Get("Cookie"), "other") {
+			return ct.other, nil
 		}
 		return signedIn, nil
 	})

@@ -3,10 +3,11 @@
 
 import type { ILogger } from "hls.js";
 import { useEffect, useRef, useState } from "react";
-import type { Clip } from "../clips.ts";
+import { type Clip, clipTitle } from "../clips.ts";
 import { endAtLastFragments } from "../ending.ts";
 import { formatDuration, pastBroadcasts, vodPage } from "../past.ts";
 import "../styles/clip.css";
+import { ClipRename } from "./ClipRename.tsx";
 import { Shell } from "./Shell.tsx";
 
 type Loaded =
@@ -45,7 +46,7 @@ export function ClipPage() {
   const clip = loaded.kind === "ready" ? loaded.clip : undefined;
 
   useEffect(() => {
-    if (clip) document.title = `${clip.broadcast} clip by ${clip.by}`;
+    if (clip) document.title = `${clip.title || `${clip.broadcast} clip`} by ${clip.by}`;
   }, [clip]);
 
   useEffect(() => {
@@ -110,7 +111,7 @@ export function ClipPage() {
   return (
     <Shell>
       <div className="clip">
-        <h1>Clip</h1>
+        <h1 id="clip-title">{clip ? clipTitle(clip) : "Clip"}</h1>
         {loaded.kind === "loading" && <p>loading</p>}
         {loaded.kind === "missing" && <p>{loaded.message}</p>}
         {loaded.kind !== "missing" && (
@@ -121,6 +122,12 @@ export function ClipPage() {
         <p>
           <output>{status}</output>
         </p>
+        {clip?.can_rename && (
+          <ClipRename
+            clip={clip}
+            onRenamed={(renamed) => setLoaded({ kind: "ready", clip: renamed })}
+          />
+        )}
         {clip && (
           <dl className="clip-details">
             <dt>Channel</dt>
