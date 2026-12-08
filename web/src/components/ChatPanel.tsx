@@ -19,6 +19,7 @@ import {
 } from "../../chat/drafts.ts";
 import { ChatRoom, initialChat, type RoomRules } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
+import type { Held } from "../moderation.ts";
 import "../styles/chat.css";
 import { ChatRow } from "./ChatRow.tsx";
 
@@ -41,6 +42,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     canSend,
     room: rules,
     sendError,
+    held,
   } = useSyncExternalStore(room?.subscribe ?? noUpdates, room?.getState ?? (() => initialChat));
   const [text, setText] = useDraft(config.channel);
   // Where Up and Down have got to in the viewer's sent messages.
@@ -79,6 +81,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
       <p id={id("status")} role="status" className="chat-status">
         {status}
       </p>
+      {held && room && <HeldQueue held={held} decide={(...args) => void room.decide(...args)} />}
       <ul
         id={id("log")}
         ref={log}
@@ -152,6 +155,44 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
 }
 
 const noUpdates = () => () => {};
+
+/** Moderators' list of messages waiting for review, folded behind its count. */
+function HeldQueue({
+  held,
+  decide,
+}: {
+  held: readonly Held[];
+  decide: (id: string, decision: "approve" | "reject") => void;
+}) {
+  return (
+    <details className="chat-held">
+      <summary>
+        Held for review <span className="chat-held-count">{held.length}</span>
+      </summary>
+      {held.length === 0 && <p className="chat-held-empty">Nothing is waiting.</p>}
+      <ul aria-label="Held for review">
+        {held.map((message) => (
+          <li key={message.id} data-id={message.id}>
+            <p>
+              <span className="chat-user">{message.user}</span>: {message.text}{" "}
+              <span className="chat-held-reason">
+                ({message.reason === "link" ? "link" : "flagged"})
+              </span>
+            </p>
+            <span className="chat-held-actions">
+              <button type="button" className="btn" onClick={() => decide(message.id, "approve")}>
+                Approve
+              </button>
+              <button type="button" className="btn" onClick={() => decide(message.id, "reject")}>
+                Reject
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /** sessionStorage, or nothing where the browser refuses it. */
 function session(): Storage | undefined {

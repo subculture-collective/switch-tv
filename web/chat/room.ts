@@ -5,6 +5,7 @@
 import type { Centrifuge, Subscription } from "centrifuge";
 import { openSession } from "../src/chat-session.ts";
 import type { ChatConfig } from "../src/config.ts";
+import { type Held, QUEUE_POLL_MS } from "../src/moderation.ts";
 import { Hold } from "./hold.ts";
 
 interface Message {
@@ -59,6 +60,8 @@ export interface ChatState {
   room: RoomRules;
   /** Why the last message was not sent; null after a message goes through. */
   sendError: SendError | null;
+  /** Messages waiting for review, oldest first; null unless this viewer moderates. */
+  held: readonly Held[] | null;
 }
 
 interface RoomReply {
@@ -87,6 +90,7 @@ export const initialChat: ChatState = {
   canSend: false,
   room: openRoom,
   sendError: null,
+  held: null,
 };
 
 interface ModeratorEvent {
@@ -143,6 +147,8 @@ export class ChatRoom {
   #client: Centrifuge | undefined;
   #sub: Subscription | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
+  // Reads the review queue again, as viewers are not told a message was held.
+  #heldTimer: ReturnType<typeof setInterval> | undefined;
   #stopped = false;
 
   readonly config: ChatConfig;
@@ -184,6 +190,9 @@ export class ChatRoom {
       if (data.type === "delete" || data.type === "reject") this.#remove(data.id);
       if (data.type !== "batch") {
         this.#moderated(data);
+        if (data.type === "approve" || data.type === "reject" || data.type === "delete") {
+          void this.#readHeld();
+        }
         return;
       }
       for (const message of data.messages as Message[]) this.#receive(message);
@@ -216,6 +225,7 @@ export class ChatRoom {
   stop(): void {
     this.#stopped = true;
     clearInterval(this.#timer);
+    clearInterval(this.#heldTimer);
     this.#sub?.removeAllListeners();
     this.#client?.removeAllListeners();
     this.#client?.disconnect();
@@ -245,6 +255,30 @@ export class ChatRoom {
     }
   }
 
+  /** Approves or rejects a held message, for moderators. */
+  async decide(id: string, decision: "approve" | "reject"): Promise<void> {
+    const client = this.#client;
+    if (!client) return;
+    try {
+      await client.rpc(`chat:${decision}`, { channel: this.config.channel, id });
+    } catch (error) {
+      this.#set({ status: `${decision} failed: ${(error as { message: string }).message}` });
+    }
+    await this.#readHeld();
+  }
+
+  /** Reads the review queue while this viewer moderates. */
+  async #readHeld(): Promise<void> {
+    const client = this.#client;
+    if (!client || !this.#state.room.moderator) return;
+    try {
+      const { data } = await client.rpc("chat:pending", { channel: this.config.channel });
+      if (!this.#stopped) this.#set({ held: data.messages as Held[] });
+    } catch (error) {
+      this.#set({ status: `review queue failed: ${(error as { message: string }).message}` });
+    }
+  }
+
   /** Takes the room's rules from a history reply. */
   #joinedRoom(reply: RoomReply): void {
     this.#userId = reply.user_id;
@@ -259,6 +293,11 @@ export class ChatRoom {
         nextSendAt: reply.slow_wait_ms > 0 ? now + reply.slow_wait_ms : 0,
       },
     });
+    clearInterval(this.#heldTimer);
+    if (reply.moderator) {
+      void this.#readHeld();
+      this.#heldTimer = setInterval(() => void this.#readHeld(), QUEUE_POLL_MS);
+    }
   }
 
   /** Applies a moderator's action that changes what this viewer can send. */
