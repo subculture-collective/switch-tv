@@ -165,11 +165,12 @@ A channel's page is `/channel.html?name=<channel>&tab=<tab>`, where the channel 
 broadcast name without `.hang` (`alice` for `alice.hang`) and the tab is `home` (the
 default, left out of the address), `videos`, `clips` or `about`. Channel names in the
 directory and on the watch page link to it. It uses `/api/directory`, `/api/vods` and
-`/api/clips`; follower counts are not served yet, so it shows a dash.
+`/api/clips`; follower counts are not served yet, so it shows a dash. The videos tab sorts `&sort=popular`;
+the clips tab sorts `&sort=top` and takes `&window=24h`, `7d` or `30d` (recent and all time are the defaults, left out).
 
 | Method and path | Body | Result |
 |---|---|---|
-| `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, and the stream's `title`, `category`, `tags`, `language` and `mature` from [Channel info](#channel-info) (empty when unset), most watched first; 503 if the relay or database cannot be asked |
+| `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, `started_at` (when the directory first saw the stream announced, so a control-plane restart resets it) and the stream's `title`, `category`, `tags`, `language` and `mature` from [Channel info](#channel-info) (empty when unset), most watched first; 503 if the relay or database cannot be asked |
 | `GET /api/categories` | | `categories`: the categories with a live channel, most watched first: `name`, `slug` (lower case, spaces and hyphens as one hyphen), `channels` live, `viewers`; 503 if the relay cannot be asked |
 | `POST /api/directory/heartbeat` | `viewer` (a random ID of 16 to 64 characters), `broadcast` | 200 `interval_ms`, how long to wait before the next one |
 | `GET /api/search?q=&limit=` | | Search; see below. 200 with every list empty for an empty `q`; 429 with `Retry-After` past 20 searches then 4 a second from one client; 503 if the database cannot be asked |

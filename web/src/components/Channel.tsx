@@ -6,13 +6,19 @@
 import { type ReactNode, useEffect, useState } from "react";
 import {
   broadcastOf,
+  type ClipSort,
+  type ClipView,
+  type ClipWindow,
   channelPage,
+  clipWindows,
   parseChannelQuery,
   type Tab,
   tabs,
   type VideoSort,
 } from "../channel.ts";
+import { type ChannelInfo, hasAbout, infoPath } from "../channel-info.ts";
 import type { Clip } from "../clips.ts";
+import { channelOf } from "../emotes.ts";
 import {
   formatDuration,
   formatViews,
@@ -22,7 +28,9 @@ import {
   vodPage,
 } from "../past.ts";
 import "../styles/channel.css";
+import { loadViewer } from "../viewer.ts";
 import { Shell } from "./Shell.tsx";
+import { About } from "./watch/About.tsx";
 import { viewers } from "./watch/ChannelRail.tsx";
 import { ReportMenu } from "./watch/ReportMenu.tsx";
 import { initial, useLiveChannels } from "./watch/useLiveChannels.ts";
@@ -35,7 +43,7 @@ const tabLabels: Record<Tab, string> = {
 };
 
 export function Channel() {
-  const [{ name, tab, sort }, setPlace] = useState(() => parseChannelQuery(location.search));
+  const [{ name, tab, sort, clips }, setPlace] = useState(() => parseChannelQuery(location.search));
   useEffect(() => {
     const onPop = () => setPlace(parseChannelQuery(location.search));
     addEventListener("popstate", onPop);
@@ -64,7 +72,7 @@ export function Channel() {
 
   const go = (next: Tab) => {
     history.pushState(null, "", channelPage(broadcast, next));
-    setPlace({ name, tab: next, sort: "recent" });
+    setPlace({ name, tab: next, sort: "recent", clips: { sort: "recent", window: "all" } });
   };
 
   return (
@@ -126,28 +134,88 @@ export function Channel() {
           ))}
         </nav>
         <section className="channel-panel" aria-label={tabLabels[tab]}>
-          {tab === "home" && <Home broadcast={broadcast} live={listed !== undefined} />}
+          {tab === "home" && (
+            <Home
+              broadcast={broadcast}
+              name={shownName}
+              live={listed !== undefined}
+              offline={channels !== undefined && listed === undefined}
+            />
+          )}
           {tab === "videos" && (
             <VideosTab
               broadcast={broadcast}
               sort={sort}
               onSort={(next) => {
                 history.pushState(null, "", channelPage(broadcast, "videos", next));
-                setPlace({ name, tab, sort: next });
+                setPlace({ name, tab, sort: next, clips });
               }}
             />
           )}
-          {tab === "clips" && <Clips broadcast={broadcast} />}
-          {tab === "about" && <p className="quiet">About this channel is coming.</p>}
+          {tab === "clips" && (
+            <ClipsTab
+              broadcast={broadcast}
+              view={clips}
+              onView={(next) => {
+                history.pushState(null, "", channelPage(broadcast, "clips", sort, next));
+                setPlace({ name, tab, sort, clips: next });
+              }}
+            />
+          )}
+          {tab === "about" && <AboutTab name={name} shownName={shownName} />}
         </section>
       </div>
     </Shell>
   );
 }
 
-function Home({ broadcast, live }: { broadcast: string; live: boolean }) {
+/** The about tab: the streamer's bio, links and panels, or a line saying there are none. */
+function AboutTab({ name, shownName }: { name: string; shownName: string }) {
+  const state = useLoaded<ChannelInfo>(async (signal) => {
+    const response = await fetch(infoPath(name), { signal });
+    if (!response.ok) throw new Error(`info: ${response.status}`);
+    return [(await response.json()) as ChannelInfo];
+  }, name);
+  const [owner, setOwner] = useState(false);
+  useEffect(() => {
+    let current = true;
+    loadViewer().then((user) => {
+      if (current) setOwner(user !== null && channelOf(user.name) === name);
+    });
+    return () => {
+      current = false;
+    };
+  }, [name]);
+  return (
+    <List state={state} empty="">
+      {([info]) =>
+        hasAbout(info) ? (
+          <About name={shownName} info={info} />
+        ) : (
+          <p className="quiet" data-testid="about-empty">
+            {shownName} has not written a bio yet.{" "}
+            {owner && <a href="/account.html">Add one on your account page.</a>}
+          </p>
+        )
+      }
+    </List>
+  );
+}
+
+function Home({
+  broadcast,
+  name,
+  live,
+  offline,
+}: {
+  broadcast: string;
+  name: string;
+  live: boolean;
+  offline: boolean;
+}) {
   return (
     <>
+      {offline && <OfflineBanner broadcast={broadcast} name={name} />}
       {live && (
         <p>
           <a className="btn fill" href={`/?broadcast=${encodeURIComponent(broadcast)}`}>
@@ -158,6 +226,36 @@ function Home({ broadcast, live }: { broadcast: string; live: boolean }) {
       <h2>Recent videos</h2>
       <Videos broadcast={broadcast} limit={4} />
     </>
+  );
+}
+
+/** The home tab of a channel that is not live: its last broadcast, or that it never streamed. */
+function OfflineBanner({ broadcast, name }: { broadcast: string; name: string }) {
+  const state = useLoaded<Recording>(
+    async () => sortRecordings((await pastBroadcasts(broadcast)) ?? [], "recent").slice(0, 1),
+    broadcast,
+  );
+  if (state.kind !== "ready") return null;
+  const last = state.items[0];
+  const when = last?.started_at ? new Date(last.started_at).toLocaleString() : "earlier";
+  return (
+    <div className="channel-offline" data-testid="channel-offline">
+      <p>
+        <strong>{name} is offline.</strong>{" "}
+        {last
+          ? `Last streamed ${when}, ${formatDuration(last.duration_ms)}.`
+          : `${name} has not streamed yet.`}
+      </p>
+      {last ? (
+        <a className="btn fill" href={vodPage(broadcast, last.id)}>
+          Watch the last broadcast
+        </a>
+      ) : (
+        <button type="button" className="btn" disabled title="Following is coming">
+          Follow
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -275,13 +373,67 @@ function Videos({
   );
 }
 
-function Clips({ broadcast }: { broadcast: string }) {
+const clipSortLabels: Record<ClipSort, string> = { top: "Top", recent: "Recent" };
+const windowLabels: Record<ClipWindow, string> = {
+  "24h": "Last 24 hours",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  all: "All time",
+};
+
+/** The clips tab: a channel's clips, sorted top or recent within a time window, kept in the address. */
+function ClipsTab({
+  broadcast,
+  view,
+  onView,
+}: {
+  broadcast: string;
+  view: ClipView;
+  onView: (view: ClipView) => void;
+}) {
+  const link = (label: string, next: ClipView, current: boolean) => (
+    <a
+      key={label}
+      href={channelPage(broadcast, "clips", "recent", next)}
+      aria-current={current ? "true" : undefined}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        onView(next);
+      }}
+    >
+      {label}
+    </a>
+  );
+  return (
+    <>
+      <nav className="channel-sort" aria-label="Sort clips">
+        {(Object.keys(clipSortLabels) as ClipSort[]).map((id) =>
+          link(clipSortLabels[id], { ...view, sort: id }, id === view.sort),
+        )}
+      </nav>
+      <nav className="channel-sort" aria-label="Clips from">
+        {clipWindows.map((id) =>
+          link(windowLabels[id], { ...view, window: id }, id === view.window),
+        )}
+      </nav>
+      <Clips broadcast={broadcast} view={view} />
+    </>
+  );
+}
+
+function Clips({ broadcast, view }: { broadcast: string; view: ClipView }) {
   const state = useLoaded<Clip>(async (signal) => {
-    const query = new URLSearchParams({ channel: broadcast, sort: "recent", limit: "20" });
+    const query = new URLSearchParams({
+      channel: broadcast,
+      sort: view.sort,
+      window: view.window,
+      limit: "20",
+    });
     const response = await fetch(`/api/clips?${query}`, { signal });
     if (!response.ok) throw new Error(`clips: ${response.status}`);
     return ((await response.json()) as { clips: Clip[] }).clips;
-  }, broadcast);
+  }, `${broadcast}/${view.sort}/${view.window}`);
   return (
     <List state={state} empty="No clips yet.">
       {(clips) => (

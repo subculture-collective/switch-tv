@@ -18,6 +18,7 @@ import { type Clip, createClip, MAX_LIVE_CLIP_MS, signedIn } from "../../clips.t
 import { type ChatConfig, chatConfig, watchConfig } from "../../config.ts";
 import { frontRowSeats } from "../../frontrow.ts";
 import { startHeartbeat } from "../../heartbeat.ts";
+import { allowsMature, confirmMature, matureConfirmed } from "../../mature.ts";
 import { liveBroadcastRecording, pastBroadcasts, type Recording, vodPage } from "../../past.ts";
 import { relaySession } from "../../session.ts";
 import "../../styles/watch.css";
@@ -37,7 +38,7 @@ import { ChannelBar } from "./ChannelBar.tsx";
 import { ChannelRail } from "./ChannelRail.tsx";
 import { ChatColumn } from "./ChatColumn.tsx";
 import { useStored } from "./stored.ts";
-import { useChannelInfo } from "./useChannelInfo.ts";
+import { useChannelInfoState } from "./useChannelInfo.ts";
 import { useLiveChannels } from "./useLiveChannels.ts";
 
 export function Watch() {
@@ -77,19 +78,25 @@ export function Watch() {
   }, []);
   const [stats, setStats] = useState(false);
   const container = useRef<HTMLDivElement>(null);
+  // A ladder such as live.hang/transcode.hang is recorded under its stream, live.hang.
+  const stream = config.broadcast.split("/")[0] ?? config.broadcast;
+  const { info, settled: infoSettled } = useChannelInfoState(stream);
+  // A mature stream does not play, live or as a recording, until the viewer confirms; the page
+  // waits for the info so a mature stream never starts. The confirmation lasts for the session.
+  const [confirmed, setConfirmed] = useState(() => matureConfirmed(stream));
+  useEffect(() => setConfirmed(matureConfirmed(stream)), [stream]);
+  const gated = !infoSettled || (info?.mature === true && !confirmed && !allowsMature());
   const player = usePlayer(
     container,
     options,
     { url: "/api/qoe", broadcast: config.broadcast },
-    recordingLoading ? false : recording === null,
+    !gated && (recordingLoading ? false : recording === null),
   );
   const playerRef = useRef<Player | null>(null);
   playerRef.current = player;
   const [status, actions] = usePlayerStatus(player);
   const [, redraw] = useState(0);
   const changed = useCallback(() => redraw((n) => n + 1), []);
-  // A ladder such as live.hang/transcode.hang is recorded under its stream, live.hang.
-  const stream = config.broadcast.split("/")[0] ?? config.broadcast;
 
   useEffect(() => {
     let current = true;
@@ -115,13 +122,12 @@ export function Watch() {
       startHeartbeat({
         broadcast: config.broadcast,
         // The player starts playing, so it counts before it is made.
-        watching: () => !(playerRef.current?.paused ?? false),
+        watching: () => !gated && !(playerRef.current?.paused ?? false),
       }),
-    [config.broadcast],
+    [config.broadcast, gated],
   );
 
   const channels = useLiveChannels();
-  const info = useChannelInfo(stream);
   const listed = channels?.find(
     (channel) => channel.broadcast === config.broadcast || channel.broadcast === stream,
   );
@@ -200,26 +206,36 @@ export function Watch() {
           current={config.broadcast}
         />
         <div className="watch-main">
-          <PlayerFrame
-            player={player}
-            status={status}
-            container={container}
-            changed={changed}
-            theater={theater}
-            onTheater={toggleTheater}
-            recording={recording ?? undefined}
-            liveRecording={liveRecording ?? undefined}
-            rewindPosition={rewindPosition}
-            onRewind={(position) => {
-              if (liveRecording) {
-                setRewindPosition(position);
-                setRecording(liveRecording);
-              }
-            }}
-            onLive={() => setRecording(null)}
-            onMedia={setMedia}
-            onStats={setStats}
-          />
+          {gated ? (
+            <MatureGate
+              waiting={!infoSettled}
+              onConfirm={() => {
+                confirmMature(stream);
+                setConfirmed(true);
+              }}
+            />
+          ) : (
+            <PlayerFrame
+              player={player}
+              status={status}
+              container={container}
+              changed={changed}
+              theater={theater}
+              onTheater={toggleTheater}
+              recording={recording ?? undefined}
+              liveRecording={liveRecording ?? undefined}
+              rewindPosition={rewindPosition}
+              onRewind={(position) => {
+                if (liveRecording) {
+                  setRewindPosition(position);
+                  setRecording(liveRecording);
+                }
+              }}
+              onLive={() => setRecording(null)}
+              onMedia={setMedia}
+              onStats={setStats}
+            />
+          )}
           <ChannelBar
             name={name}
             stream={stream}
@@ -295,6 +311,25 @@ export function Watch() {
         </div>
       </div>
     </Shell>
+  );
+}
+
+/** Stands in for the picture of a mature stream until the viewer says they want to watch it. */
+function MatureGate({ waiting, onConfirm }: { waiting: boolean; onConfirm: () => void }) {
+  return (
+    <section className="mature-gate" aria-label="Mature stream">
+      {!waiting && (
+        <>
+          <h2>This stream is for adults</h2>
+          <p>
+            The streamer marked it mature. It may contain content that is not suitable for everyone.
+          </p>
+          <button id="mature-confirm" className="btn" type="button" onClick={onConfirm}>
+            Start watching
+          </button>
+        </>
+      )}
+    </section>
   );
 }
 

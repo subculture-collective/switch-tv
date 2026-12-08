@@ -50,6 +50,9 @@ type Channel struct {
 	Name      string `json:"name"`
 	Broadcast string `json:"broadcast"`
 	Viewers   int    `json:"viewers"`
+	// StartedAt is when this directory first saw the broadcast announced, so a
+	// restart of the control plane moves it to the restart. See Directory.seen.
+	StartedAt time.Time `json:"started_at"`
 	channel.Stream
 }
 
@@ -83,14 +86,18 @@ type Directory struct {
 
 	mu       sync.Mutex
 	channels []Channel
-	err      error
-	readAt   time.Time
+	// seen is when each live broadcast was first seen announced. Neither the
+	// relay nor the database knows when a stream started, so this is the
+	// closest the directory has; it is kept in memory like the viewer counts.
+	seen   map[string]time.Time
+	err    error
+	readAt time.Time
 }
 
 // New returns a directory.
 func New(cfg Config) *Directory {
 	cfg.Heartbeat = cmp.Or(cfg.Heartbeat, DefaultHeartbeat)
-	return &Directory{cfg: cfg, viewers: newViewers(cfg.Heartbeat * 5 / 2), now: time.Now, searchLimit: newSearchLimit()}
+	return &Directory{cfg: cfg, viewers: newViewers(cfg.Heartbeat * 5 / 2), now: time.Now, searchLimit: newSearchLimit(), seen: map[string]time.Time{}}
 }
 
 // Handler serves GET /api/directory, GET /api/categories, POST /api/directory/heartbeat and, with
@@ -157,13 +164,18 @@ func (d *Directory) read(ctx context.Context, now time.Time) ([]Channel, error) 
 		}
 	}
 	counts := d.viewers.counts(now)
+	// Broadcasts that ended are forgotten, so a channel that goes live again starts anew.
+	maps.DeleteFunc(d.seen, func(broadcast string, _ time.Time) bool { _, live := names[broadcast]; return !live })
 	channels := make([]Channel, 0, len(names))
 	for broadcast, name := range names {
+		if _, ok := d.seen[broadcast]; !ok {
+			d.seen[broadcast] = now.UTC()
+		}
 		stream := streams[broadcast]
 		if stream.Tags == nil {
 			stream.Tags = []string{}
 		}
-		channels = append(channels, Channel{Name: name, Broadcast: broadcast, Viewers: counts[broadcast], Stream: stream})
+		channels = append(channels, Channel{Name: name, Broadcast: broadcast, Viewers: counts[broadcast], StartedAt: d.seen[broadcast], Stream: stream})
 	}
 	slices.SortFunc(channels, func(a, b Channel) int {
 		return cmp.Or(cmp.Compare(b.Viewers, a.Viewers), cmp.Compare(a.Broadcast, b.Broadcast))

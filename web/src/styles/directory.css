@@ -1,26 +1,88 @@
-/* The live channels list: one row per channel, as on the board out front. */
-.channels {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 2px solid var(--ink);
-  max-width: 48rem;
-}
-.channels li {
+/* Browse: live channels as a grid of cards, and the sort above it. */
+.browse-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 16px;
-  padding: 14px 0;
-  border-bottom: 2px solid var(--ink);
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.browse-bar p {
+  margin: 0;
+}
+.browse-sort select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--board);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+}
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  background: var(--board);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
   overflow-wrap: anywhere;
+}
+.card p {
+  margin: 0;
+}
+.card-title {
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.card-title:hover {
+  text-decoration: underline;
 }
 .channel {
   font-weight: 800;
-  font-size: 20px;
   color: var(--ink);
   text-decoration: none;
 }
 .channel:hover {
   text-decoration: underline;
+}
+.card-tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.card-tags li {
+  font: 600 12px var(--mono);
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+.browse-more {
+  display: block;
+  margin: 20px auto;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--board);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 8px 16px;
+  cursor: pointer;
+}
+.browse-more:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
 }

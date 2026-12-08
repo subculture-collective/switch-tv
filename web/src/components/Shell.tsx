@@ -16,6 +16,7 @@ import { AccountMenu } from "./AccountMenu.tsx";
 import markDark from "./marks/mark-dark.svg";
 import markPrimary from "./marks/mark-primary.svg";
 import markViolet from "./marks/mark-violet.svg";
+import { SearchBox } from "./SearchBox.tsx";
 import { SideBar } from "./SideBar.tsx";
 
 const marks: Record<Theme, string> = { light: markPrimary, dark: markDark, violet: markViolet };
@@ -68,21 +69,7 @@ export function Shell({
           </a>
           <a href="/">About Zaal</a>
         </nav>
-        <search className="shell-search">
-          <form action="/search.html" method="get">
-            <label className="sr" htmlFor="shell-search-input">
-              Search Zaal
-            </label>
-            <input
-              id="shell-search-input"
-              type="search"
-              name="q"
-              placeholder="Search"
-              autoComplete="off"
-              enterKeyHint="search"
-            />
-          </form>
-        </search>
+        <SearchBox />
         <select
           className="themes-compact"
           aria-label="Theme"
