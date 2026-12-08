@@ -23,13 +23,13 @@ test("lists a channel while it is live, with its viewers", async ({ context, pag
 
   // Shown within 5 s of going live.
   let ffmpeg = publish(listed.srtUrl(key));
-  await expect(entry).toContainText(/live 0 viewers/, { timeout: 5_000 });
+  await expect(entry).toContainText(/LIVE 0 viewers/, { timeout: 5_000 });
 
   // Two players watching, then one.
   const first = await context.newPage();
   await first.goto("/directory.html");
   // The name opens the channel's page, which is live with its viewers and links to the player.
-  await first.getByRole("main").getByRole("link", { name: listed.owner }).click();
+  await first.getByRole("main").getByRole("link", { name: listed.owner, exact: true }).click();
   await expect(first).toHaveURL(`/channel.html?name=${listed.name.replace(/\.hang$/, "")}`);
   await expect(first.getByTestId("channel-live")).toContainText("LIVE");
   await first.getByRole("link", { name: "Watch live" }).click();
@@ -68,3 +68,69 @@ function publish(url: string): ChildProcess {
   publishers.push(ffmpeg);
   return ffmpeg;
 }
+
+// Browse: the cards, the sort kept in the URL, and more cards as the list is scrolled. The
+// directory is answered by the test, so no stream is needed.
+function channels(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    name: `Chan${String(i).padStart(2, "0")}`,
+    broadcast: `chan${String(i).padStart(2, "0")}.hang`,
+    // The first channel has the most viewers and started first.
+    viewers: count - i,
+    started_at: new Date(Date.UTC(2026, 11, 8, 10, i)).toISOString(),
+    title: i === 0 ? "Any% tonight" : "",
+    category: i === 0 ? "Speedrunning" : "",
+    tags: i === 0 ? ["en", "PB"] : [],
+    language: "",
+    mature: false,
+  }));
+}
+
+async function answer(page: Page, count: number): Promise<void> {
+  await page.route("**/api/directory", (route) =>
+    route.fulfill({ json: { channels: channels(count) } }),
+  );
+}
+
+test("a card shows the title, channel, category, tags, viewers and LIVE", async ({ page }) => {
+  await answer(page, 2);
+  await page.goto("/directory.html");
+  const card = page.getByRole("main").getByRole("listitem").filter({ hasText: "Any% tonight" });
+  await expect(card.getByRole("link", { name: "Any% tonight" })).toHaveAttribute(
+    "href",
+    "/?broadcast=chan00.hang",
+  );
+  await expect(card.getByRole("link", { name: "Chan00" })).toBeVisible();
+  await expect(card).toContainText("Speedrunning");
+  await expect(card.getByRole("list", { name: "Tags" })).toContainText("PB");
+  await expect(card).toContainText(/LIVE 2 viewers/);
+});
+
+test("sorting by recency reorders the cards and is kept in the URL", async ({ page }) => {
+  await answer(page, 3);
+  await page.goto("/directory.html");
+  const names = page.locator(".cards .card .channel");
+  await expect(names).toHaveText(["Chan00", "Chan01", "Chan02"]);
+  await page.getByLabel("Sort by").selectOption("recent");
+  await expect(page).toHaveURL(/\/directory\.html\?sort=recent$/);
+  await expect(names).toHaveText(["Chan02", "Chan01", "Chan00"]);
+  await page.reload();
+  await expect(page.getByLabel("Sort by")).toHaveValue("recent");
+  await expect(names).toHaveText(["Chan02", "Chan01", "Chan00"]);
+  await page.getByLabel("Sort by").selectOption("viewers");
+  await expect(page).toHaveURL(/\/directory\.html$/);
+});
+
+test("scrolling to the end loads more cards, and the button does too", async ({ page }) => {
+  await answer(page, 60);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/directory.html");
+  const cards = page.locator(".cards .card");
+  await expect(cards).toHaveCount(24);
+  const more = page.getByRole("button", { name: "Load more" });
+  await more.scrollIntoViewIfNeeded();
+  await expect(cards).toHaveCount(48);
+  await more.scrollIntoViewIfNeeded();
+  await expect(cards).toHaveCount(60);
+  await expect(more).toHaveCount(0);
+});
