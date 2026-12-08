@@ -80,6 +80,7 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 |---|---|
 | `/api/me`, `/api/chat/token`, `/api/passkeys…`, `POST /api/clips` | any signed-in user |
 | `/api/stream-key`, `/api/stage/room`, `/api/stage/invites` | streamer, admin |
+| `POST` and `DELETE /api/channels/{channel}/emotes…` | the channel's streamer, any admin; see [Emotes](#emotes) |
 | `/api/moderation/…` | moderator, admin |
 | `/api/admin/…` | admin |
 
@@ -484,6 +485,60 @@ them uses the native player and `getStartDate()`. The recordings carry H.264 as
 `avc3` (parameter sets in the stream), and whether Safari accepts that in
 fragmented MP4 HLS is unknown. No request has gone to R2: the tests use Garage.
 
+## Emotes
+
+A channel's emotes are images its streamer uploads, each with a code; chat
+shows the image where the code is typed as a word in that channel. `control/emote`
+keeps the images in a bucket and their codes in Postgres (`emotes`, one row per
+emote). The account page lists, adds and removes them.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /api/channels/{channel}/emotes` | | `emotes`: `code`, `url`, `width`, `height`, oldest first; 404 for a channel that does not exist; needs no session |
+| `POST /api/channels/{channel}/emotes` | `code`, `image` (the file, base64) | 201 emote; 400, 401, 403, 404, 409, 413, 415, 429 or 503 |
+| `DELETE /api/channels/{channel}/emotes/{code}` | | 204; 404 for an unknown code |
+| `GET /api/emotes/{channel}/{file}` | | The image; needs no session. This is the emote's `url` |
+
+`{channel}` is the streamer's display name in lower case, as in `<channel>.hang`.
+A channel exists while its account has the streamer or admin role.
+
+- **Who may change them:** the channel's own streamer, and any admin. Anyone
+  else gets 403, and a request without a session 401. Uploads and deletions
+  share a limit of 10 at once and then one every 6 s per user.
+- **Images** are PNG, GIF (animated too) or WebP, at most 256 KB and 512 by 512
+  pixels. controld decides the format from the bytes with Go's
+  `image.DecodeConfig` (PNG and GIF from the standard library, WebP from
+  `golang.org/x/image/webp`), never from the file name or the type the browser
+  sent, and refuses anything else with 415. A file over 256 KB gets 413, and
+  larger sides 400. Only the header is decoded, so a file whose header is
+  valid but whose pixels are damaged is stored and shows as a broken image.
+- **Codes** are 2 to 25 ASCII letters and digits, unique per channel whatever
+  their case (`Kappa` and `kappa` cannot both exist; 409). Deleting takes the
+  exact code.
+- **At most 50** emotes per channel; the 51st gets 409. Uploads to one channel
+  take turns under a Postgres advisory lock, so two at once cannot pass 50.
+- **Storage:** the image is the object `emotes/<channel>/<code>-<hash>.<ext>`,
+  where `<hash>` is the first 16 hex digits of its SHA-256 and `<ext>` is `png`,
+  `gif` or `webp` from the decoded format. The object is written before the row
+  and deleted if the row cannot be stored; deleting an emote deletes its row,
+  then its object. A failed object delete is logged; the object is then
+  unreachable, because images are served only while their row exists.
+- **Serving:** `GET /api/emotes/…` checks that the emote exists, then sends the
+  object with the `Content-Type` found at upload (never the bucket's), and
+  `Cache-Control: public, max-age=31536000, immutable`: a new image gets a new
+  file name, so a URL never changes what it shows. It also sends
+  `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src
+  'none'; sandbox`, so an image opened on its own can run nothing.
+- Deleting an account deletes its emote rows but leaves their objects in the
+  bucket.
+
+The bucket is set with `EMOTE_S3_*` (see [Configuration](#configuration)).
+Without `EMOTE_S3_ENDPOINT`, lists still answer and uploads and images answer
+503. Do not use the recordings bucket in production: its lifecycle rule deletes
+every object after 30 days (#127), and controld's key for it should only read.
+The owner creates an R2 bucket for emotes and a token with Object Read & Write
+on it alone. The e2e stack (`web/e2e/emotes.spec.ts`) uses its Garage store.
+
 ## Configuration
 
 | Variable | Meaning | Default |
@@ -510,6 +565,7 @@ fragmented MP4 HLS is unknown. No request has gone to R2: the tests use Garage.
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit's API key and secret (at least 32 bytes), for Stage join tokens | no Stage (`make control` uses the local ones) |
 | `STAGE_FRONT_ROW_SEATS` | Front-row seats per stream; 0 turns the front row off | `5` |
 | `RECORD_S3_ENDPOINT`, `RECORD_S3_BUCKET`, `RECORD_S3_REGION`, `RECORD_PREFIX`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The bucket of [past broadcasts](#past-broadcasts), as the recorder's; the region defaults to `auto` | no past broadcasts |
+| `EMOTE_S3_ENDPOINT`, `EMOTE_S3_BUCKET`, `EMOTE_S3_REGION`, `EMOTE_S3_ACCESS_KEY_ID`, `EMOTE_S3_SECRET_ACCESS_KEY` | The bucket of [channel emotes](#emotes), which controld reads and writes; the region defaults to `auto` | no emote uploads or images |
 | `METRICS_ADDR` | Address that serves Prometheus metrics at `/metrics`, such as `127.0.0.1:9102` | none |
 
 `controld` refuses to start without `BREVO_API_KEY` or `MAIL_DIR`, so a deployment
@@ -518,7 +574,7 @@ cannot silently drop email.
 ## Storage
 
 Postgres, as section 4.8 of the [architecture plan](../docs/architecture-plan.md)
-chooses for chat. The schema is in `auth/migrations`, `qoe/migrations` and `vod/migrations`, each
+chooses for chat. The schema is in `auth/migrations`, `qoe/migrations`, `vod/migrations` and `emote/migrations`, each
 with its own goose version table, applied under a Postgres advisory lock. Tests and `make control` run Postgres 18 through
 `github.com/fergusstrange/embedded-postgres` (`internal/pgtest`), which downloads
 the binaries from Maven Central on first use, checks their SHA-256 and caches

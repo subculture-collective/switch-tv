@@ -22,6 +22,7 @@ import (
 
 	"github.com/subculture-collective/zaal/control/auth"
 	"github.com/subculture-collective/zaal/control/directory"
+	"github.com/subculture-collective/zaal/control/emote"
 	"github.com/subculture-collective/zaal/control/internal/metrics"
 	"github.com/subculture-collective/zaal/control/qoe"
 	"github.com/subculture-collective/zaal/control/session"
@@ -50,6 +51,9 @@ func main() {
 	}
 	if err == nil {
 		err = vod.Migrate(migrateCtx, db)
+	}
+	if err == nil {
+		err = emote.Migrate(migrateCtx, db)
 	}
 	cancel()
 	if err != nil {
@@ -125,6 +129,11 @@ func main() {
 	public.Handle("POST /api/qoe", qoe.New(service.ClientIP, qoeStore))
 	recordings.Routes(public)
 	clips.Routes(public)
+	emotes, err := emoteHandler(db, service.SessionUser)
+	if err != nil {
+		log.Fatal(err)
+	}
+	emotes.Routes(public)
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}
@@ -188,6 +197,21 @@ func vodHandler(clientIP func(*http.Request) string) (*vod.Handler, error) {
 		os.Getenv("AWS_ACCESS_KEY_ID"), os.Getenv("AWS_SECRET_ACCESS_KEY"), os.Getenv("RECORD_PREFIX"), clientIP)
 	if err != nil {
 		return nil, fmt.Errorf("RECORD_S3_*: %w", err)
+	}
+	return h, nil
+}
+
+// emoteHandler serves channel emotes, whose images are kept in the bucket at
+// EMOTE_S3_ENDPOINT. Without it, uploads and images answer 503.
+func emoteHandler(db *pgxpool.Pool, user func(*http.Request) (*auth.User, error)) (*emote.Handler, error) {
+	endpoint := os.Getenv("EMOTE_S3_ENDPOINT")
+	if endpoint == "" {
+		return emote.New(db, nil, user), nil
+	}
+	h, err := emote.NewS3(db, endpoint, os.Getenv("EMOTE_S3_BUCKET"), cmp.Or(os.Getenv("EMOTE_S3_REGION"), "auto"),
+		os.Getenv("EMOTE_S3_ACCESS_KEY_ID"), os.Getenv("EMOTE_S3_SECRET_ACCESS_KEY"), user)
+	if err != nil {
+		return nil, fmt.Errorf("EMOTE_S3_*: %w", err)
 	}
 	return h, nil
 }

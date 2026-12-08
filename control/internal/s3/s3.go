@@ -1,10 +1,12 @@
-// Package s3 is the little of the S3 API that controld reads recordings with:
-// get one object or its headers, and list the folders under a prefix, path-style, signed with
+// Package s3 is the little of the S3 API that controld uses: it reads
+// recordings (get one object or its headers, list the folders under a prefix)
+// and writes channel emotes (put and delete one object), path-style, signed with
 // AWS Signature Version 4. Cloudflare R2 and Garage both take it, as for the
 // recorder (services/recorder/src/s3.rs).
 package s3
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -22,9 +24,6 @@ import (
 
 // ErrNotFound is returned for an object that is not there.
 var ErrNotFound = errors.New("not found")
-
-// emptySHA256 is the SHA-256 of an empty body, which every request here has.
-const emptySHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 // Store is one bucket.
 type Store struct {
@@ -61,7 +60,7 @@ func New(endpoint, bucket, region, keyID, secret string) (*Store, error) {
 // Get starts a GET of the object. header may carry Range. The caller closes
 // the body of the response, whose status is 200 or 206.
 func (s *Store) Get(ctx context.Context, key string, header http.Header) (*http.Response, error) {
-	resp, err := s.do(ctx, http.MethodGet, "/"+s.bucket+"/"+key, nil, header)
+	resp, err := s.do(ctx, http.MethodGet, "/"+s.bucket+"/"+key, nil, header, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +80,7 @@ func (s *Store) Get(ctx context.Context, key string, header http.Header) (*http.
 
 // Head returns the object's headers, which carry its x-amz-meta-* values.
 func (s *Store) Head(ctx context.Context, key string) (http.Header, error) {
-	resp, err := s.do(ctx, http.MethodHead, "/"+s.bucket+"/"+key, nil, nil)
+	resp, err := s.do(ctx, http.MethodHead, "/"+s.bucket+"/"+key, nil, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +122,7 @@ func (s *Store) Folders(ctx context.Context, prefix string) ([]string, error) {
 		if token != "" {
 			query.Set("continuation-token", token)
 		}
-		resp, err := s.do(ctx, http.MethodGet, "/"+s.bucket, query, nil)
+		resp, err := s.do(ctx, http.MethodGet, "/"+s.bucket, query, nil, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -159,19 +158,53 @@ func (s *Store) Folders(ctx context.Context, prefix string) ([]string, error) {
 	return names, nil
 }
 
-func (s *Store) do(ctx context.Context, method, path string, query url.Values, header http.Header) (*http.Response, error) {
+// Put stores body as the object, with this Content-Type.
+func (s *Store) Put(ctx context.Context, key string, body []byte, contentType string) error {
+	resp, err := s.do(ctx, http.MethodPut, "/"+s.bucket+"/"+key, nil, http.Header{"Content-Type": {contentType}}, body)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		reply, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		return fmt.Errorf("PUT %s: %s %s", key, resp.Status, strings.TrimSpace(string(reply)))
+	}
+	return nil
+}
+
+// Delete removes the object. Deleting one that is not there succeeds.
+func (s *Store) Delete(ctx context.Context, key string) error {
+	resp, err := s.do(ctx, http.MethodDelete, "/"+s.bucket+"/"+key, nil, nil, nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusNoContent, http.StatusNotFound:
+		return nil
+	default:
+		reply, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		return fmt.Errorf("DELETE %s: %s %s", key, resp.Status, strings.TrimSpace(string(reply)))
+	}
+}
+
+func (s *Store) do(ctx context.Context, method, path string, query url.Values, header http.Header, body []byte) (*http.Response, error) {
 	u := *s.endpoint
 	u.Path = path
 	u.RawPath = encodePath(path)
 	u.RawQuery = encodeQuery(query)
-	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), reader)
 	if err != nil {
 		return nil, err
 	}
 	for name, values := range header {
 		req.Header[name] = values
 	}
-	sign(req, s.region, s.keyID, s.secret, s.now())
+	sign(req, body, s.region, s.keyID, s.secret, s.now())
 	resp, err := s.client.Do(req)
 	if err != nil {
 		// The URL holds no secret: the signature is in a header.
@@ -181,11 +214,13 @@ func (s *Store) do(ctx context.Context, method, path string, query url.Values, h
 }
 
 // sign adds the date, payload hash and Authorization headers. It signs Host,
-// Range and the x-amz-* headers.
-func sign(req *http.Request, region, keyID, secret string, now time.Time) {
+// Range and the x-amz-* headers, and the SHA-256 of body.
+func sign(req *http.Request, body []byte, region, keyID, secret string, now time.Time) {
 	stamp := now.UTC().Format("20060102T150405Z")
 	date := stamp[:8]
-	req.Header.Set("X-Amz-Content-Sha256", emptySHA256)
+	payload := sha256.Sum256(body)
+	payloadHash := hex.EncodeToString(payload[:])
+	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
 	req.Header.Set("X-Amz-Date", stamp)
 
 	signed := map[string]string{"host": req.URL.Host}
@@ -211,7 +246,7 @@ func sign(req *http.Request, region, keyID, secret string, now time.Time) {
 		encodeQuery(req.URL.Query()),
 		canonicalHeaders.String(),
 		signedNames,
-		emptySHA256,
+		payloadHash,
 	}, "\n")
 	scope := date + "/" + region + "/s3/aws4_request"
 	digest := sha256.Sum256([]byte(canonical))
