@@ -42,6 +42,7 @@ import { About } from "./About.tsx";
 import { ChannelBar } from "./ChannelBar.tsx";
 import { ChannelRail } from "./ChannelRail.tsx";
 import { ChatColumn } from "./ChatColumn.tsx";
+import { ReportMenu } from "./ReportMenu.tsx";
 import { useStored } from "./stored.ts";
 import { useChannelInfo } from "./useChannelInfo.ts";
 import { useLiveChannels } from "./useLiveChannels.ts";
@@ -520,7 +521,11 @@ function PastBroadcasts({ stream }: { stream: string }) {
                 ? new Date(recording.started_at).toLocaleString()
                 : recording.id}
             </a>{" "}
-            · <span className="duration">{formatDuration(recording.duration_ms)}</span>
+            · <span className="duration">{formatDuration(recording.duration_ms)}</span>{" "}
+            <ReportMenu
+              target={{ type: "broadcast", id: `${stream}/${recording.id}` }}
+              subject={`the broadcast of ${recording.started_at ? new Date(recording.started_at).toLocaleString() : recording.id}`}
+            />
           </li>
         ))}
       </ul>

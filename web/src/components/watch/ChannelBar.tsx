@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { type ChannelInfo, languageName } from "../../channel-info.ts";
 import { formatDuration, type Recording } from "../../past.ts";
 import { viewers } from "./ChannelRail.tsx";
+import { ReportMenu } from "./ReportMenu.tsx";
 import { initial } from "./useLiveChannels.ts";
 
 interface Props {
@@ -43,6 +44,7 @@ export function ChannelBar({ name, stream, viewerCount, live, status, actions, i
         <div className="channel-actions">
           {actions}
           <ShareButton />
+          <ReportMenu target={{ type: "channel", id: name }} subject={name} />
         </div>
         <p className="channel-numbers">
           {viewerCount !== undefined && (

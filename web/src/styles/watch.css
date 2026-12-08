@@ -612,3 +612,47 @@
     margin: 8px 16px;
   }
 }
+
+/* The "more" menu with Report (#265). */
+.report-menu {
+  position: relative;
+  display: inline-block;
+}
+.report-pop {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.report-pop select,
+.report-pop textarea {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.report-pop [role="menuitem"] {
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.report-buttons {
+  display: flex;
+  gap: 8px;
+}
+#past-list .report-menu .report-more {
+  min-height: 28px;
+  padding: 0 8px;
+}
