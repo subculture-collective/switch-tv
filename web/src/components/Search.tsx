@@ -1,6 +1,6 @@
 // The search page: what GET /api/search finds for ?q=, in groups with a tab for each type and a
 // "Show more" per group. A term with no results lists related searches. Videos (past broadcasts)
-// have no search API yet, so that tab says so; Categories stays empty until streams have them.
+// have no search API yet, so that tab says so.
 
 import { useEffect, useState } from "react";
 import { getMature } from "../preferences.ts";

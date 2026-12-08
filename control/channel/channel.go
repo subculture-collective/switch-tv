@@ -97,6 +97,13 @@ type Stream struct {
 	Mature bool `json:"mature"`
 }
 
+// CategorySlug is the key a category goes by: lower case, with each run of spaces or hyphens
+// as one hyphen. "Just  Chatting", "just chatting" and "just-chatting" are one category.
+// It is empty for no category.
+func CategorySlug(category string) string {
+	return strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(category, "-", " ")), "-"))
+}
+
 // Link is one of the channel's links.
 type Link struct {
 	Label string `json:"label"`

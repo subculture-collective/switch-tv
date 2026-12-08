@@ -83,9 +83,9 @@ func (c *Clips) list(w http.ResponseWriter, r *http.Request) {
 	rows, err := c.db.Query(r.Context(), `SELECT c.id, c.broadcast, c.recording, u.name, c.started_at, c.duration_ms,
 		c.created_at, c.views, c.category, c.title FROM clips c JOIN users u ON u.id = c.user_id
 		WHERE c.gone_at IS NULL AND c.hidden_at IS NULL
-		AND ($1 = '' OR c.broadcast = $1) AND ($2 = '' OR c.category = $2)
+		AND ($1 = '' OR c.broadcast = $1) AND ($2 = '' OR regexp_replace(lower(btrim(c.category)), '[[:space:]-]+', '-', 'g') = $2)
 		AND ($3::timestamptz IS NULL OR c.created_at >= $3)
-		ORDER BY `+order+` LIMIT $4 OFFSET $5`, channel, category, since, limit, offset)
+		ORDER BY `+order+` LIMIT $4 OFFSET $5`, channel, categorySlug(category), since, limit, offset)
 	if err != nil {
 		h.fail(w, r, err)
 		return

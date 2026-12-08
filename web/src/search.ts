@@ -14,7 +14,8 @@ export interface SearchResults {
   suggestions: string[];
   channels: { name: string; broadcast: string; live: boolean; viewers: number }[];
   live: { name: string; broadcast: string; viewers: number; mature?: boolean }[];
-  categories: { name: string; slug: string }[];
+  /** channels and viewers count what is live in the category now; absent from an older server. */
+  categories: { name: string; slug: string; channels?: number; viewers?: number }[];
   clips: { id: string; broadcast: string; by: string; duration_ms: number; page: string }[];
 }
 
@@ -93,7 +94,7 @@ export function hits(results: SearchResults): Record<Group, Hit[]> {
       key: c.slug,
       label: c.name,
       href: searchPage(c.name),
-      note: "",
+      note: c.channels ? `${c.channels} live, ${viewers(c.viewers ?? 0)}` : "",
     })),
   };
 }
