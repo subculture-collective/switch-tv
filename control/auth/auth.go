@@ -75,6 +75,10 @@ type Config struct {
 	// Stage is the LiveKit server for Stage rooms. Without it the stage
 	// endpoints answer 503.
 	Stage StageConfig
+	// TwoFactorKey (TwoFactorKeyBytes long) seals authenticator-app secrets in
+	// the database. Without it two-factor cannot be turned on, and accounts that
+	// already have it can sign in only with a backup code.
+	TwoFactorKey []byte
 }
 
 // Service serves the account endpoints.
@@ -94,6 +98,8 @@ type Service struct {
 	mailTo    *ratelimit.Limiter
 	nameCheck *ratelimit.Limiter
 	renameBy  *ratelimit.Limiter
+	// codeFor limits two-factor code attempts per account.
+	codeFor *ratelimit.Limiter
 
 	frontRow *frontRow
 }
@@ -109,6 +115,9 @@ func New(db *pgxpool.Pool, cfg Config) (*Service, error) {
 	}
 	if n := len(cfg.ChatTokenSecret); n > 0 && n < chattoken.MinSecretBytes {
 		return nil, fmt.Errorf("chat token secret: %d bytes, need at least %d", n, chattoken.MinSecretBytes)
+	}
+	if n := len(cfg.TwoFactorKey); n > 0 && n != TwoFactorKeyBytes {
+		return nil, fmt.Errorf("two-factor key: %d bytes, need %d", n, TwoFactorKeyBytes)
 	}
 	if err := cfg.Stage.check(); err != nil {
 		return nil, err
@@ -140,6 +149,7 @@ func New(db *pgxpool.Pool, cfg Config) (*Service, error) {
 		mailTo:    ratelimit.New(10*time.Minute, 3),
 		nameCheck: ratelimit.New(time.Second, 20),
 		renameBy:  ratelimit.New(time.Hour, 3),
+		codeFor:   ratelimit.New(2*time.Minute, 5),
 		frontRow:  newFrontRow(cfg.Stage),
 	}, nil
 }
@@ -277,10 +287,10 @@ func (s *Service) consumeLink(ctx context.Context, token, purpose string) (strin
 	return userID, err
 }
 
-// PruneExpired deletes expired sessions, links, passkey challenges and stage
-// invites.
+// PruneExpired deletes expired sessions, links, passkey and two-factor
+// challenges and stage invites.
 func (s *Service) PruneExpired(ctx context.Context) error {
-	for _, table := range []string{"sessions", "email_tokens", "webauthn_challenges", "stage_invites"} {
+	for _, table := range []string{"sessions", "email_tokens", "webauthn_challenges", "stage_invites", "two_factor_challenges"} {
 		if _, err := s.db.Exec(ctx, "DELETE FROM "+table+" WHERE expires_at <= now()"); err != nil {
 			return fmt.Errorf("prune %s: %w", table, err)
 		}

@@ -70,6 +70,39 @@ export function fields(form: HTMLFormElement): Record<string, string> {
   return Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v)]));
 }
 
+/** A correct password (or reset link) on an account with two-factor: a code is still needed. */
+export interface TwoFactorChallenge {
+  two_factor_required: true;
+  // Short-lived and single-use; not a session.
+  challenge: string;
+}
+
+/** What a password sign-in, a reset link and an email confirmation answer. */
+export type SignInReply = User | TwoFactorChallenge;
+
+export function needsSecondFactor(reply: SignInReply): reply is TwoFactorChallenge {
+  return (reply as TwoFactorChallenge).two_factor_required === true;
+}
+
+export interface TwoFactorStatus {
+  // False when the server has no key to store authenticator secrets with.
+  available: boolean;
+  enabled: boolean;
+  backup_codes_left: number;
+}
+
+export interface TwoFactorSetup {
+  secret: string;
+  uri: string;
+  // A data: URL of a PNG of the QR code.
+  qr: string;
+}
+
+/** A secret in groups of four, easier to type into an authenticator app. */
+export function groupSecret(secret: string): string {
+  return secret.match(/.{1,4}/g)?.join(" ") ?? "";
+}
+
 /** What an emailed link asks the page to do. Links carry their token in the fragment. */
 export type EmailLink =
   | { kind: "verify"; token: string }

@@ -177,12 +177,15 @@ install -d -m 700 "$etc/control"
 install -d -m 755 "$etc/chat"
 secret "$etc/chat/token-secret"
 secret "$etc/control/grafana-db-password"
+# Seals two-factor secrets. Made once and kept: a new key stops enrolled authenticator apps.
+secret "$etc/control/two-factor-key"
 chat_secret="$(<"$etc/chat/token-secret")"
 # The directory reads every live broadcast from the relay; signed anew, for a
 # year, on every run.
 directory_token="$("$bin/moq" auth sign --key "$signing_key" --subscribe "" --ttl 8760h)"
 env_file "$etc/control/control.env" <<EOF
 CHAT_TOKEN_SECRET=$chat_secret
+TWO_FACTOR_KEY=$(<"$etc/control/two-factor-key")
 LIVEKIT_API_SECRET=$(cut -d' ' -f2 "$etc/stage/keys.yaml")
 DIRECTORY_RELAY_URL=http://10.0.0.50:4460/?jwt=$directory_token
 EOF

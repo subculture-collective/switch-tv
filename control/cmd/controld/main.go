@@ -4,6 +4,7 @@
 //
 //	controld                    serve
 //	controld set-role EMAIL ROLE  give an account a role, such as the first admin
+//	controld disable-two-factor EMAIL  turn off two-factor for an account that lost its codes
 //
 // Configuration is read from the environment; see control/README.md.
 package main
@@ -11,6 +12,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/http"
@@ -69,10 +71,15 @@ func main() {
 	}
 
 	if len(os.Args) > 1 {
-		if len(os.Args) != 4 || os.Args[1] != "set-role" {
-			log.Fatal("usage: controld [set-role EMAIL ROLE]")
+		switch {
+		case len(os.Args) == 4 && os.Args[1] == "set-role":
+			err = auth.SetRole(ctx, db, os.Args[2], auth.Role(os.Args[3]))
+		case len(os.Args) == 3 && os.Args[1] == "disable-two-factor":
+			err = auth.DisableTwoFactor(ctx, db, os.Args[2])
+		default:
+			log.Fatal("usage: controld [set-role EMAIL ROLE | disable-two-factor EMAIL]")
 		}
-		if err := auth.SetRole(ctx, db, os.Args[2], auth.Role(os.Args[3])); err != nil {
+		if err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -274,6 +281,14 @@ func config() (auth.Config, error) {
 			return cfg, fmt.Errorf("SESSION_TTL %q: need a duration such as 336h", ttl)
 		}
 		cfg.SessionTTL = d
+	}
+	if key := os.Getenv("TWO_FACTOR_KEY"); key != "" {
+		b, err := hex.DecodeString(key)
+		if err != nil || len(b) != auth.TwoFactorKeyBytes {
+			// The value is a secret, so it is not repeated in the error.
+			return cfg, fmt.Errorf("TWO_FACTOR_KEY: need %d bytes as hex (%d characters)", auth.TwoFactorKeyBytes, 2*auth.TwoFactorKeyBytes)
+		}
+		cfg.TwoFactorKey = b
 	}
 	if trust := os.Getenv("TRUST_PROXY"); trust != "" {
 		b, err := strconv.ParseBool(trust)

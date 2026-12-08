@@ -3,11 +3,19 @@
 // control/README.md.
 
 import { useEffect, useState } from "react";
-import { ApiError, api, emailLink, messageOf, type User } from "../account-api.ts";
+import {
+  ApiError,
+  api,
+  emailLink,
+  messageOf,
+  needsSecondFactor,
+  type SignInReply,
+  type User,
+} from "../account-api.ts";
 import "../styles/account.css";
 import { channelOf } from "../emotes.ts";
 import { sessionChanged } from "../viewer.ts";
-import { ResetForm, SignedOutForms } from "./AccountForms.tsx";
+import { ResetForm, SecondFactorForm, SignedOutForms } from "./AccountForms.tsx";
 import { BirthDatePrompt } from "./BirthDatePrompt.tsx";
 import { ChannelInfoSection } from "./ChannelInfo.tsx";
 import { EmotesSection } from "./Emotes.tsx";
@@ -17,11 +25,14 @@ import { Profile } from "./Profile.tsx";
 import { Sessions } from "./Sessions.tsx";
 import { Shell } from "./Shell.tsx";
 import { StreamKeySection } from "./StreamKey.tsx";
+import { TwoFactor } from "./TwoFactor.tsx";
 
 type Session =
   | { kind: "loading" }
   | { kind: "signedOut" }
   | { kind: "reset" }
+  // A password or link was accepted; the account's two-factor code is still needed.
+  | { kind: "twoFactor"; challenge: string }
   // The page could not reach the server, so it cannot tell.
   | { kind: "failed" }
   | { kind: "signedIn"; user: User };
@@ -35,8 +46,13 @@ async function start(): Promise<Start> {
     // The token leaves the address bar once used.
     history.replaceState(null, "", location.pathname);
     try {
-      const user = await api<User>("POST", "/api/auth/verify-email", { token: link.token });
-      return { kind: "signedIn", user, status: signedInAs(user) };
+      const reply = await api<SignInReply>("POST", "/api/auth/verify-email", {
+        token: link.token,
+      });
+      if (needsSecondFactor(reply)) {
+        return { kind: "twoFactor", challenge: reply.challenge, status: twoFactorStatus };
+      }
+      return { kind: "signedIn", user: reply, status: signedInAs(reply) };
     } catch (error) {
       return { kind: "signedOut", status: messageOf(error) };
     }
@@ -76,6 +92,7 @@ async function start(): Promise<Start> {
 let started: Promise<Start> | undefined;
 
 const signedInAs = (user: User) => `signed in as ${user.name} (${user.role})`;
+const twoFactorStatus = "enter your two-factor code";
 
 export function Account() {
   const [session, setSession] = useState<Session>({ kind: "loading" });
@@ -99,6 +116,10 @@ export function Account() {
     setStatus(signedInAs(user));
     window.dispatchEvent(new Event(sessionChanged));
   };
+  const challenged = (challenge: string) => {
+    setSession({ kind: "twoFactor", challenge });
+    setStatus(twoFactorStatus);
+  };
 
   return (
     <Shell current="account">
@@ -109,9 +130,19 @@ export function Account() {
         </p>
         {session.kind !== "loading" && <Preferences />}
         {session.kind === "signedOut" && (
-          <SignedOutForms onSignedIn={signedIn} onStatus={setStatus} />
+          <SignedOutForms onSignedIn={signedIn} onChallenge={challenged} onStatus={setStatus} />
         )}
-        {session.kind === "reset" && <ResetForm onSignedIn={signedIn} />}
+        {session.kind === "reset" && <ResetForm onSignedIn={signedIn} onChallenge={challenged} />}
+        {session.kind === "twoFactor" && (
+          <SecondFactorForm
+            challenge={session.challenge}
+            onSignedIn={signedIn}
+            onCancel={() => {
+              setSession({ kind: "signedOut" });
+              setStatus("signed out");
+            }}
+          />
+        )}
         {session.kind === "signedIn" && (
           <>
             {session.user.needs_birth_date && (
@@ -133,6 +164,7 @@ export function Account() {
                 <EmotesSection channel={channelOf(session.user.name)} />
               </>
             )}
+            <TwoFactor onStatus={setStatus} />
             <Sessions />
             <Passkeys
               onSignedOut={() => {

@@ -48,6 +48,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/sign-out", s.signOut)
 	mux.HandleFunc("POST /api/auth/password-reset", s.requestReset)
 	mux.HandleFunc("POST /api/auth/password-reset/confirm", s.confirmReset)
+	mux.HandleFunc("POST /api/auth/sign-in/two-factor", s.signInSecondFactor)
 	mux.HandleFunc("POST /api/auth/passkey/begin", s.passkeySignInBegin)
 	mux.HandleFunc("POST /api/auth/passkey/finish", s.passkeySignInFinish)
 
@@ -61,6 +62,11 @@ func (s *Service) Handler() http.Handler {
 	mux.Handle("GET /api/me/sessions", signedIn(s.listSessions))
 	mux.Handle("DELETE /api/me/sessions", signedIn(s.endOthers))
 	mux.Handle("DELETE /api/me/sessions/{id}", signedIn(s.endSession))
+	mux.Handle("GET /api/me/two-factor", signedIn(s.twoFactorStatus))
+	mux.Handle("POST /api/me/two-factor/setup", signedIn(s.setupTwoFactor))
+	mux.Handle("POST /api/me/two-factor/confirm", signedIn(s.confirmTwoFactor))
+	mux.Handle("POST /api/me/two-factor/backup-codes", signedIn(s.newBackupCodesFor))
+	mux.Handle("POST /api/me/two-factor/disable", signedIn(s.disableTwoFactor))
 	mux.Handle("GET /api/chat/token", signedIn(s.chatToken))
 	mux.Handle("GET /api/passkeys", signedIn(s.listPasskeys))
 	mux.Handle("POST /api/passkeys/register/begin", signedIn(s.passkeyRegisterBegin))
@@ -190,7 +196,7 @@ func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, "verify email", err)
 		return
 	}
-	s.signInAs(w, r, userID)
+	s.signInOrChallenge(w, r, userID)
 }
 
 func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +235,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "confirm your email address first; we sent you a new link")
 		return
 	}
-	s.signInAs(w, r, u.ID)
+	s.signInOrChallenge(w, r, u.ID)
 }
 
 func (s *Service) signOut(w http.ResponseWriter, r *http.Request) {
@@ -280,10 +286,14 @@ func (s *Service) confirmReset(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		hash := s.hasher.hash(req.Password)
-		// The link proved the address, and every other session ends.
+		// The link proved the address, and every other session ends, as do
+		// two-factor challenges won with the old password.
 		err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 			if _, err := tx.Exec(ctx, "UPDATE users SET password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1",
 				userID, hash); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, "DELETE FROM two_factor_challenges WHERE user_id = $1", userID); err != nil {
 				return err
 			}
 			return endOtherSessions(ctx, tx, userID, nil)
@@ -293,7 +303,9 @@ func (s *Service) confirmReset(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, "reset password", err)
 		return
 	}
-	s.signInAs(w, r, userID)
+	// A reset proves the email address, not the second factor, so two-factor
+	// stays on and a code is still needed.
+	s.signInOrChallenge(w, r, userID)
 }
 
 func (s *Service) me(w http.ResponseWriter, r *http.Request) {
