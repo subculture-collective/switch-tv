@@ -74,6 +74,7 @@ func TestListsClips(t *testing.T) {
 		{"?channel=alice.hang", []string{first, "b"}},
 		{"?channel=bob.hang&sort=top", []string{"d", "c"}},
 		{"?category=chess&sort=top", []string{"b", "c", first}},
+		{"?category=CHESS&sort=top", []string{"b", "c", first}},
 		{"?category=nothing", []string{}},
 		{"?window=24h", []string{first}},
 		{"?window=7d&sort=top", []string{"b", first}},

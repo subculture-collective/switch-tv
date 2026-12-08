@@ -50,10 +50,13 @@ type ClipMatch struct {
 	Page       string    `json:"page"`
 }
 
-// CategoryMatch is a category that matches a search.
+// CategoryMatch is a category that matches a search, with the channels that are live in it
+// now and their viewers (0 when none is).
 type CategoryMatch struct {
-	Name string `json:"name"`
-	Slug string `json:"slug"`
+	Name     string `json:"name"`
+	Slug     string `json:"slug"`
+	Channels int    `json:"channels"`
+	Viewers  int    `json:"viewers"`
 }
 
 // SearchResult is what GET /api/search answers. Every list is present, empty
@@ -183,13 +186,6 @@ func (d *Directory) fill(ctx context.Context, result *SearchResult, needle strin
 	}
 	result.Clips, err = d.clips(ctx, needle, limit)
 	return err
-}
-
-// categories returns the categories whose name contains needle. A stream's
-// category does not exist yet (Zaal #188 adds it), so this answers none until
-// it does; it is its own function so that change touches only this.
-func (d *Directory) categories(context.Context, string, int) ([]CategoryMatch, error) {
-	return []CategoryMatch{}, nil
 }
 
 // clips returns the newest clips that are of a channel, or were made by a

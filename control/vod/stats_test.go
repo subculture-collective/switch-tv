@@ -35,10 +35,10 @@ func TestRecordingsCarryViewsAndCategory(t *testing.T) {
 	}
 	if _, err := ct.pool.Exec(t.Context(), `WITH u AS (
 		INSERT INTO users (email, name, password_hash, role) VALUES ('a@example.com', 'Alice', 'x', 'streamer') RETURNING id)
-		INSERT INTO channel_info (user_id, category) SELECT id, 'Chess' FROM u`); err != nil {
+		INSERT INTO channel_info (user_id, title, category) SELECT id, 'Rook endgames', 'Chess' FROM u`); err != nil {
 		t.Fatal(err)
 	}
-	if got := list(); got.Views != 2 || got.Category != "" {
+	if got := list(); got.Views != 2 || got.Category != "" || got.Title != "" {
 		t.Errorf("after two plays = %+v", got)
 	}
 
@@ -46,13 +46,32 @@ func TestRecordingsCarryViewsAndCategory(t *testing.T) {
 	if _, err := ct.pool.Exec(t.Context(), `DELETE FROM recording_stats`); err != nil {
 		t.Fatal(err)
 	}
-	if got := list(); got.Views != 0 || got.Category != "Chess" {
+	if got := list(); got.Views != 0 || got.Category != "Chess" || got.Title != "Rook endgames" {
 		t.Errorf("with a category = %+v", got)
 	}
 	if _, err := ct.pool.Exec(t.Context(), `UPDATE channel_info SET category = 'Go'`); err != nil {
 		t.Fatal(err)
 	}
-	if got := list(); got.Category != "Chess" {
-		t.Errorf("category after a change = %q", got.Category)
+	if _, err := ct.pool.Exec(t.Context(), `UPDATE channel_info SET title = 'Other'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got.Category != "Chess" || got.Title != "Rook endgames" {
+		t.Errorf("after a change = %+v", got)
+	}
+
+	// The category filter takes the name in any case or spacing, or the slug.
+	filtered := func(category string) int {
+		t.Helper()
+		w := ct.do(http.MethodGet, "/api/vods?broadcast=alice.hang&category="+category, "")
+		var got struct{ Recordings []Recording }
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("filter %q: %d %s", category, w.Code, w.Body)
+		}
+		return len(got.Recordings)
+	}
+	for category, want := range map[string]int{"Chess": 1, "chess": 1, "CHESS%20": 1, "Go": 0, "": 1} {
+		if got := filtered(category); got != want {
+			t.Errorf("category=%q lists %d, want %d", category, got, want)
+		}
 	}
 }
