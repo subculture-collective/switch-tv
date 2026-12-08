@@ -114,16 +114,18 @@ func TestListsAnnouncedChannelsWithViewers(t *testing.T) {
 	f.beat("a", 2, "bob.hang")
 	f.beat("b", 2, "bob.hang")
 	f.beat("a", 3, "alice.hang")
+	// Both were first seen by the reading below, one refresh after the clock's start.
+	started := f.clock.Add(refreshEvery)
 	want := []Channel{
-		{Name: "bob", Broadcast: "bob.hang", Viewers: 3, Stream: bobStream},
-		{Name: "Alice", Broadcast: "alice.hang", Viewers: 1, Stream: channel.Stream{Tags: []string{}}},
+		{Name: "bob", Broadcast: "bob.hang", Viewers: 3, StartedAt: started, Stream: bobStream},
+		{Name: "Alice", Broadcast: "alice.hang", Viewers: 1, StartedAt: started, Stream: channel.Stream{Tags: []string{}}},
 	}
 	if got := f.channels(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("directory = %v, want %v", got, want)
 	}
 	// A channel without info still has every field, so clients need not guess.
 	f.clock = f.clock.Add(refreshEvery)
-	if _, body := f.get(); !strings.Contains(body, `{"name":"Alice","broadcast":"alice.hang","viewers":1,"title":"","category":"","tags":[],"language":"","mature":false}`) ||
+	if _, body := f.get(); !strings.Contains(body, `{"name":"Alice","broadcast":"alice.hang","viewers":1,"started_at":"`+started.Format(time.RFC3339Nano)+`","title":"","category":"","tags":[],"language":"","mature":false}`) ||
 		!strings.Contains(body, `"title":"Any% tonight","category":"Speedrunning","tags":["en","PB"],"language":"en","mature":true`) {
 		t.Fatalf("directory reply %s", body)
 	}
@@ -137,6 +139,29 @@ func TestListsAnnouncedChannelsWithViewers(t *testing.T) {
 	f.announced = []string{"alice.hang"}
 	if got := f.channels(); !reflect.DeepEqual(got, want[1:]) {
 		t.Fatalf("after bob ended = %v", got)
+	}
+}
+
+func TestStartedAtIsWhenTheBroadcastWasFirstSeen(t *testing.T) {
+	f := newFake(t)
+	f.announced = []string{"alice.hang"}
+	first := f.channels()[0].StartedAt
+	// Bob goes live later; Alice keeps her time.
+	f.announced = []string{"alice.hang", "bob.hang"}
+	f.clock = f.clock.Add(time.Minute)
+	got := f.channels()
+	if got[0].Broadcast != "alice.hang" || !got[0].StartedAt.Equal(first) || !got[1].StartedAt.After(first) {
+		t.Fatalf("started: %v", got)
+	}
+	// Alice ends and comes back: a new start.
+	f.announced = []string{"bob.hang"}
+	f.channels()
+	f.announced = []string{"alice.hang", "bob.hang"}
+	f.clock = f.clock.Add(time.Minute)
+	for _, c := range f.channels() {
+		if c.Broadcast == "alice.hang" && !c.StartedAt.After(first) {
+			t.Fatalf("alice restarted at %v, first %v", c.StartedAt, first)
+		}
 	}
 }
 
