@@ -8,6 +8,7 @@ import { browsePage, parseSort, type Sort, sortChannels } from "../browse.ts";
 import { categoryPage, categorySlug, parseCategoryQuery, type Tab, tabs } from "../category.ts";
 import { channelPage } from "../channel.ts";
 import { formatDuration, formatViews, type Recording, vodPage } from "../past.ts";
+import { getMature, listable } from "../preferences.ts";
 import "../styles/channel.css";
 import "../styles/directory.css";
 import "../styles/category.css";
@@ -37,7 +38,10 @@ export function Category() {
   }, []);
 
   const channels = useLiveChannels();
-  const live = channels?.filter((channel) => categorySlug(channel.category) === slug);
+  // A viewer who chose to hide mature streams (#264) does not see them here either.
+  const live =
+    channels &&
+    listable(channels, getMature()).filter((channel) => categorySlug(channel.category) === slug);
   // Live channels name the category as the most watched of them spells it.
   const name = live?.[0]?.category.trim().replace(/\s+/g, " ") || slug.replaceAll("-", " ");
   const watching = (live ?? []).reduce((sum, channel) => sum + channel.viewers, 0);
