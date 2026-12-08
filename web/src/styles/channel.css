@@ -1,0 +1,97 @@
+/* The channel page: banner, head, tabs and the tab panel. */
+.channel-page {
+  max-width: 64rem;
+  min-width: 0;
+}
+.channel-banner {
+  height: 140px;
+  border-radius: var(--radius);
+  background: linear-gradient(120deg, var(--mint), var(--board));
+}
+.channel-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+  margin-top: -28px;
+  padding: 0 16px;
+}
+.channel-avatar {
+  position: relative;
+  padding-bottom: 8px;
+}
+.channel-avatar .badge {
+  width: 80px;
+  height: 80px;
+  font-size: 34px;
+  border: 4px solid var(--felt);
+}
+.channel-title {
+  align-self: end;
+  min-width: 0;
+}
+.channel-title h1 {
+  margin: 0;
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+.channel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 2px 0 0;
+}
+.channel-live strong {
+  color: var(--live);
+}
+.channel-actions {
+  display: flex;
+  gap: 8px;
+  align-self: end;
+}
+.channel-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+  border-bottom: 2px solid var(--rule);
+  overflow-x: auto;
+}
+.channel-tabs a {
+  padding: 10px 14px;
+  font-weight: 800;
+  color: var(--quiet);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+}
+.channel-tabs a:hover {
+  color: var(--ink);
+}
+.channel-tabs a[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--mint);
+}
+.channel-panel {
+  padding: 16px;
+}
+.channel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.channel-list li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+@media (max-width: 640px) {
+  .channel-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0 8px;
+  }
+  .channel-actions {
+    grid-column: 1 / -1;
+  }
+  .channel-panel {
+    padding: 12px 8px;
+  }
+}

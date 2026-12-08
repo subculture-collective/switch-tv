@@ -1,6 +1,7 @@
 // The channel's row under the video: its badge with LIVE, its name, live viewers, how long it has
 // been live and the player's status, then the front row, clipping and sharing.
 import { type ReactNode, useEffect, useState } from "react";
+import { channelPage } from "../../channel.ts";
 import { formatDuration, type Recording } from "../../past.ts";
 import { viewers } from "./ChannelRail.tsx";
 import { initial } from "./useLiveChannels.ts";
@@ -27,7 +28,9 @@ export function ChannelBar({ name, stream, viewerCount, live, status, actions }:
         {live && <span className="live-tag">LIVE</span>}
       </div>
       <div className="channel-who">
-        <h1>{name}</h1>
+        <h1>
+          <a href={channelPage(stream)}>{name}</a>
+        </h1>
         <p className="quiet channel-what">{live ? "Live on Zaal" : "Offline"}</p>
       </div>
       <div className="channel-side">

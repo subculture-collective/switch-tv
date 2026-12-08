@@ -2,6 +2,7 @@
 // plane again every 2 s; see control/README.md.
 
 import { useEffect, useState } from "react";
+import { channelPage } from "../channel.ts";
 import "../styles/directory.css";
 import { Shell } from "./Shell.tsx";
 
@@ -70,9 +71,10 @@ export function Directory() {
 function ChannelRow({ channel: { name, broadcast, viewers } }: { channel: Channel }) {
   return (
     <li>
-      <a className="channel" href={`/?broadcast=${encodeURIComponent(broadcast)}`}>
+      <a className="channel" href={channelPage(broadcast)}>
         {name}
       </a>{" "}
+      <a href={`/?broadcast=${encodeURIComponent(broadcast)}`}>Watch</a>{" "}
       <span className="live">live</span>{" "}
       <span className="mono quiet">
         {viewers} {viewers === 1 ? "viewer" : "viewers"}
