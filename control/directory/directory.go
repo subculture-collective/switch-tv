@@ -22,6 +22,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/subculture-collective/zaal/control/internal/ratelimit"
 )
 
 // DefaultHeartbeat is how often players report when Config.Heartbeat is zero.
@@ -57,6 +59,9 @@ type Config struct {
 	ChannelNames func(context.Context, []string) (map[string]string, error)
 	// ClientIP is the address a request counts against.
 	ClientIP func(*http.Request) string
+	// DB is what search reads channels and clips from. Without it there is no
+	// GET /api/search.
+	DB Querier
 	// Heartbeat is how often players report; DefaultHeartbeat if zero.
 	Heartbeat time.Duration
 }
@@ -67,6 +72,8 @@ type Directory struct {
 	viewers *viewers
 	now     func() time.Time
 
+	searchLimit *ratelimit.Limiter
+
 	mu       sync.Mutex
 	channels []Channel
 	err      error
@@ -76,15 +83,18 @@ type Directory struct {
 // New returns a directory.
 func New(cfg Config) *Directory {
 	cfg.Heartbeat = cmp.Or(cfg.Heartbeat, DefaultHeartbeat)
-	return &Directory{cfg: cfg, viewers: newViewers(cfg.Heartbeat * 5 / 2), now: time.Now}
+	return &Directory{cfg: cfg, viewers: newViewers(cfg.Heartbeat * 5 / 2), now: time.Now, searchLimit: newSearchLimit()}
 }
 
-// Handler serves GET /api/directory and POST /api/directory/heartbeat, neither
-// of which needs a session.
+// Handler serves GET /api/directory, POST /api/directory/heartbeat and, with
+// Config.DB, GET /api/search, none of which needs a session.
 func (d *Directory) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/directory", d.list)
 	mux.HandleFunc("POST /api/directory/heartbeat", d.heartbeat)
+	if d.cfg.DB != nil {
+		mux.HandleFunc("GET /api/search", d.search)
+	}
 	return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		mux.ServeHTTP(w, r)
