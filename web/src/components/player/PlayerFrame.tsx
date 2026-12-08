@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { Player } from "../../../player/index.ts";
 import { formatDuration, type Recording } from "../../past.ts";
+import { getCaptions, getQuality, rungFor } from "../../preferences.ts";
 import type { PlayerStatus } from "./usePlayerStatus.ts";
 
 /** How long the pointer rests before the bar fades out. */
@@ -69,6 +70,35 @@ export function PlayerFrame({
   const touchShown = useRef(false);
   const recordingPlaylist = recording?.playlist;
   const recordingDuration = recording?.duration_ms;
+
+  // The viewer's starting quality (#264) is applied once per player, when its rungs are known;
+  // a choice made in the settings menu afterwards stands.
+  const qualityFor = useRef<Player | null>(null);
+  useEffect(() => {
+    if (!player || qualityFor.current === player || status.rungs.length === 0) return;
+    qualityFor.current = player;
+    const rung = rungFor(status.rungs, getQuality());
+    if (!rung) return;
+    setPinnedRung(rung.id);
+    player.setRung(rung);
+  }, [player, status.rungs]);
+
+  // Captions the viewer asked for (#264) are shown on any video that has a caption track.
+  useEffect(() => {
+    const element = container.current;
+    if (!element || !getCaptions()) return;
+    const show = () => {
+      for (const video of element.querySelectorAll("video")) {
+        for (const track of video.textTracks) {
+          if (track.kind === "captions" || track.kind === "subtitles") track.mode = "showing";
+        }
+      }
+    };
+    show();
+    const watch = new MutationObserver(show);
+    watch.observe(element, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [container]);
 
   useEffect(() => {
     if (!recordingPlaylist) return;

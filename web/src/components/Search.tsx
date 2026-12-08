@@ -3,6 +3,7 @@
 // have no search API yet, so that tab says so; Categories stays empty until streams have them.
 
 import { useEffect, useState } from "react";
+import { getMature } from "../preferences.ts";
 import {
   firstHit,
   type Group,
@@ -16,6 +17,7 @@ import {
   searchPage,
   type Tab,
   tabs,
+  withoutMature,
 } from "../search.ts";
 import "../styles/search.css";
 import { Shell } from "./Shell.tsx";
@@ -61,9 +63,12 @@ export function Search() {
     const controller = new AbortController();
     (async () => {
       try {
-        const results = await getJSON<SearchResults>(
-          `/api/search?${new URLSearchParams({ q: term, limit: "25" })}`,
-          controller.signal,
+        const results = withoutMature(
+          await getJSON<SearchResults>(
+            `/api/search?${new URLSearchParams({ q: term, limit: "25" })}`,
+            controller.signal,
+          ),
+          getMature() === "hide",
         );
         // Only an empty search needs the live channels, for its related searches.
         let liveNames: string[] = [];
