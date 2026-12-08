@@ -52,6 +52,10 @@ func (s *Service) Handler() http.Handler {
 
 	signedIn := s.require()
 	mux.Handle("GET /api/me", signedIn(s.me))
+	mux.Handle("PUT /api/me/name", signedIn(s.changeName))
+	mux.Handle("PUT /api/me/password", signedIn(s.changePassword))
+	mux.Handle("POST /api/me/email", signedIn(s.requestEmailChange))
+	mux.Handle("POST /api/me/email/confirm", signedIn(s.confirmEmailChange))
 	mux.Handle("GET /api/chat/token", signedIn(s.chatToken))
 	mux.Handle("GET /api/passkeys", signedIn(s.listPasskeys))
 	mux.Handle("POST /api/passkeys/register/begin", signedIn(s.passkeyRegisterBegin))

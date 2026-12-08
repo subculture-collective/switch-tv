@@ -2,6 +2,7 @@
 // control/README.md.
 
 export interface User {
+  email: string;
   name: string;
   role: string;
 }
@@ -25,7 +26,14 @@ export interface Challenge<T> {
 }
 
 /** The server answered, and refused. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 /** Calls the API and returns the JSON reply, or throws the server's message. */
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -35,7 +43,8 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const reply = response.status === 204 ? {} : await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(reply.error ?? `${response.status} ${response.statusText}`);
+  if (!response.ok)
+    throw new ApiError(reply.error ?? `${response.status} ${response.statusText}`, response.status);
   return reply as T;
 }
 
@@ -50,12 +59,18 @@ export function fields(form: HTMLFormElement): Record<string, string> {
 }
 
 /** What an emailed link asks the page to do. Links carry their token in the fragment. */
-export type EmailLink = { kind: "verify"; token: string } | { kind: "reset" } | { kind: "none" };
+export type EmailLink =
+  | { kind: "verify"; token: string }
+  | { kind: "email"; token: string }
+  | { kind: "reset" }
+  | { kind: "none" };
 
 export function emailLink(hash: string): EmailLink {
   const link = new URLSearchParams(hash.slice(1));
   const verify = link.get("verify");
   if (verify) return { kind: "verify", token: verify };
+  const email = link.get("email");
+  if (email) return { kind: "email", token: email };
   if (link.has("reset")) return { kind: "reset" };
   return { kind: "none" };
 }
