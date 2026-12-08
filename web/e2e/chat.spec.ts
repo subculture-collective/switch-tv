@@ -168,3 +168,35 @@ test("the send box says why a message cannot go out, and keeps it", async ({ bro
 
   for (const page of [alice, moderator]) await page.context().close();
 });
+
+test("a draft survives a reload, and Up recalls sent messages", async ({ browser }) => {
+  const run = unique();
+  const broadcast = `drafts-${run}.hang`;
+  const page = await join(browser, broadcast, `drafts_${run}`);
+  const box = page.getByLabel("Message");
+
+  await box.fill("half a thought");
+  await page.reload();
+  await expect(page.getByRole("status")).toHaveText(`joined chat:${broadcast} as drafts_${run}`);
+  await expect(box).toHaveValue("half a thought");
+
+  await box.fill("one");
+  await box.press("Enter");
+  await expect(box).toHaveValue("");
+  await box.fill("two");
+  await box.press("Enter");
+  await expect(page.getByRole("listitem")).toHaveText([/: one$/, /: two$/]);
+  await page.reload();
+  await expect(box).toHaveValue("");
+
+  await box.press("ArrowUp");
+  await expect(box).toHaveValue("two");
+  await box.press("ArrowUp");
+  await expect(box).toHaveValue("one");
+  await box.press("ArrowDown");
+  await expect(box).toHaveValue("two");
+  await box.press("ArrowDown");
+  await expect(box).toHaveValue("");
+
+  await page.context().close();
+});
