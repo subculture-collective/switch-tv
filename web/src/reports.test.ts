@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { describeTarget, reasonLabel, sendReport } from "./reports.ts";
+import { describeTarget, reasonLabel, sendReport, targetPage } from "./reports.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -35,4 +35,31 @@ test("reports are worded for the list", () => {
     describeTarget({ target_type: "broadcast", target_id: "alice.hang/20260101T120000Z" }),
     "broadcast alice.hang, 20260101T120000Z",
   );
+});
+
+test("a report of a clip links to the clip's page", () => {
+  assert.equal(
+    describeTarget({ target_type: "clip", target_id: "abcdefghijkl" }),
+    "clip abcdefghijkl",
+  );
+  assert.equal(
+    targetPage({ target_type: "clip", target_id: "abcdefghijkl" }),
+    "/clip.html?id=abcdefghijkl",
+  );
+  assert.equal(targetPage({ target_type: "channel", target_id: "alice" }), undefined);
+});
+
+test("sendReport names a clip as the target", async () => {
+  let sent: RequestInit | undefined;
+  globalThis.fetch = async (_url, init) => {
+    sent = init;
+    return Response.json({ status: "received" }, { status: 202 });
+  };
+  await sendReport({ type: "clip", id: "abcdefghijkl" }, "spam", "");
+  assert.deepEqual(JSON.parse(String(sent?.body)), {
+    target_type: "clip",
+    target_id: "abcdefghijkl",
+    reason: "spam",
+    note: "",
+  });
 });

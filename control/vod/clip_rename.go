@@ -29,6 +29,8 @@ func (c *Clips) rename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case stored.hidden && stored.userID != userID:
+		err = &httpError{http.StatusNotFound, "no such clip"}
 	case stored.userID != userID:
 		err = &httpError{http.StatusForbidden, "only the clip's creator can rename it"}
 	case h.now().Sub(clip.CreatedAt) > renameWindow:

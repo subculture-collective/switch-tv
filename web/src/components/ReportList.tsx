@@ -1,6 +1,12 @@
 // The open reports on the moderator console: who reported, what, the reason, the note and when.
 import { useEffect, useState } from "react";
-import { describeTarget, type OpenReport, openReports, reasonLabel } from "../reports.ts";
+import {
+  describeTarget,
+  type OpenReport,
+  openReports,
+  reasonLabel,
+  targetPage,
+} from "../reports.ts";
 
 export function ReportList() {
   const [reports, setReports] = useState<OpenReport[] | undefined>();
@@ -25,6 +31,12 @@ export function ReportList() {
             {new Date(report.created_at).toLocaleString()} {report.reporter} reported{" "}
             {describeTarget(report)}: {reasonLabel(report.reason)}
             {report.note && <q> {report.note}</q>}
+            {targetPage(report) && (
+              <>
+                {" "}
+                <a href={targetPage(report)}>Open</a>
+              </>
+            )}
           </li>
         ))}
       </ul>
