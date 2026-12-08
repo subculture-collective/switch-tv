@@ -18,7 +18,7 @@ test("lists a channel while it is live, with its viewers", async ({ context, pag
   const directory = await context.newPage();
   await directory.goto("/directory.html");
   await expect(directory.getByRole("status")).toHaveText(/live/);
-  const entry = directory.getByRole("listitem").filter({ hasText: listed.owner });
+  const entry = directory.getByRole("main").getByRole("listitem").filter({ hasText: listed.owner });
   await expect(entry).toHaveCount(0);
 
   // Shown within 5 s of going live.
@@ -29,7 +29,7 @@ test("lists a channel while it is live, with its viewers", async ({ context, pag
   const first = await context.newPage();
   await first.goto("/directory.html");
   // The name opens the channel's page, which is live with its viewers and links to the player.
-  await first.getByRole("link", { name: listed.owner }).click();
+  await first.getByRole("main").getByRole("link", { name: listed.owner }).click();
   await expect(first).toHaveURL(`/channel.html?name=${listed.name.replace(/\.hang$/, "")}`);
   await expect(first.getByTestId("channel-live")).toContainText("LIVE");
   await first.getByRole("link", { name: "Watch live" }).click();

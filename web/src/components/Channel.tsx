@@ -53,7 +53,7 @@ export function Channel() {
   };
 
   return (
-    <Shell>
+    <Shell sidebar>
       <div className="channel-page">
         <div className="channel-banner" aria-hidden="true" />
         <header className="channel-head">
