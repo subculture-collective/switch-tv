@@ -7,6 +7,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { chatConfig } from "../config.ts";
 import { describeAction, time } from "../moderation.ts";
 import "../styles/moderate.css";
+import { ReportList } from "./ReportList.tsx";
 import { Shell } from "./Shell.tsx";
 import { useDesk } from "./useDesk.ts";
 
@@ -54,6 +55,7 @@ export function Moderate() {
         {status}
       </p>
       {access && <Desk admin={access.admin} setStatus={setStatus} />}
+      {access && <ReportList />}
     </Shell>
   );
 }

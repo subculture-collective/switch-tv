@@ -82,6 +82,8 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 | `/api/stream-key`, `/api/stage/room`, `/api/stage/invites` | streamer, admin |
 | `POST` and `DELETE /api/channels/{channel}/emotes…` | the channel's streamer, any admin; see [Emotes](#emotes) |
 | `PUT /api/channels/{channel}/info` | the channel's streamer, any admin; see [Channel info](#channel-info) |
+| `POST /api/reports` | any signed-in user; see [Reports](#reports) |
+| `GET /api/reports` | moderator, admin |
 | `/api/moderation/…` | moderator, admin |
 | `/api/admin/…` | admin |
 
@@ -610,6 +612,32 @@ nofollow ugc"`.
 A clip keeps the category set when it was made ([Clips](#clips)). Not here yet
 (#230): a fixed list of categories, the category a recording was made in, and
 anything that acts on `mature`.
+
+## Reports
+
+A signed-in viewer reports a channel or a past broadcast from the "more" menu on
+the watch page. `control/report` keeps the reports in Postgres (`reports`, one
+row each) and the moderator console lists the open ones: who reported, what, the
+reason, the note and when.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `POST /api/reports` | `target_type`, `target_id`, `reason`, `note` (optional) | 202 `{"status":"received"}`; 400, 401, 404 or 429 |
+| `GET /api/reports` | | `reports`: `id`, `reporter`, `target_type`, `target_id`, `reason`, `note`, `created_at`, newest first, at most 200 open ones; 401 or 403 |
+
+- **Targets:** `channel` with the channel's lower-case name, or `broadcast` with
+  `<stream>/<recording>`, such as `alice.hang/20260101T120000Z`. A channel must
+  exist; a recording is only checked for its shape. The table keeps a type and an
+  id, so another kind of target, such as a clip, adds a case in `checkTarget`
+  with no change to the table.
+- **Reasons:** `spam`, `harassment`, `hate`, `sexual`, `violence`, `self_harm`,
+  `other`. The note is at most 500 characters.
+- **Answer:** the same 202 whatever becomes of the report, so the page can only
+  thank the viewer. A second report of the same target by the same user while
+  the first is open is accepted and dropped.
+- **Limit:** 5 reports at once and then one every 2 minutes per user, in memory.
+- **Migration:** `report/migrations/00001_reports.sql`, run by controld at start
+  with its own version table (`report_db_version`), after the account tables.
 
 ## Configuration
 

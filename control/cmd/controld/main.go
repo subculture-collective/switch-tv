@@ -26,6 +26,7 @@ import (
 	"github.com/subculture-collective/zaal/control/emote"
 	"github.com/subculture-collective/zaal/control/internal/metrics"
 	"github.com/subculture-collective/zaal/control/qoe"
+	"github.com/subculture-collective/zaal/control/report"
 	"github.com/subculture-collective/zaal/control/session"
 	"github.com/subculture-collective/zaal/control/vod"
 )
@@ -58,6 +59,9 @@ func main() {
 	}
 	if err == nil {
 		err = channel.Migrate(migrateCtx, db)
+	}
+	if err == nil {
+		err = report.Migrate(migrateCtx, db)
 	}
 	cancel()
 	if err != nil {
@@ -140,6 +144,7 @@ func main() {
 	}
 	emotes.Routes(public)
 	channel.New(db, service.SessionUser).Routes(public)
+	report.New(db, service.SessionUser).Routes(public)
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}
