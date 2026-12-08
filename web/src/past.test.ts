@@ -16,6 +16,12 @@ test("vodPage names the stream and recording", () => {
   );
 });
 
+test("vodPage adds a whole-second start time only when it is after the start", () => {
+  assert.match(vodPage("alice.hang", "r1", 12.9), /&t=12$/);
+  assert.doesNotMatch(vodPage("alice.hang", "r1", 0), /[/t=/?]t=/);
+  assert.doesNotMatch(vodPage("alice.hang", "r1", -3), /[/t=/?]t=/);
+});
+
 test("pastBroadcasts asks for the live recording too only when told to", async (t) => {
   const asked: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string) => {

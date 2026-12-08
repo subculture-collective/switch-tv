@@ -451,6 +451,8 @@ on screen (`/vod.html`'s **Clip from here**). Each clip gets its own page,
 `/clip.html?id=…`, which anyone with the link can open. It plays in hls.js, or
 in Safari's own player.
 
+The page shows the channel, who clipped it, the date, the views and the clip's length (and category, when known). It links to the whole broadcast at the clip's start when the recording is still listed: `/?broadcast=…&recording=…&t=<seconds>`, where `t` is the clip's `started_at` minus the recording's, and the watch page starts the recording there. Without the recording, the clip plays and the link is left out.
+
 | Method and path | Body | Result |
 |---|---|---|
 | `POST /api/clips` | `broadcast`, `duration_ms` (1,000 to 60,000), and `recording` and `start_ms` (position in its playlist); or, for a live stream, no `recording`, `duration_ms` up to 30,000 and optionally `at_ms` | 201 clip; 401 signed out; 409 when a live stream is not being recorded; 429 after 5 clips, then one every 20 s per user |

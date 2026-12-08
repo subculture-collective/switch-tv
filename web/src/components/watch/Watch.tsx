@@ -72,7 +72,11 @@ export function Watch() {
   );
   const [recording, setRecording] = useState<Recording | null>(null);
   const [liveRecording, setLiveRecording] = useState<Recording | null>(null);
-  const [rewindPosition, setRewindPosition] = useState<number | undefined>();
+  // `t` (seconds) starts a recording in the URL there; the clip page links with it.
+  const [rewindPosition, setRewindPosition] = useState<number | undefined>(() => {
+    const t = Number(new URLSearchParams(location.search).get("t"));
+    return requestedRecording && Number.isFinite(t) && t > 0 ? t : undefined;
+  });
   const [recordingLoading, setRecordingLoading] = useState(requestedRecording !== null);
   const mediaRef = useRef<HTMLVideoElement | null>(null);
   const setMedia = useCallback((video: HTMLVideoElement | null) => {
