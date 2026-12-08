@@ -149,15 +149,17 @@ type User struct {
 	Role          Role      `json:"role"`
 	EmailVerified bool      `json:"email_verified"`
 	CreatedAt     time.Time `json:"created_at"`
+	// True until the owner gives a date of birth. The date itself is never returned.
+	NeedsBirthDate bool `json:"needs_birth_date"`
 
 	passwordHash string
 }
 
-const userColumns = "id, email, name, role, email_verified_at IS NOT NULL, created_at, password_hash"
+const userColumns = "id, email, name, role, email_verified_at IS NOT NULL, created_at, birth_date IS NULL, password_hash"
 
 func scanUser(row pgx.Row) (*User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.EmailVerified, &u.CreatedAt, &u.passwordHash)
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.EmailVerified, &u.CreatedAt, &u.NeedsBirthDate, &u.passwordHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNotFound
 	}

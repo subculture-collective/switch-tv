@@ -31,7 +31,7 @@ test("suggestions are channels then categories, with live channels marked", () =
     [
       ["alice", "/channel.html?name=alice", 2],
       ["alan", "/channel.html?name=alan", undefined],
-      ["Jazz", "/search.html?q=Jazz", undefined],
+      ["Jazz", "/category.html?name=jazz", undefined],
     ],
   );
 });

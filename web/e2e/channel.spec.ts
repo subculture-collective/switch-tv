@@ -162,7 +162,7 @@ test("the videos tab shows date, length, category and views, sorted recent or po
   await expect(rows.nth(0)).toContainText("2 views");
   await expect(rows.nth(1)).toContainText("1:02:03");
   await expect(rows.nth(1)).toContainText("40 views");
-  await expect(rows.nth(0).getByRole("link")).toHaveAttribute(
+  await expect(rows.nth(0).getByRole("link").first()).toHaveAttribute(
     "href",
     "/?broadcast=alice.hang&recording=new",
   );

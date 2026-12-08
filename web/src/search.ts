@@ -1,6 +1,7 @@
 // What the search page shows: the tabs, the groups of GET /api/search (see control/README.md),
 // and the related searches offered when a term finds nothing.
 
+import { categoryPage } from "./category.ts";
 import { channelPage } from "./channel.ts";
 
 export const tabs = ["all", "channels", "live", "videos", "clips", "categories"] as const;
@@ -93,7 +94,7 @@ export function hits(results: SearchResults): Record<Group, Hit[]> {
     categories: results.categories.map((c) => ({
       key: c.slug,
       label: c.name,
-      href: searchPage(c.name),
+      href: categoryPage(c.slug),
       note: c.channels ? `${c.channels} live, ${viewers(c.viewers ?? 0)}` : "",
     })),
   };

@@ -102,7 +102,7 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /api/auth/sign-up` | `email`, `name`, `password` | 202; sends a link |
+| `POST /api/auth/sign-up` | `email`, `name`, `password`, `birth_date` (YYYY-MM-DD) | 202; sends a link; 400 under 13 |
 | `POST /api/auth/verify-email` | `token` | 200 user, signed in |
 | `POST /api/auth/sign-in` | `email`, `password` | 200 user, signed in; 401; 403 if unconfirmed |
 | `POST /api/auth/sign-out` | | 204 |
@@ -111,6 +111,7 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 | `POST /api/auth/passkey/begin` | | `challenge_id`, `options` for `navigator.credentials.get` |
 | `POST /api/auth/passkey/finish` | `challenge_id`, `credential` | 200 user, signed in |
 | `GET /api/me` | | the signed-in user |
+| `PUT /api/me/birth-date` | `birth_date` | 200 user; 400 under 13; 409 if already set. The date is never returned, only `needs_birth_date` |
 | `GET /api/chat/token` | | `token`, `name`, `expires_at`; 503 without `CHAT_TOKEN_SECRET` |
 | `GET /api/passkeys` | | `passkeys` |
 | `POST /api/passkeys/register/begin` | | `challenge_id`, `options` for `navigator.credentials.create` |
@@ -160,6 +161,11 @@ never route it through the public proxy.
 
 `/directory.html` lists the channels that are live, with approximate viewer
 counts, and asks again every 2 s. Neither endpoint needs a session.
+
+A category's page is `/category.html?name=<slug>&tab=<tab>`, where the slug is the one
+`GET /api/categories` gives (`just-chatting` for "Just Chatting") and the tab is `live` (the
+default, left out of the address; `&sort=recent` lists it newest first), `videos` (past broadcasts from
+`GET /api/vods?category=`) or `clips` (a placeholder until clips are listed by category).
 
 A channel's page is `/channel.html?name=<channel>&tab=<tab>`, where the channel is the
 broadcast name without `.hang` (`alice` for `alice.hang`) and the tab is `home` (the
@@ -392,6 +398,7 @@ endpoints needs a session.
 | Method and path | Result |
 |---|---|
 | `GET /api/vods?broadcast=NAME[&live=1][&category=NAME]` | `recordings`, newest first: `id`, `started_at` (capture time of the first frame, or null), `duration_ms`, `playlist`, `views` (plays of the finished recording, counted when its multivariant playlist is fetched), `title` and `category` (what the channel said when the list or a play first saw the recording, left out when unset; the live recording is listed while its stream is live); with `live=1`, the recording the stream is making now comes first, with `"live": true`; `category` keeps the recordings under that category, as a name or slug in any case; 503 without a bucket |
+| `GET /api/vods?category=NAME` | With no `broadcast`: the newest 24 finished recordings of any stream made under that category (a name or slug, any case), as the stats table knows them (a recording has a row once a list or play saw it), each as above plus `broadcast`; 503 without a bucket |
 | `GET /api/vods/{broadcast}/{recording}/index.m3u8` | Multivariant playlist: every video rendition, the source first, with the sound as their audio group |
 | `GET /api/vods/{broadcast}/{recording}/{rendition}/index.m3u8` | Media playlist: `EXT-X-PLAYLIST-TYPE:VOD` and `ENDLIST` when finished, `EVENT` and no `ENDLIST` while the recording is in progress |
 | `GET /api/vods/{broadcast}/{recording}/{rendition}/{init or segment}` | The object from the bucket, `Range` passed through |

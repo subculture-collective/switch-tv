@@ -58,6 +58,7 @@ test("hits link to the channel, the player and the clip", () => {
   assert.equal(groups.live[0]?.href, "/?broadcast=alice.hang");
   assert.equal(groups.live[0]?.note, "2 viewers");
   assert.equal(groups.clips[0]?.note, "1:05");
+  assert.equal(groups.categories[0]?.href, "/category.html?name=chess");
   assert.equal(groups.categories[0]?.note, "2 live, 5 viewers");
   assert.equal(groups.categories[1]?.note, "");
   assert.equal(firstHit(results)?.href, "/channel.html?name=alice");
