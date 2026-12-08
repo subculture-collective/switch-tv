@@ -10,6 +10,7 @@ import "../styles/clip.css";
 import { ClipRename } from "./ClipRename.tsx";
 import { ShareControl } from "./ShareControl.tsx";
 import { Shell } from "./Shell.tsx";
+import { ReportMenu } from "./watch/ReportMenu.tsx";
 
 type Loaded =
   | { kind: "loading" }
@@ -136,6 +137,7 @@ export function ClipPage() {
               label="Copy link"
               title={`${channel} clip by ${clip.by}`}
             />
+            <ReportMenu target={{ type: "clip", id: clip.id }} subject="this clip" />
           </p>
         )}
         {clip && (

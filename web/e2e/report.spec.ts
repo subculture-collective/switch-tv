@@ -80,3 +80,55 @@ test("viewers report a channel and a past broadcast, and moderators read the rep
     `${viewer} reported channel ${streamer}: Spam or scam selling followers`,
   );
 });
+
+test("a viewer reports a clip from its page, and a hidden clip shows as missing", async ({
+  browser,
+}) => {
+  const viewer = await account(browser, `clipview_${unique()}`);
+  const id = "abcdefghijkl";
+  const clip = {
+    id,
+    broadcast: "alice.hang",
+    recording: "20260101T120000Z",
+    by: "bob",
+    started_at: "2026-01-01T12:00:10Z",
+    duration_ms: 5000,
+    created_at: "2026-01-01T12:10:00Z",
+    views: 3,
+    title: "",
+    playlist: `/api/clips/${id}/index.m3u8`,
+    page: `/clip.html?id=${id}`,
+  };
+  // The clip and its media are made up; what is real is the sign-in and the page.
+  await viewer.route(`**/api/clips/${id}*`, (route) =>
+    route.request().url().includes("index.m3u8")
+      ? route.fulfill({ status: 404, body: "" })
+      : route.fulfill({ json: clip }),
+  );
+  let sent: { target_type: string; target_id: string; reason: string } | undefined;
+  await viewer.route("**/api/reports", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 202, json: { status: "received" } });
+  });
+  await viewer.goto(`${control.webUrl}/clip.html?id=${id}`);
+  await viewer.getByRole("button", { name: "More about this clip" }).click();
+  await viewer.getByRole("menuitem", { name: "Report" }).click();
+  const form = viewer.getByRole("dialog", { name: "Report this clip" });
+  await expect(form.getByRole("button", { name: "Send report" })).toBeDisabled();
+  await form.getByLabel("Reason").selectOption("harassment");
+  await form.getByRole("button", { name: "Send report" }).click();
+  // The page thanks the viewer and says nothing of what becomes of the clip.
+  await expect(viewer.getByRole("status").filter({ hasText: "Thanks" })).toHaveText(
+    "Thanks for letting us know.",
+  );
+  expect(sent).toMatchObject({ target_type: "clip", target_id: id, reason: "harassment" });
+
+  // A clip hidden pending review answers 404, and its page has no player or menu.
+  await viewer.unroute(`**/api/clips/${id}*`);
+  await viewer.route(`**/api/clips/${id}*`, (route) =>
+    route.fulfill({ status: 404, json: { error: "no such clip" } }),
+  );
+  await viewer.reload();
+  await expect(viewer.getByText("no such clip")).toBeVisible();
+  await expect(viewer.getByRole("button", { name: "More about this clip" })).toHaveCount(0);
+});

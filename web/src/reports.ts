@@ -1,11 +1,13 @@
-// Reports of a channel or a past broadcast: what a viewer may pick as the reason, sending one to
+// Reports of a channel, a past broadcast or a clip: what a viewer may pick as the reason, sending one to
 // controld's /api/reports, and the open reports moderators read. The calls are described in
 // control/README.md#reports.
 
 export type ReportTarget =
   | { type: "channel"; id: string }
   /** A past broadcast: `id` is `<stream>/<recording>`. */
-  | { type: "broadcast"; id: string };
+  | { type: "broadcast"; id: string }
+  /** A clip: `id` is the clip's id. */
+  | { type: "clip"; id: string };
 
 /** The reasons controld takes, with how the form words them. */
 export const REPORT_REASONS = [
@@ -57,6 +59,15 @@ export async function openReports(signal?: AbortSignal): Promise<OpenReport[]> {
 /** How a reason reads in the list. */
 export function reasonLabel(reason: string): string {
   return REPORT_REASONS.find((r) => r.value === reason)?.label ?? reason;
+}
+
+/** The page a moderator opens to see what a report is about, if it has one. */
+export function targetPage(
+  report: Pick<OpenReport, "target_type" | "target_id">,
+): string | undefined {
+  return report.target_type === "clip"
+    ? `/clip.html?id=${encodeURIComponent(report.target_id)}`
+    : undefined;
 }
 
 /** What a report is about, in a line: "channel alice" or "broadcast alice.hang, 20260101T120000Z". */

@@ -632,6 +632,9 @@ type storedClip struct {
 	checkedAt  time.Time
 	gone       bool
 	userID     string
+	// hidden is set when reports hid the clip (control/report): only its
+	// creator and moderators may then open it.
+	hidden bool
 }
 
 var errGone = &httpError{http.StatusGone, "the broadcast this clip came from has been deleted"}
@@ -644,12 +647,12 @@ func (c *Clips) load(ctx context.Context, id string) (*Clip, *storedClip, error)
 	var clip Clip
 	var stored storedClip
 	var renditions []byte
-	var goneAt *time.Time
+	var goneAt, hiddenAt *time.Time
 	var category *string
 	err := c.db.QueryRow(ctx, `SELECT c.id, c.broadcast, c.recording, u.name, c.started_at, c.duration_ms, c.created_at,
-		c.renditions, c.checked_at, c.gone_at, c.views, c.category, c.title, c.user_id FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = $1`, id).
+		c.renditions, c.checked_at, c.gone_at, c.views, c.category, c.title, c.user_id, c.hidden_at FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = $1`, id).
 		Scan(&clip.ID, &clip.Broadcast, &clip.Recording, &clip.By, &clip.StartedAt, &clip.DurationMS, &clip.CreatedAt,
-			&renditions, &stored.checkedAt, &goneAt, &clip.Views, &category, &clip.Title, &stored.userID)
+			&renditions, &stored.checkedAt, &goneAt, &clip.Views, &category, &clip.Title, &stored.userID, &hiddenAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, &httpError{http.StatusNotFound, "no such clip"}
 	}
@@ -662,12 +665,40 @@ func (c *Clips) load(ctx context.Context, id string) (*Clip, *storedClip, error)
 	if err := json.Unmarshal(renditions, &stored.renditions); err != nil || len(stored.renditions) == 0 {
 		return nil, nil, fmt.Errorf("clip %s: bad renditions: %v", id, err)
 	}
+	stored.hidden = hiddenAt != nil
 	if category != nil {
 		clip.Category = *category
 	}
 	clip.Playlist = "/api/clips/" + clip.ID + "/index.m3u8"
 	clip.Page = "/clip.html?id=" + clip.ID
 	return &clip, &stored, nil
+}
+
+// visible reports whether the viewer may open the clip: anyone may, unless
+// reports hid it, and then only its creator, moderators and admins. Others get
+// the same answer as for a clip that does not exist.
+func (c *Clips) visible(r *http.Request, stored *storedClip) error {
+	if !stored.hidden {
+		return nil
+	}
+	viewer, err := c.viewer(r)
+	if err != nil {
+		return err
+	}
+	if viewer != "" {
+		if viewer == stored.userID {
+			return nil
+		}
+		var staff bool
+		err := c.db.QueryRow(r.Context(), "SELECT role IN ('moderator', 'admin') FROM users WHERE id = $1", viewer).Scan(&staff)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if staff {
+			return nil
+		}
+	}
+	return &httpError{http.StatusNotFound, "no such clip"}
 }
 
 // get answers GET /api/clips/{id}, first checking, at most once an hour, that
@@ -679,6 +710,9 @@ func (c *Clips) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	clip, stored, err := c.load(r.Context(), r.PathValue("id"))
+	if err == nil {
+		err = c.visible(r, stored)
+	}
 	if err == nil && h.now().Sub(stored.checkedAt) > checkOnOpen {
 		var present bool
 		if present, err = c.check(r.Context(), clip.ID, clip.Broadcast, clip.Recording, stored.renditions); err == nil && !present {
@@ -776,6 +810,9 @@ func (c *Clips) Sweep(ctx context.Context, limit int) error {
 // multivariant answers a clip's multivariant playlist, as for a recording.
 func (c *Clips) multivariant(w http.ResponseWriter, r *http.Request) {
 	_, stored, err := c.load(r.Context(), r.PathValue("id"))
+	if err == nil {
+		err = c.visible(r, stored)
+	}
 	if err != nil {
 		c.vod.fail(w, r, err)
 		return
@@ -802,6 +839,9 @@ func (c *Clips) multivariant(w http.ResponseWriter, r *http.Request) {
 // byte ranges of them, which /api/vods serves.
 func (c *Clips) media(w http.ResponseWriter, r *http.Request) {
 	clip, stored, err := c.load(r.Context(), r.PathValue("id"))
+	if err == nil {
+		err = c.visible(r, stored)
+	}
 	if err != nil {
 		c.vod.fail(w, r, err)
 		return
