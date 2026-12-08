@@ -1,7 +1,7 @@
 // The page of one category: its name, how many people watch it live, a Follow button (coming) and
 // tabs for the live channels in it, its past broadcasts and its clips. The category, tab and live
 // sort live in the URL (category.html?name=<slug>&tab=&sort=), so a reload or shared link keeps them.
-// The clips tab is a placeholder until the clips epic lists clips by category.
+// The clips tab is the channel page's (Top or Recent, within a time window, kept in the URL).
 
 import { useEffect, useState } from "react";
 import {
@@ -13,15 +13,22 @@ import {
   type Sort,
   sortChannels,
 } from "../browse.ts";
-import { categoryPage, categorySlug, parseCategoryQuery, type Tab, tabs } from "../category.ts";
-import { channelPage } from "../channel.ts";
+import {
+  categoryClips,
+  categoryPage,
+  categorySlug,
+  parseCategoryQuery,
+  type Tab,
+  tabs,
+} from "../category.ts";
+import { type ClipView, channelPage, parseClipView } from "../channel.ts";
 import { formatDuration, formatViews, type Recording, vodPage } from "../past.ts";
 import { getMature, listable } from "../preferences.ts";
 import "../styles/channel.css";
 import "../styles/directory.css";
 import "../styles/category.css";
 import { BrowseFilters } from "./BrowseFilters.tsx";
-import { List, useLoaded } from "./Channel.tsx";
+import { ClipsTab, List, useLoaded } from "./Channel.tsx";
 import { Card } from "./Directory.tsx";
 import { Shell } from "./Shell.tsx";
 import { viewers } from "./watch/ChannelRail.tsx";
@@ -38,10 +45,11 @@ const readPlace = () => ({
   ...parseCategoryQuery(location.search),
   sort: parseSort(location.search),
   filters: parseFilters(location.search),
+  clips: parseClipView(location.search, categoryClips),
 });
 
 export function Category() {
-  const [{ slug, tab, sort, filters }, setPlace] = useState(readPlace);
+  const [{ slug, tab, sort, filters, clips }, setPlace] = useState(readPlace);
   useEffect(() => {
     const onPop = () => setPlace(readPlace());
     addEventListener("popstate", onPop);
@@ -73,13 +81,13 @@ export function Category() {
     );
   }
 
-  const go = (next: Tab, nextSort: Sort = "viewers") => {
-    history.pushState(null, "", categoryPage(slug, next, nextSort, filters));
-    setPlace({ slug, tab: next, sort: nextSort, filters });
+  const go = (next: Tab, nextSort: Sort = "viewers", nextClips: ClipView = categoryClips) => {
+    history.pushState(null, "", categoryPage(slug, next, nextSort, filters, nextClips));
+    setPlace({ slug, tab: next, sort: nextSort, filters, clips: nextClips });
   };
   const filter = (next: Filters) => {
     history.replaceState(null, "", categoryPage(slug, "live", sort, next));
-    setPlace({ slug, tab, sort, filters: next });
+    setPlace({ slug, tab, sort, filters: next, clips });
   };
   const plain = (event: React.MouseEvent) =>
     !(event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0);
@@ -162,9 +170,12 @@ export function Category() {
           )}
           {tab === "videos" && <Videos slug={slug} />}
           {tab === "clips" && (
-            <p className="quiet" data-testid="category-clips">
-              Clips of {name} are coming.
-            </p>
+            <ClipsTab
+              filter={{ category: slug }}
+              href={(next) => categoryPage(slug, "clips", undefined, filters, next)}
+              view={clips}
+              onView={(next) => go("clips", sort, next)}
+            />
           )}
         </section>
       </div>
