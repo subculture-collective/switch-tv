@@ -1,6 +1,7 @@
 // The forms of a signed-out visitor: sign in with a password or a passkey, sign up, ask for a
 // reset link, and choose a new password from one.
 
+import { useEffect, useState } from "react";
 import { api, type Challenge, fields, type User } from "../account-api.ts";
 import { today } from "../today.ts";
 import { FormError, useAttempt } from "./useAttempt.tsx";
@@ -73,8 +74,42 @@ function SignIn({ onSignedIn }: Props) {
   );
 }
 
+const NAME_PATTERN = /^[A-Za-z0-9_]{3,25}$/;
+
+/** Asks, a moment after typing stops, whether a name is free; stale answers are dropped. */
+function useNameCheck(name: string) {
+  const [state, setState] = useState<"idle" | "checking" | "free" | "taken">("idle");
+  useEffect(() => {
+    if (!NAME_PATTERN.test(name)) {
+      setState("idle");
+      return;
+    }
+    setState("checking");
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/auth/name-available?${new URLSearchParams({ name })}`, {
+          signal: controller.signal,
+        });
+        const reply = await response.json();
+        setState(response.ok ? (reply.available ? "free" : "taken") : "idle");
+      } catch {
+        // The check is a help; submitting still reports a taken name.
+        if (!controller.signal.aborted) setState("idle");
+      }
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [name]);
+  return state;
+}
+
 function SignUp({ onStatus }: { onStatus: (status: string) => void }) {
   const [error, attempt] = useAttempt();
+  const [name, setName] = useState("");
+  const nameState = useNameCheck(name);
   return (
     <form
       className="panel"
@@ -93,8 +128,22 @@ function SignUp({ onStatus }: { onStatus: (status: string) => void }) {
         Email <input name="email" type="email" autoComplete="email" required />
       </label>
       <label>
-        Name <input name="name" autoComplete="nickname" pattern="[A-Za-z0-9_]{3,25}" required />
+        Name{" "}
+        <input
+          name="name"
+          autoComplete="nickname"
+          pattern="[A-Za-z0-9_]{3,25}"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          aria-describedby="name-check"
+          required
+        />
       </label>
+      <p id="name-check" aria-live="polite" hidden={nameState === "idle"}>
+        {nameState === "checking" && "Checking the name..."}
+        {nameState === "free" && "That name is free."}
+        {nameState === "taken" && "That name is taken."}
+      </p>
       <label>
         Date of birth{" "}
         <input name="birth_date" type="date" autoComplete="bday" max={today()} required />

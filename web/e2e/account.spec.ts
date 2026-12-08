@@ -186,3 +186,39 @@ test("Log in and Sign up keep the phone header to one row", async ({ page }) => 
   await expect(page.locator(".shell-bar").getByRole("link", { name: "Sign up" })).toBeVisible();
   expect((await page.locator(".shell-bar").boundingBox())?.height ?? 0).toBeLessThan(70);
 });
+
+test("sign-up checks the name while typing and still handles a taken name on submit", async ({
+  page,
+}) => {
+  // The control plane is answered by the test, so no account is made (sign-ups are rate limited).
+  const asked: string[] = [];
+  await page.route("**/api/auth/name-available**", (route) => {
+    const name = new URL(route.request().url()).searchParams.get("name") ?? "";
+    asked.push(name);
+    return route.fulfill({ json: { available: !name.startsWith("taken") } });
+  });
+  await page.route("**/api/auth/sign-up", (route) =>
+    route.fulfill({ status: 409, json: { error: "that name is taken" } }),
+  );
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ status: 401, json: { error: "signed out" } }),
+  );
+
+  await page.goto(control.accountUrl);
+  const signUp = page.getByRole("form", { name: "Sign up" });
+  const name = signUp.getByLabel("Name");
+  await name.pressSequentially("taken_one", { delay: 30 });
+  await expect(signUp.getByText("That name is taken.")).toBeVisible();
+  // Typing is debounced: one request for the finished name, none for its prefixes.
+  expect(asked).toEqual(["taken_one"]);
+
+  await name.fill("free_one");
+  await expect(signUp.getByText("That name is free.")).toBeVisible();
+
+  // A name taken in the meantime is still refused on submit.
+  await signUp.getByLabel("Email").fill("someone@example.com");
+  await signUp.getByLabel("Password").fill("correct horse battery");
+  await signUp.getByLabel("Date of birth").fill("1990-05-05");
+  await signUp.getByRole("button", { name: "Sign up" }).click();
+  await expect(signUp.getByRole("alert")).toHaveText("that name is taken");
+});
