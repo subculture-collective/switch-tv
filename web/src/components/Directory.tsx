@@ -58,7 +58,7 @@ export function Directory() {
   }, []);
 
   return (
-    <Shell current="directory">
+    <Shell current="directory" sidebar>
       <h1>Live channels</h1>
       <p>
         <a href="/account.html">Sign in or sign up</a> to chat. Watching needs no account.
