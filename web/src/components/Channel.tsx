@@ -6,7 +6,11 @@
 import { type ReactNode, useEffect, useState } from "react";
 import {
   broadcastOf,
+  type ClipSort,
+  type ClipView,
+  type ClipWindow,
   channelPage,
+  clipWindows,
   parseChannelQuery,
   type Tab,
   tabs,
@@ -35,7 +39,7 @@ const tabLabels: Record<Tab, string> = {
 };
 
 export function Channel() {
-  const [{ name, tab, sort }, setPlace] = useState(() => parseChannelQuery(location.search));
+  const [{ name, tab, sort, clips }, setPlace] = useState(() => parseChannelQuery(location.search));
   useEffect(() => {
     const onPop = () => setPlace(parseChannelQuery(location.search));
     addEventListener("popstate", onPop);
@@ -64,7 +68,7 @@ export function Channel() {
 
   const go = (next: Tab) => {
     history.pushState(null, "", channelPage(broadcast, next));
-    setPlace({ name, tab: next, sort: "recent" });
+    setPlace({ name, tab: next, sort: "recent", clips: { sort: "recent", window: "all" } });
   };
 
   return (
@@ -133,11 +137,20 @@ export function Channel() {
               sort={sort}
               onSort={(next) => {
                 history.pushState(null, "", channelPage(broadcast, "videos", next));
-                setPlace({ name, tab, sort: next });
+                setPlace({ name, tab, sort: next, clips });
               }}
             />
           )}
-          {tab === "clips" && <Clips broadcast={broadcast} />}
+          {tab === "clips" && (
+            <ClipsTab
+              broadcast={broadcast}
+              view={clips}
+              onView={(next) => {
+                history.pushState(null, "", channelPage(broadcast, "clips", sort, next));
+                setPlace({ name, tab, sort, clips: next });
+              }}
+            />
+          )}
           {tab === "about" && <p className="quiet">About this channel is coming.</p>}
         </section>
       </div>
@@ -270,13 +283,67 @@ function Videos({
   );
 }
 
-function Clips({ broadcast }: { broadcast: string }) {
+const clipSortLabels: Record<ClipSort, string> = { top: "Top", recent: "Recent" };
+const windowLabels: Record<ClipWindow, string> = {
+  "24h": "Last 24 hours",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  all: "All time",
+};
+
+/** The clips tab: a channel's clips, sorted top or recent within a time window, kept in the address. */
+function ClipsTab({
+  broadcast,
+  view,
+  onView,
+}: {
+  broadcast: string;
+  view: ClipView;
+  onView: (view: ClipView) => void;
+}) {
+  const link = (label: string, next: ClipView, current: boolean) => (
+    <a
+      key={label}
+      href={channelPage(broadcast, "clips", "recent", next)}
+      aria-current={current ? "true" : undefined}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        onView(next);
+      }}
+    >
+      {label}
+    </a>
+  );
+  return (
+    <>
+      <nav className="channel-sort" aria-label="Sort clips">
+        {(Object.keys(clipSortLabels) as ClipSort[]).map((id) =>
+          link(clipSortLabels[id], { ...view, sort: id }, id === view.sort),
+        )}
+      </nav>
+      <nav className="channel-sort" aria-label="Clips from">
+        {clipWindows.map((id) =>
+          link(windowLabels[id], { ...view, window: id }, id === view.window),
+        )}
+      </nav>
+      <Clips broadcast={broadcast} view={view} />
+    </>
+  );
+}
+
+function Clips({ broadcast, view }: { broadcast: string; view: ClipView }) {
   const state = useLoaded<Clip>(async (signal) => {
-    const query = new URLSearchParams({ channel: broadcast, sort: "recent", limit: "20" });
+    const query = new URLSearchParams({
+      channel: broadcast,
+      sort: view.sort,
+      window: view.window,
+      limit: "20",
+    });
     const response = await fetch(`/api/clips?${query}`, { signal });
     if (!response.ok) throw new Error(`clips: ${response.status}`);
     return ((await response.json()) as { clips: Clip[] }).clips;
-  }, broadcast);
+  }, `${broadcast}/${view.sort}/${view.window}`);
   return (
     <List state={state} empty="No clips yet.">
       {(clips) => (

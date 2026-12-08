@@ -165,7 +165,8 @@ A channel's page is `/channel.html?name=<channel>&tab=<tab>`, where the channel 
 broadcast name without `.hang` (`alice` for `alice.hang`) and the tab is `home` (the
 default, left out of the address), `videos`, `clips` or `about`. Channel names in the
 directory and on the watch page link to it. It uses `/api/directory`, `/api/vods` and
-`/api/clips`; follower counts are not served yet, so it shows a dash.
+`/api/clips`; follower counts are not served yet, so it shows a dash. The videos tab sorts `&sort=popular`;
+the clips tab sorts `&sort=top` and takes `&window=24h`, `7d` or `30d` (recent and all time are the defaults, left out).
 
 | Method and path | Body | Result |
 |---|---|---|
