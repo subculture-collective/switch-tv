@@ -67,7 +67,7 @@ test("sign up by email, add a passkey, and sign in with it", async ({ page }) =>
   // The password still works.
   await page.getByRole("button", { name: "Sign out" }).click();
   const signIn = page.getByRole("form", { name: "Sign in" });
-  await signIn.getByLabel("Email").fill(email);
+  await signIn.getByLabel("Email or username").fill(email);
   await signIn.getByLabel("Password").fill(password);
   await signIn.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(status).toHaveText(signedIn);
