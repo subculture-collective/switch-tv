@@ -193,3 +193,61 @@ test("without a channel name it points to the directory", async ({ page }) => {
   await page.goto("/channel.html");
   await expect(page.getByRole("link", { name: "See who is live." })).toBeVisible();
 });
+
+test("the about tab shows the bio and links, which open in a new tab", async ({ page }) => {
+  await answer(page, false);
+  await page.route("**/api/channels/alice/info", (route) =>
+    route.fulfill({
+      json: {
+        title: "",
+        category: "",
+        tags: [],
+        language: "",
+        mature: false,
+        avatar_url: "",
+        about: "I run platformers.",
+        links: [{ label: "Schedule", url: "https://example.com/schedule" }],
+        panels: [],
+      },
+    }),
+  );
+  await page.goto(`${page0}&tab=about`);
+  await expect(page.getByText("I run platformers.")).toBeVisible();
+  const link = page.getByRole("link", { name: "Schedule" });
+  await expect(link).toHaveAttribute("href", "https://example.com/schedule");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", /noopener/);
+});
+
+test("a channel with no bio says so, and only its owner is offered the edit", async ({ page }) => {
+  await answer(page, false);
+  await page.route("**/api/channels/alice/info", (route) =>
+    route.fulfill({
+      json: {
+        title: "",
+        category: "",
+        tags: [],
+        language: "",
+        mature: false,
+        avatar_url: "",
+        about: "",
+        links: [],
+        panels: [],
+      },
+    }),
+  );
+  await page.route("**/api/me", (route) => route.fulfill({ status: 401, json: {} }));
+  await page.goto(`${page0}&tab=about`);
+  await expect(page.getByTestId("about-empty")).toHaveText(/has not written a bio yet/);
+  await expect(page.getByRole("link", { name: /Add one/ })).toHaveCount(0);
+
+  await page.unroute("**/api/me");
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ json: { name: "Alice", role: "streamer" } }),
+  );
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Add one/ })).toHaveAttribute(
+    "href",
+    "/account.html",
+  );
+});
