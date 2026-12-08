@@ -22,6 +22,7 @@ const pages = [
   "compositor",
   "directory",
   "moderate",
+  "search",
   "stage",
   "vod",
 ];
