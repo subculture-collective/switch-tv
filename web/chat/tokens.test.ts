@@ -37,7 +37,9 @@ test("finds mentions but not email addresses", () => {
     { kind: "mention", text: "@Patrick_eff", name: "Patrick_eff" },
     { kind: "text", text: "!" },
   ]);
-  assert.deepEqual(tokenize("mail me@example.com"), [{ kind: "text", text: "mail me@example.com" }]);
+  assert.deepEqual(tokenize("mail me@example.com"), [
+    { kind: "text", text: "mail me@example.com" },
+  ]);
 });
 
 test("markup stays text", () => {
