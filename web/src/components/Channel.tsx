@@ -210,7 +210,8 @@ function Clips({ broadcast }: { broadcast: string }) {
           {clips.map((clip) => (
             <li key={clip.id}>
               <a href={clip.page}>
-                Clip by {clip.by}, {new Date(clip.created_at).toLocaleDateString()}
+                {clip.title ? `${clip.title} by ${clip.by}` : `Clip by ${clip.by}`},{" "}
+                {new Date(clip.created_at).toLocaleDateString()}
               </a>{" "}
               <span className="mono quiet">{formatDuration(clip.duration_ms)}</span>
             </li>

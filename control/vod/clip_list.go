@@ -81,7 +81,7 @@ func (c *Clips) list(w http.ResponseWriter, r *http.Request) {
 		order = "c.views DESC, c.created_at DESC, c.id"
 	}
 	rows, err := c.db.Query(r.Context(), `SELECT c.id, c.broadcast, c.recording, u.name, c.started_at, c.duration_ms,
-		c.created_at, c.views, c.category FROM clips c JOIN users u ON u.id = c.user_id
+		c.created_at, c.views, c.category, c.title FROM clips c JOIN users u ON u.id = c.user_id
 		WHERE c.gone_at IS NULL AND c.hidden_at IS NULL
 		AND ($1 = '' OR c.broadcast = $1) AND ($2 = '' OR c.category = $2)
 		AND ($3::timestamptz IS NULL OR c.created_at >= $3)
@@ -96,7 +96,7 @@ func (c *Clips) list(w http.ResponseWriter, r *http.Request) {
 		var clip Clip
 		var cat *string
 		if err := rows.Scan(&clip.ID, &clip.Broadcast, &clip.Recording, &clip.By, &clip.StartedAt, &clip.DurationMS,
-			&clip.CreatedAt, &clip.Views, &cat); err != nil {
+			&clip.CreatedAt, &clip.Views, &cat, &clip.Title); err != nil {
 			h.fail(w, r, err)
 			return
 		}

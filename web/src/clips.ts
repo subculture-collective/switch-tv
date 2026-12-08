@@ -16,6 +16,30 @@ export interface Clip {
   /** How many times its page was opened. */
   views: number;
   category?: string;
+  /** What its creator named it; absent until then. */
+  title?: string;
+  /** Set on the clip page when the viewer made the clip and may still rename it. */
+  can_rename?: boolean;
+}
+
+/** The longest title, in characters; controld enforces it too. */
+export const MAX_TITLE = 100;
+
+/** A clip's title, or a plain description of it before it is renamed. */
+export function clipTitle(clip: Pick<Clip, "title" | "by">): string {
+  return clip.title || `Clip by ${clip.by}`;
+}
+
+/** Renames a clip; the server lets its creator do so for 24 hours after making it. */
+export async function renameClip(id: string, title: string): Promise<Clip> {
+  const response = await fetch(`/api/clips/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error ?? `cannot rename (${response.status})`);
+  return body;
 }
 
 /** The longest clip of a recording, and of a live stream. */
