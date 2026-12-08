@@ -2,6 +2,8 @@
 // once the picture reaches the time the chat service received it. No DOM, so it runs under
 // `node --test`. See README.md.
 
+import type { ChatLine } from "./room.ts";
+
 export interface ReplayMessage {
   id: string;
   user: string;
@@ -57,4 +59,15 @@ export function reached(messages: readonly ReplayMessage[], frameTime: number | 
     else high = middle;
   }
   return low;
+}
+
+/** A replayed message as a line of the chat log. */
+export function replayLine(message: ReplayMessage): ChatLine {
+  return {
+    id: message.id,
+    user: message.user,
+    text: message.text,
+    receivedAtMs: message.received_at_ms,
+    pending: false,
+  };
 }

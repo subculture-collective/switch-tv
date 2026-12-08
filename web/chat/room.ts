@@ -198,9 +198,3 @@ export class ChatRoom {
     }
   }
 }
-
-/** A line as text: the local time, the sender and the message. */
-export function lineText(line: ChatLine): string {
-  const time = new Date(line.receivedAtMs).toLocaleTimeString();
-  return `${time} ${line.user}: ${line.text}${line.pending ? " (waiting for review)" : ""}`;
-}

@@ -8,9 +8,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ChatRoom, type ChatState, lineText } from "../../chat/room.ts";
+import { ChatRoom, type ChatState } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
 import "../styles/chat.css";
+import { ChatRow } from "./ChatRow.tsx";
 
 interface Props {
   config: ChatConfig;
@@ -67,14 +68,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
         }}
       >
         {lines.map((line) => (
-          <li
-            key={line.id}
-            data-id={line.id}
-            data-received-at={line.receivedAtMs}
-            className={line.pending ? "pending" : undefined}
-          >
-            {lineText(line)}
-          </li>
+          <ChatRow key={line.id} line={line} />
         ))}
       </ul>
       <p id={id("dropped")} className="chat-dropped" hidden={dropped === 0}>
