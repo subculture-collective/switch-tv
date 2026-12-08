@@ -54,17 +54,25 @@ export function parseChannelQuery(search: string): {
   };
 }
 
-/** Reads the clips tab's sort and time window from a query string; unknown ones are recent, all. */
-export function parseClipView(search: string): ClipView {
+/** Where a clips tab starts without a choice in the address: the channel page's default. */
+export const channelClips: ClipView = { sort: "recent", window: "all" };
+
+/** Reads the clips tab's sort and time window from a query string; unknown ones are `fallback`. */
+export function parseClipView(search: string, fallback: ClipView = channelClips): ClipView {
   const query = new URLSearchParams(search);
+  const sort = query.get("sort");
   return {
-    sort: query.get("sort") === "top" ? "top" : "recent",
-    window: clipWindows.find((id) => id === query.get("window")) ?? "all",
+    sort: sort === "top" || sort === "recent" ? sort : fallback.sort,
+    window: clipWindows.find((id) => id === query.get("window")) ?? fallback.window,
   };
 }
 
-/** Adds a clips view to an address's query; the defaults are left out. */
-export function clipViewQuery(query: URLSearchParams, clips: ClipView): void {
-  if (clips.sort === "top") query.set("sort", clips.sort);
-  if (clips.window !== "all") query.set("window", clips.window);
+/** Adds a clips view to an address's query; what equals `fallback` is left out. */
+export function clipViewQuery(
+  query: URLSearchParams,
+  clips: ClipView,
+  fallback: ClipView = channelClips,
+): void {
+  if (clips.sort !== fallback.sort) query.set("sort", clips.sort);
+  if (clips.window !== fallback.window) query.set("window", clips.window);
 }

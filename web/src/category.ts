@@ -1,7 +1,12 @@
+import { browseQuery, type Filters, noFilters } from "./browse.ts";
+
 // The address of a category's page: category.html?name=<slug>&tab=<tab>. The slug is the key
 // controld goes by (GET /api/categories), so "Just Chatting" and "just-chatting" are one page.
 
 import { type ClipView, clipViewQuery } from "./channel.ts";
+
+/** A category's clips tab starts on the top clips of the last 7 days. */
+export const categoryClips: ClipView = { sort: "top", window: "7d" };
 
 export const tabs = ["live", "videos", "clips"] as const;
 export type Tab = (typeof tabs)[number];
@@ -16,12 +21,17 @@ export function categoryPage(
   category: string,
   tab: Tab = "live",
   sort?: string,
-  clips?: ClipView,
+  filters: Filters = noFilters,
+  clips: ClipView = categoryClips,
 ): string {
   const query = new URLSearchParams({ name: categorySlug(category) });
   if (tab !== "live") query.set("tab", tab);
-  if (tab === "clips" && clips) clipViewQuery(query, clips);
-  if (tab === "live" && sort && sort !== "viewers") query.set("sort", sort);
+  if (tab === "clips") clipViewQuery(query, clips, categoryClips);
+  if (tab === "live") {
+    for (const [key, value] of browseQuery(sort === "recent" ? "recent" : "viewers", filters)) {
+      query.set(key, value);
+    }
+  }
   return `/category.html?${query}`;
 }
 

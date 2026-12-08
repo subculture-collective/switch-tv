@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -91,6 +92,7 @@ type Service struct {
 	perIP     *ratelimit.Limiter
 	signInFor *ratelimit.Limiter
 	mailTo    *ratelimit.Limiter
+	nameCheck *ratelimit.Limiter
 	renameBy  *ratelimit.Limiter
 
 	frontRow *frontRow
@@ -136,6 +138,7 @@ func New(db *pgxpool.Pool, cfg Config) (*Service, error) {
 		perIP:     ratelimit.New(2*time.Second, 30),
 		signInFor: ratelimit.New(3*time.Minute, 5),
 		mailTo:    ratelimit.New(10*time.Minute, 3),
+		nameCheck: ratelimit.New(time.Second, 20),
 		renameBy:  ratelimit.New(time.Hour, 3),
 		frontRow:  newFrontRow(cfg.Stage),
 	}, nil
@@ -170,6 +173,15 @@ var errNotFound = errors.New("not found")
 
 func (s *Service) userByEmail(ctx context.Context, email string) (*User, error) {
 	return scanUser(s.db.QueryRow(ctx, "SELECT "+userColumns+" FROM users WHERE lower(email) = lower($1)", email))
+}
+
+// userByLogin finds an account by email address or, when the text has no "@"
+// (names never do), by name. Both match without regard to case.
+func (s *Service) userByLogin(ctx context.Context, login string) (*User, error) {
+	if strings.Contains(login, "@") {
+		return s.userByEmail(ctx, login)
+	}
+	return scanUser(s.db.QueryRow(ctx, "SELECT "+userColumns+" FROM users WHERE lower(name) = lower($1)", login))
 }
 
 func (s *Service) userByID(ctx context.Context, id string) (*User, error) {

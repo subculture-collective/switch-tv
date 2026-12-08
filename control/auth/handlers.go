@@ -42,6 +42,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", health.Handler)
 
 	mux.HandleFunc("POST /api/auth/sign-up", s.signUp)
+	mux.HandleFunc("GET /api/auth/name-available", s.nameAvailable)
 	mux.HandleFunc("POST /api/auth/verify-email", s.verifyEmail)
 	mux.HandleFunc("POST /api/auth/sign-in", s.signIn)
 	mux.HandleFunc("POST /api/auth/sign-out", s.signOut)
@@ -57,6 +58,9 @@ func (s *Service) Handler() http.Handler {
 	mux.Handle("POST /api/me/email", signedIn(s.requestEmailChange))
 	mux.Handle("POST /api/me/email/confirm", signedIn(s.confirmEmailChange))
 	mux.Handle("PUT /api/me/birth-date", signedIn(s.setBirthDate))
+	mux.Handle("GET /api/me/sessions", signedIn(s.listSessions))
+	mux.Handle("DELETE /api/me/sessions", signedIn(s.endOthers))
+	mux.Handle("DELETE /api/me/sessions/{id}", signedIn(s.endSession))
 	mux.Handle("GET /api/chat/token", signedIn(s.chatToken))
 	mux.Handle("GET /api/passkeys", signedIn(s.listPasskeys))
 	mux.Handle("POST /api/passkeys/register/begin", signedIn(s.passkeyRegisterBegin))
@@ -147,6 +151,25 @@ func (s *Service) signUp(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "check your email"})
 }
 
+// nameAvailable says whether a name is free to sign up with. Names are public, so this reveals
+// nothing beyond what a profile page does; it says nothing about email addresses.
+func (s *Service) nameAvailable(w http.ResponseWriter, r *http.Request) {
+	if !s.allow(w, s.nameCheck, s.clientIP(r)) {
+		return
+	}
+	name := r.URL.Query().Get("name")
+	if !namePattern.MatchString(name) {
+		writeError(w, http.StatusBadRequest, "name needs 3 to 25 letters, digits or underscores")
+		return
+	}
+	var taken bool
+	if err := s.db.QueryRow(r.Context(), "SELECT EXISTS (SELECT 1 FROM users WHERE lower(name) = lower($1))", name).Scan(&taken); err != nil {
+		s.internal(w, "name available", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"available": !taken})
+}
+
 func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Token string `json:"token"`
@@ -176,10 +199,10 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	u, err := s.userByEmail(ctx, strings.TrimSpace(req.Email))
+	u, err := s.userByLogin(ctx, strings.TrimSpace(req.Email))
 	if errors.Is(err, errNotFound) {
 		_, _ = s.hasher.verify(req.Password, s.dummyHash)
-		writeError(w, http.StatusUnauthorized, "wrong email address or password")
+		writeError(w, http.StatusUnauthorized, "wrong email, username or password")
 		return
 	}
 	if err != nil {
@@ -192,7 +215,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !match {
-		writeError(w, http.StatusUnauthorized, "wrong email address or password")
+		writeError(w, http.StatusUnauthorized, "wrong email, username or password")
 		return
 	}
 	if !u.EmailVerified {
@@ -263,8 +286,7 @@ func (s *Service) confirmReset(w http.ResponseWriter, r *http.Request) {
 				userID, hash); err != nil {
 				return err
 			}
-			_, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", userID)
-			return err
+			return endOtherSessions(ctx, tx, userID, nil)
 		})
 	}
 	if err != nil {
@@ -415,7 +437,7 @@ func (s *Service) setRole(w http.ResponseWriter, r *http.Request) {
 func (s *Service) signInAs(w http.ResponseWriter, r *http.Request, userID string) {
 	u, err := s.userByID(r.Context(), userID)
 	if err == nil {
-		err = s.startSession(r.Context(), w, userID)
+		err = s.startSession(r.Context(), w, r, userID)
 	}
 	if err != nil {
 		s.internal(w, "start session", err)

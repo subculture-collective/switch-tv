@@ -293,6 +293,17 @@ func TestSignUpVerifySignInSignOut(t *testing.T) {
 	got = c.post("/api/auth/sign-in", map[string]string{"email": "alice@example.com", "password": password})
 	expect(t, "sign in before verifying", got, http.StatusForbidden)
 	second := token(t, e.mail.last(t), "verify")
+	// The same by name: the link goes to the account's address, which the answer does not name.
+	got = c.post("/api/auth/sign-in", map[string]string{"email": "ALICE", "password": password})
+	expect(t, "sign in by name before verifying", got, http.StatusForbidden)
+	if strings.Contains(fmt.Sprint(got.body), "example.com") {
+		t.Fatalf("answer names the address: %v", got.body)
+	}
+	if to := e.mail.last(t).To; to != "Alice@Example.com" {
+		t.Fatalf("new link sent to %q", to)
+	}
+	expect(t, "superseded link", c.post("/api/auth/verify-email", map[string]string{"token": second}), http.StatusBadRequest)
+	second = token(t, e.mail.last(t), "verify")
 	expect(t, "superseded link", c.post("/api/auth/verify-email", map[string]string{"token": first}), http.StatusBadRequest)
 
 	got = c.post("/api/auth/verify-email", map[string]string{"token": second})
@@ -317,6 +328,14 @@ func TestSignUpVerifySignInSignOut(t *testing.T) {
 	expect(t, "wrong password", c.post("/api/auth/sign-in", map[string]string{"email": "alice@example.com", "password": "wrong horse battery"}), http.StatusUnauthorized)
 	unknown := c.post("/api/auth/sign-in", map[string]string{"email": "nobody@example.com", "password": password})
 	expect(t, "unknown email", unknown, http.StatusUnauthorized)
+	byName := c.post("/api/auth/sign-in", map[string]string{"email": "nobody", "password": password})
+	expect(t, "unknown name", byName, http.StatusUnauthorized)
+	if fmt.Sprint(byName.body) != fmt.Sprint(unknown.body) {
+		t.Fatalf("unknown name answers %v, unknown email %v", byName.body, unknown.body)
+	}
+	expect(t, "wrong password by name", c.post("/api/auth/sign-in", map[string]string{"email": "alice", "password": "wrong horse battery"}), http.StatusUnauthorized)
+	got = c.post("/api/auth/sign-in", map[string]string{"email": " Alice ", "password": password})
+	expect(t, "sign in by name", got, http.StatusOK)
 	got = c.post("/api/auth/sign-in", map[string]string{"email": " ALICE@example.com ", "password": password})
 	expect(t, "sign in", got, http.StatusOK)
 	if got.body["email"] != "Alice@Example.com" {
@@ -466,6 +485,30 @@ func TestRoleBoundaries(t *testing.T) {
 	expect(t, "own role", admin.do(http.MethodPut, "/api/admin/users/"+ids["admin"]+"/role", map[string]string{"role": "viewer"}), http.StatusBadRequest)
 	expect(t, "unknown user", admin.do(http.MethodPut, "/api/admin/users/00000000-0000-0000-0000-000000000000/role", map[string]string{"role": "viewer"}), http.StatusNotFound)
 	expect(t, "malformed user id", admin.do(http.MethodPut, "/api/admin/users/x/role", map[string]string{"role": "viewer"}), http.StatusNotFound)
+}
+
+func TestNameAvailable(t *testing.T) {
+	e := newEnv(t)
+	e.signUp(t, "alice")
+	c := e.client(t)
+	for name, want := range map[string]bool{"alice": false, "ALICE": false, "bob_1": true} {
+		got := c.get("/api/auth/name-available?name=" + name)
+		expect(t, "check "+name, got, http.StatusOK)
+		if got.body["available"] != want {
+			t.Fatalf("%s: body = %v", name, got.body)
+		}
+	}
+	expect(t, "bad name", c.get("/api/auth/name-available?name=b%20o"), http.StatusBadRequest)
+	expect(t, "no name", c.get("/api/auth/name-available"), http.StatusBadRequest)
+
+	var limited reply
+	for range 25 {
+		limited = c.get("/api/auth/name-available?name=bob_1")
+	}
+	expect(t, "after a burst", limited, http.StatusTooManyRequests)
+	if limited.header.Get("Retry-After") == "" {
+		t.Fatal("429 without Retry-After")
+	}
 }
 
 func TestSignInIsRateLimited(t *testing.T) {

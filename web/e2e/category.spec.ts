@@ -119,26 +119,34 @@ test("the clips tab lists the category's clips, sorted top or recent within a ti
   const params = () => new URLSearchParams(asked.at(-1));
   expect(params().get("category")).toBe("just-chatting");
   expect(params().has("channel")).toBe(false);
-  expect(params().get("sort")).toBe("recent");
-  expect(params().get("window")).toBe("all");
+  // Without a choice, the tab asks for the top clips of the last 7 days.
+  expect(params().get("sort")).toBe("top");
+  expect(params().get("window")).toBe("7d");
 
   const sort = page.getByRole("navigation", { name: "Sort clips" });
   const from = page.getByRole("navigation", { name: "Clips from" });
-  await sort.getByRole("link", { name: "Top" }).click();
-  await from.getByRole("link", { name: "Last 7 days" }).click();
-  await expect(page).toHaveURL("/category.html?name=just-chatting&tab=clips&sort=top&window=7d");
-  await expect.poll(() => params().get("sort")).toBe("top");
-  expect(params().get("window")).toBe("7d");
-
-  // The choice survives a reload, and back undoes the last step.
-  await page.reload();
   await expect(sort.getByRole("link", { name: "Top" })).toHaveAttribute("aria-current", "true");
   await expect(from.getByRole("link", { name: "Last 7 days" })).toHaveAttribute(
     "aria-current",
     "true",
   );
+  await sort.getByRole("link", { name: "Recent" }).click();
+  await from.getByRole("link", { name: "All time" }).click();
+  await expect(page).toHaveURL(
+    "/category.html?name=just-chatting&tab=clips&sort=recent&window=all",
+  );
+  await expect.poll(() => params().get("sort")).toBe("recent");
+  expect(params().get("window")).toBe("all");
+
+  // An explicit choice survives a reload, and back undoes the last step.
+  await page.reload();
+  await expect(sort.getByRole("link", { name: "Recent" })).toHaveAttribute("aria-current", "true");
+  await expect(from.getByRole("link", { name: "All time" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   await page.goBack();
-  await expect(page).toHaveURL("/category.html?name=just-chatting&tab=clips&sort=top");
+  await expect(page).toHaveURL("/category.html?name=just-chatting&tab=clips&sort=recent");
 });
 
 test("a category with no live channel says so", async ({ page }) => {
@@ -172,4 +180,34 @@ test("a category in the search results links to its page", async ({ page }) => {
   await page.goto("/search.html?q=ch&tab=categories");
   await page.getByRole("link", { name: "Chess" }).click();
   await expect(page).toHaveURL("/category.html?name=chess");
+});
+
+test("the live tab filters by language and tag, kept in the URL with the sort", async ({
+  page,
+}) => {
+  const live = [
+    { name: "Ann", broadcast: "ann.hang", viewers: 4, language: "en", tags: ["PB"] },
+    { name: "Ben", broadcast: "ben.hang", viewers: 3, language: "de", tags: ["race"] },
+  ].map((c) => ({
+    ...c,
+    started_at: "2026-12-08T10:00:00Z",
+    title: "",
+    category: "Chess",
+    mature: false,
+  }));
+  await page.route("**/api/directory", (route) => route.fulfill({ json: { channels: live } }));
+  await page.goto("/category.html?name=chess");
+  const names = page.locator(".cards .card .channel");
+  await expect(names).toHaveText(["Ann", "Ben"]);
+  await page.getByLabel("Language").selectOption("de");
+  await expect(page).toHaveURL("/category.html?name=chess&lang=de");
+  await expect(names).toHaveText(["Ben"]);
+  // The sort link keeps the filter.
+  await page.getByRole("link", { name: "Recent" }).click();
+  await expect(page).toHaveURL("/category.html?name=chess&sort=recent&lang=de");
+  await page.goto("/category.html?name=chess&tag=pb");
+  await expect(page.getByRole("combobox", { name: /^Tag/ })).toHaveValue("pb");
+  await expect(names).toHaveText(["Ann"]);
+  await page.goto("/category.html?name=chess&tag=nope");
+  await expect(page.getByText("No live channel in Chess matches the filters.")).toBeVisible();
 });
