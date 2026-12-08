@@ -2,6 +2,7 @@
 // and tags, live viewers, how long it has been live and the player's status, then the front row,
 // clipping and sharing.
 import { type ReactNode, useEffect, useState } from "react";
+import { channelPage } from "../../channel.ts";
 import { type ChannelInfo, languageName } from "../../channel-info.ts";
 import { formatDuration, type Recording } from "../../past.ts";
 import { viewers } from "./ChannelRail.tsx";

@@ -159,6 +159,12 @@ never route it through the public proxy.
 `/directory.html` lists the channels that are live, with approximate viewer
 counts, and asks again every 2 s. Neither endpoint needs a session.
 
+A channel's page is `/channel.html?name=<channel>&tab=<tab>`, where the channel is the
+broadcast name without `.hang` (`alice` for `alice.hang`) and the tab is `home` (the
+default, left out of the address), `videos`, `clips` or `about`. Channel names in the
+directory and on the watch page link to it. It uses `/api/directory`, `/api/vods` and
+`/api/clips`; follower counts are not served yet, so it shows a dash.
+
 | Method and path | Body | Result |
 |---|---|---|
 | `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, and the stream's `title`, `category`, `tags`, `language` and `mature` from [Channel info](#channel-info) (empty when unset), most watched first; 503 if the relay or database cannot be asked |

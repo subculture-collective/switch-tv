@@ -28,7 +28,11 @@ test("lists a channel while it is live, with its viewers", async ({ context, pag
   // Two players watching, then one.
   const first = await context.newPage();
   await first.goto("/directory.html");
+  // The name opens the channel's page, which is live with its viewers and links to the player.
   await first.getByRole("link", { name: listed.owner }).click();
+  await expect(first).toHaveURL(`/channel.html?name=${listed.name.replace(/\.hang$/, "")}`);
+  await expect(first.getByTestId("channel-live")).toContainText("LIVE");
+  await first.getByRole("link", { name: "Watch live" }).click();
   await expect(first).toHaveURL(`/?broadcast=${listed.name}`);
   await expect(first.locator("#status")).toHaveText(/s behind live/, { timeout: 20_000 });
   await expect(entry).toContainText(/\b1 viewer\b/, { timeout: 5_000 });

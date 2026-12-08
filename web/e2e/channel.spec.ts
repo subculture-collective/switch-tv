@@ -1,0 +1,133 @@
+// The channel page (#247): live status, tabs that keep their place in the URL, links to it from
+// the watch page and the directory, and a phone width with no sideways scroll. The directory,
+// recordings and clips are answered by the test, so no stream is needed.
+import { expect, type Page, test } from "@playwright/test";
+
+const page0 = "/channel.html?name=alice";
+
+async function answer(page: Page, live: boolean): Promise<void> {
+  await page.route("**/api/directory", (route) =>
+    route.fulfill({
+      json: {
+        channels: live ? [{ name: "Alice", broadcast: "alice.hang", viewers: 3 }] : [],
+      },
+    }),
+  );
+  await page.route("**/api/vods?*", (route) =>
+    route.fulfill({
+      json: {
+        recordings: [
+          { id: "r1", started_at: "2026-12-01T10:00:00Z", duration_ms: 65_000, playlist: "" },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/clips?*", (route) =>
+    route.fulfill({
+      json: {
+        clips: [
+          {
+            id: "c1",
+            broadcast: "alice.hang",
+            recording: "r1",
+            by: "Bob",
+            started_at: null,
+            duration_ms: 20_000,
+            created_at: "2026-12-02T10:00:00Z",
+            playlist: "",
+            page: "/clip.html?id=c1",
+          },
+        ],
+      },
+    }),
+  );
+}
+
+test("shows LIVE and the viewer count while the channel is live", async ({ page }) => {
+  await answer(page, true);
+  await page.goto(page0);
+  await expect(page.getByRole("heading", { level: 1, name: "Alice" })).toBeVisible();
+  await expect(page.getByTestId("channel-live")).toHaveText(/LIVE · 3 viewers/);
+  await expect(page.getByRole("link", { name: "Watch live" })).toHaveAttribute(
+    "href",
+    "/?broadcast=alice.hang",
+  );
+  await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Notifications/ })).toBeDisabled();
+});
+
+test("shows Offline when the channel is not live", async ({ page }) => {
+  await answer(page, false);
+  await page.goto(page0);
+  await expect(page.getByTestId("channel-live")).toHaveCount(0);
+  await expect(page.locator(".channel-meta")).toContainText("Offline");
+  await expect(page.getByRole("link", { name: "Watch live" })).toHaveCount(0);
+});
+
+test("each tab has its own address and survives a reload", async ({ page }) => {
+  await answer(page, false);
+  await page.goto(page0);
+  const tabs = page.getByRole("navigation", { name: "Channel" });
+  await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+
+  await tabs.getByRole("link", { name: "Videos" }).click();
+  await expect(page).toHaveURL("/channel.html?name=alice&tab=videos");
+  await expect(page.locator(".channel-list a")).toBeVisible();
+  await expect(page.getByText("1:05")).toBeVisible();
+
+  await tabs.getByRole("link", { name: "Clips" }).click();
+  await expect(page).toHaveURL("/channel.html?name=alice&tab=clips");
+  await expect(page.getByRole("link", { name: /Clip by Bob/ })).toHaveAttribute(
+    "href",
+    "/clip.html?id=c1",
+  );
+
+  await tabs.getByRole("link", { name: "About" }).click();
+  await expect(page).toHaveURL("/channel.html?name=alice&tab=about");
+
+  await page.reload();
+  await expect(tabs.getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Clips" })).not.toHaveAttribute("aria-current");
+
+  await page.goBack();
+  await expect(tabs.getByRole("link", { name: "Clips" })).toHaveAttribute("aria-current", "page");
+
+  // Straight to a tab, and a tab that does not exist falls back to home.
+  await page.goto("/channel.html?name=alice&tab=clips");
+  await expect(tabs.getByRole("link", { name: "Clips" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/channel.html?name=alice&tab=nope");
+  await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+});
+
+test("the watch page and the directory link to the channel page", async ({ page }) => {
+  await answer(page, true);
+  await page.goto("/directory.html");
+  await page.getByRole("link", { name: "Alice" }).click();
+  await expect(page).toHaveURL(page0);
+
+  await page.goto("/?broadcast=alice.hang");
+  await page.getByRole("region", { name: "Channel" }).getByRole("link", { name: "Alice" }).click();
+  await expect(page).toHaveURL(page0);
+});
+
+test("fits a phone without sideways scroll", async ({ page }) => {
+  await answer(page, true);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(page0);
+  await expect(page.getByTestId("channel-live")).toBeVisible();
+  for (const tab of ["Videos", "Clips", "About", "Home"]) {
+    await page
+      .getByRole("navigation", { name: "Channel" })
+      .getByRole("link", { name: tab })
+      .click();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+});
+
+test("without a channel name it points to the directory", async ({ page }) => {
+  await page.goto("/channel.html");
+  await expect(page.getByRole("link", { name: "See who is live." })).toBeVisible();
+});

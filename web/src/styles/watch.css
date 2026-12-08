@@ -328,6 +328,15 @@
   margin: 2px 0 2px;
   font-size: 22px;
 }
+
+.channel-who h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+.channel-who h1 a:hover {
+  text-decoration: underline;
+}
+
 .channel-what,
 .channel-title {
   margin: 0;
