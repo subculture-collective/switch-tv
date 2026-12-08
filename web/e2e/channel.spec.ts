@@ -154,6 +154,69 @@ test("the videos tab shows date, length, category and views, sorted recent or po
   await expect(sort.getByRole("link", { name: "Popular" })).toHaveAttribute("aria-current", "true");
 });
 
+test("the clips tab sorts top or recent within a time window, and each clip opens its page", async ({
+  page,
+}) => {
+  await answer(page, false);
+  const asked: string[] = [];
+  await page.route("**/api/clips?*", (route) => {
+    asked.push(new URL(route.request().url()).search);
+    route.fulfill({
+      json: {
+        clips: [
+          {
+            id: "c9",
+            broadcast: "alice.hang",
+            recording: "r1",
+            by: "Bob",
+            title: "The save",
+            started_at: null,
+            duration_ms: 20_000,
+            created_at: "2026-12-02T10:00:00Z",
+            playlist: "",
+            page: "/clip.html?id=c9",
+            views: 5,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/channel.html?name=alice&tab=clips");
+  const sort = page.getByRole("navigation", { name: "Sort clips" });
+  const from = page.getByRole("navigation", { name: "Clips from" });
+  await expect(page.getByRole("link", { name: /The save/ })).toHaveAttribute(
+    "href",
+    "/clip.html?id=c9",
+  );
+  await expect(sort.getByRole("link", { name: "Recent" })).toHaveAttribute("aria-current", "true");
+  await expect(from.getByRole("link", { name: "All time" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(asked.at(-1)).toContain("sort=recent");
+  expect(asked.at(-1)).toContain("window=all");
+
+  await sort.getByRole("link", { name: "Top" }).click();
+  await from.getByRole("link", { name: "Last 7 days" }).click();
+  await expect(page).toHaveURL("/channel.html?name=alice&tab=clips&sort=top&window=7d");
+  await expect.poll(() => asked.at(-1)).toContain("sort=top");
+  expect(asked.at(-1)).toContain("window=7d");
+
+  // The choice survives a reload, and back undoes the last step.
+  await page.reload();
+  await expect(sort.getByRole("link", { name: "Top" })).toHaveAttribute("aria-current", "true");
+  await expect(from.getByRole("link", { name: "Last 7 days" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.goBack();
+  await expect(page).toHaveURL("/channel.html?name=alice&tab=clips&sort=top");
+  await expect(from.getByRole("link", { name: "All time" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+});
+
 test("the watch page no longer lists past broadcasts", async ({ page }) => {
   await answer(page, true);
   await page.goto("/?broadcast=alice.hang");

@@ -4,6 +4,11 @@
 export const tabs = ["home", "videos", "clips", "about"] as const;
 export type Tab = (typeof tabs)[number];
 export type VideoSort = "recent" | "popular";
+export type ClipSort = "recent" | "top";
+export const clipWindows = ["all", "24h", "7d", "30d"] as const;
+export type ClipWindow = (typeof clipWindows)[number];
+/** How the clips tab lists clips; the default is recent, of all time. */
+export type ClipView = { sort: ClipSort; window: ClipWindow };
 
 /** The channel name of a broadcast: `alice.hang` is `alice`. */
 export function channelOf(broadcast: string): string {
@@ -23,20 +28,32 @@ export function channelPage(
   broadcast: string,
   tab: Tab = "home",
   sort: VideoSort = "recent",
+  clips: ClipView = { sort: "recent", window: "all" },
 ): string {
   const query = new URLSearchParams({ name: channelOf(broadcast) });
   if (tab !== "home") query.set("tab", tab);
   if (tab === "videos" && sort === "popular") query.set("sort", sort);
+  if (tab === "clips" && clips.sort === "top") query.set("sort", clips.sort);
+  if (tab === "clips" && clips.window !== "all") query.set("window", clips.window);
   return `/channel.html?${query}`;
 }
 
 /** Reads the channel, tab and video sort from a query string; unknown ones are home and recent. */
-export function parseChannelQuery(search: string): { name: string; tab: Tab; sort: VideoSort } {
+export function parseChannelQuery(search: string): {
+  name: string;
+  tab: Tab;
+  sort: VideoSort;
+  clips: ClipView;
+} {
   const query = new URLSearchParams(search);
   const tab = query.get("tab");
   return {
     name: (query.get("name") ?? "").trim(),
     tab: (tabs as readonly string[]).includes(tab ?? "") ? (tab as Tab) : "home",
     sort: query.get("sort") === "popular" ? "popular" : "recent",
+    clips: {
+      sort: query.get("sort") === "top" ? "top" : "recent",
+      window: clipWindows.find((id) => id === query.get("window")) ?? "all",
+    },
   };
 }
