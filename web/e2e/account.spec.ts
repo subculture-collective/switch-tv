@@ -218,6 +218,7 @@ test("sign-up checks the name while typing and still handles a taken name on sub
   // A name taken in the meantime is still refused on submit.
   await signUp.getByLabel("Email").fill("someone@example.com");
   await signUp.getByLabel("Password").fill("correct horse battery");
+  await signUp.getByLabel("Date of birth").fill("1990-05-05");
   await signUp.getByRole("button", { name: "Sign up" }).click();
   await expect(signUp.getByRole("alert")).toHaveText("that name is taken");
 });
