@@ -79,12 +79,12 @@ test("viewers report a channel and a past broadcast, and moderators read the rep
   await expect(reports.nth(1)).toContainText(
     `${viewer} reported channel ${streamer}: Spam or scam selling followers`,
   );
+
+  await reportAClip(alice);
 });
 
-test("a viewer reports a clip from its page, and a hidden clip shows as missing", async ({
-  browser,
-}) => {
-  const viewer = await account(browser, `clipview_${unique()}`);
+// Sign-ups are rate limited, so this reuses a viewer who is already signed in.
+async function reportAClip(viewer: Page): Promise<void> {
   const id = "abcdefghijkl";
   const clip = {
     id,
@@ -131,4 +131,4 @@ test("a viewer reports a clip from its page, and a hidden clip shows as missing"
   await viewer.reload();
   await expect(viewer.getByText("no such clip")).toBeVisible();
   await expect(viewer.getByRole("button", { name: "More about this clip" })).toHaveCount(0);
-});
+}
