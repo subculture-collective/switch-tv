@@ -42,6 +42,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", health.Handler)
 
 	mux.HandleFunc("POST /api/auth/sign-up", s.signUp)
+	mux.HandleFunc("GET /api/auth/name-available", s.nameAvailable)
 	mux.HandleFunc("POST /api/auth/verify-email", s.verifyEmail)
 	mux.HandleFunc("POST /api/auth/sign-in", s.signIn)
 	mux.HandleFunc("POST /api/auth/sign-out", s.signOut)
@@ -137,6 +138,25 @@ func (s *Service) signUp(w http.ResponseWriter, r *http.Request) {
 	}
 	// The same answer whether or not the address had an account.
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "check your email"})
+}
+
+// nameAvailable says whether a name is free to sign up with. Names are public, so this reveals
+// nothing beyond what a profile page does; it says nothing about email addresses.
+func (s *Service) nameAvailable(w http.ResponseWriter, r *http.Request) {
+	if !s.allow(w, s.nameCheck, s.clientIP(r)) {
+		return
+	}
+	name := r.URL.Query().Get("name")
+	if !namePattern.MatchString(name) {
+		writeError(w, http.StatusBadRequest, "name needs 3 to 25 letters, digits or underscores")
+		return
+	}
+	var taken bool
+	if err := s.db.QueryRow(r.Context(), "SELECT EXISTS (SELECT 1 FROM users WHERE lower(name) = lower($1))", name).Scan(&taken); err != nil {
+		s.internal(w, "name available", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"available": !taken})
 }
 
 func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {

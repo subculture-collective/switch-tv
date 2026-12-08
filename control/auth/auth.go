@@ -91,6 +91,7 @@ type Service struct {
 	perIP     *ratelimit.Limiter
 	signInFor *ratelimit.Limiter
 	mailTo    *ratelimit.Limiter
+	nameCheck *ratelimit.Limiter
 
 	frontRow *frontRow
 }
@@ -135,6 +136,7 @@ func New(db *pgxpool.Pool, cfg Config) (*Service, error) {
 		perIP:     ratelimit.New(2*time.Second, 30),
 		signInFor: ratelimit.New(3*time.Minute, 5),
 		mailTo:    ratelimit.New(10*time.Minute, 3),
+		nameCheck: ratelimit.New(time.Second, 20),
 		frontRow:  newFrontRow(cfg.Stage),
 	}, nil
 }

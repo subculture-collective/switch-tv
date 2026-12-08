@@ -468,6 +468,30 @@ func TestRoleBoundaries(t *testing.T) {
 	expect(t, "malformed user id", admin.do(http.MethodPut, "/api/admin/users/x/role", map[string]string{"role": "viewer"}), http.StatusNotFound)
 }
 
+func TestNameAvailable(t *testing.T) {
+	e := newEnv(t)
+	e.signUp(t, "alice")
+	c := e.client(t)
+	for name, want := range map[string]bool{"alice": false, "ALICE": false, "bob_1": true} {
+		got := c.get("/api/auth/name-available?name=" + name)
+		expect(t, "check "+name, got, http.StatusOK)
+		if got.body["available"] != want {
+			t.Fatalf("%s: body = %v", name, got.body)
+		}
+	}
+	expect(t, "bad name", c.get("/api/auth/name-available?name=b%20o"), http.StatusBadRequest)
+	expect(t, "no name", c.get("/api/auth/name-available"), http.StatusBadRequest)
+
+	var limited reply
+	for range 25 {
+		limited = c.get("/api/auth/name-available?name=bob_1")
+	}
+	expect(t, "after a burst", limited, http.StatusTooManyRequests)
+	if limited.header.Get("Retry-After") == "" {
+		t.Fatal("429 without Retry-After")
+	}
+}
+
 func TestSignInIsRateLimited(t *testing.T) {
 	e := newEnv(t)
 	e.signUp(t, "alice")
