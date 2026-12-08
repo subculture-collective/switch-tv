@@ -48,6 +48,28 @@ channels are listed on <http://localhost:5180/directory.html>.
   a signed-in user and are discoverable, so signing in with one needs no email
   address. Users can list and remove their passkeys. The relying party ID is the
   host name of `PUBLIC_URL`.
+- **Two-factor** (authenticator app, RFC 6238 TOTP: SHA-1, 6 digits, 30-second
+  steps) is turned on from the account page: the current password makes a new
+  secret, shown as a QR code and an `otpauth://` URI, and a code from the app
+  confirms it. Turning it on ends every other session and shows 10 single-use
+  backup codes once. After that a correct password (or a password reset link)
+  gets a challenge, not a session: `POST /api/auth/sign-in/two-factor` with a code
+  from the app or a backup code finishes the sign-in. Passkey sign-in skips the
+  code. A password reset does not turn two-factor off.
+  - The secret is sealed with AES-256-GCM under `TWO_FACTOR_KEY`, bound to the
+    user ID; without the key two-factor cannot be turned on, and accounts that
+    have it can sign in only with a backup code. Backup codes have 80 random
+    bits and only their SHA-256 is stored; a used one is deleted.
+  - A code is accepted one step either side of now, and each step only once
+    (`last_step`), so an overheard code cannot be replayed.
+  - A challenge lasts 5 minutes, works once and takes 3 wrong codes. Codes are
+    also limited per account: 5, then one every 2 minutes, across sign-in and
+    the account page.
+  - Turning it off needs the password and a code; new backup codes need a code.
+    Someone who lost both the app and the codes is helped by an operator, after
+    checking who is asking: `controld disable-two-factor EMAIL`.
+  - Codes and secrets are never logged; turning two-factor on or off is logged
+    with the user ID.
 - **Links** put their token in the URL fragment (`/account.html#verify=…`), which
   browsers do not send to servers, so the token stays out of proxy logs.
 
@@ -56,8 +78,8 @@ channels are listed on <http://localhost:5180/directory.html>.
 - A session is a random 256-bit token in the cookie `__Host-session`: `Secure`,
   `HttpOnly`, `SameSite=Lax`, `Path=/`. Postgres stores only its SHA-256.
 - Sessions last 14 days (`SESSION_TTL`) from sign-in and are not extended. Signing
-  out deletes the session on the server. Expired sessions, links and passkey
-  challenges are pruned hourly.
+  out deletes the session on the server. Expired sessions, links, and passkey and
+  two-factor challenges are pruned hourly.
 - Cross-site request forgery: Go's `http.CrossOriginProtection` refuses requests
   that change state when `Sec-Fetch-Site` or `Origin` shows another origin, and
   request bodies must be `application/json`, which HTML forms cannot send. The
@@ -104,14 +126,20 @@ All bodies are JSON. Errors are `{"error": "…"}`.
 |---|---|---|
 | `POST /api/auth/sign-up` | `email`, `name`, `password`, `birth_date` (YYYY-MM-DD) | 202; sends a link; 400 under 13 |
 | `POST /api/auth/verify-email` | `token` | 200 user, signed in |
-| `POST /api/auth/sign-in` | `email`, `password` | 200 user, signed in; 401; 403 if unconfirmed |
+| `POST /api/auth/sign-in` | `email`, `password` | 200 user, signed in; 202 `two_factor_required`, `challenge` when two-factor is on; 401; 403 if unconfirmed |
+| `POST /api/auth/sign-in/two-factor` | `challenge`, `code` (app or backup code) | 200 user, signed in; 401 wrong code; 400 expired or used challenge; 429 |
 | `POST /api/auth/sign-out` | | 204 |
 | `POST /api/auth/password-reset` | `email` | 202; sends a link if the account exists |
-| `POST /api/auth/password-reset/confirm` | `token`, `password` | 200 user, signed in |
+| `POST /api/auth/password-reset/confirm` | `token`, `password` | 200 user, signed in; 202 challenge as sign-in when two-factor is on |
 | `POST /api/auth/passkey/begin` | | `challenge_id`, `options` for `navigator.credentials.get` |
 | `POST /api/auth/passkey/finish` | `challenge_id`, `credential` | 200 user, signed in |
 | `GET /api/me` | | the signed-in user |
 | `PUT /api/me/birth-date` | `birth_date` | 200 user; 400 under 13; 409 if already set. The date is never returned, only `needs_birth_date` |
+| `GET /api/me/two-factor` | | `available` (the server has `TWO_FACTOR_KEY`), `enabled`, `backup_codes_left` |
+| `POST /api/me/two-factor/setup` | `password` | 200 `secret` (base32), `uri`, `qr` (PNG data URL); 409 if on; 503 without `TWO_FACTOR_KEY` |
+| `POST /api/me/two-factor/confirm` | `code` | 200 `backup_codes`; two-factor is on and other sessions end |
+| `POST /api/me/two-factor/backup-codes` | `code` | 200 `backup_codes`, replacing the old ones |
+| `POST /api/me/two-factor/disable` | `password`, `code` | 204 |
 | `GET /api/chat/token` | | `token`, `name`, `expires_at`; 503 without `CHAT_TOKEN_SECRET` |
 | `GET /api/passkeys` | | `passkeys` |
 | `POST /api/passkeys/register/begin` | | `challenge_id`, `options` for `navigator.credentials.create` |
@@ -673,6 +701,7 @@ reason, the note and when.
 | `VIEWER_HEARTBEAT` | How often players report that they are watching; a Go duration of 1s or more | `30s` |
 | `SESSION_TTL` | Session lifetime, a Go duration | `336h` |
 | `CHAT_TOKEN_SECRET` | Signs chat tokens; at least 32 bytes, shared with the chat gateways | no chat tokens (`make control` makes one) |
+| `TWO_FACTOR_KEY` | Seals authenticator-app secrets: 32 bytes as 64 hex characters, such as `od -An -tx1 -N32 /dev/urandom \| tr -d ' \n'`. Changing it makes enrolled authenticator apps stop working (backup codes still do) | two-factor cannot be turned on |
 | `TRUST_PROXY` | Rate-limit by the last `X-Forwarded-For` entry; set only behind a proxy that appends it | `false` |
 | `BREVO_API_KEY` | Sends email through Brevo's transactional API | |
 | `MAIL_FROM`, `MAIL_FROM_NAME` | Sender; must be verified in Brevo | `info@subcult.tv`, `switch-tv` |

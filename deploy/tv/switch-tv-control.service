@@ -23,7 +23,7 @@ Environment=MAIL_DIR=/var/lib/switch-tv-control/mail
 StateDirectory=switch-tv-control
 StateDirectoryMode=0700
 LoadCredential=signing.jwk:/etc/switch-tv/relay-auth/signing.jwk
-# CHAT_TOKEN_SECRET, LIVEKIT_API_SECRET and DIRECTORY_RELAY_URL with its token.
+# CHAT_TOKEN_SECRET, TWO_FACTOR_KEY, LIVEKIT_API_SECRET and DIRECTORY_RELAY_URL with its token.
 EnvironmentFile=/etc/switch-tv/control/control.env
 # The bucket of past broadcasts. TODO for the owner: a read-only R2 token (README.md).
 EnvironmentFile=/etc/switch-tv/recorder/r2.env

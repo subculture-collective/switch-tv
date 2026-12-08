@@ -14,6 +14,7 @@
 #                     http://localhost:<port>                 default 5180
 #   CHAT_TOKEN_SECRET signs chat tokens; must match the gateway's
 #                                    default from scripts/chat-secret.sh
+#   TWO_FACTOR_KEY    seals two-factor secrets  default from scripts/two-factor-key.sh
 #   DIRECTORY_RELAY_URL  relay the directory reads live channels from
 #                                            default http://127.0.0.1:4480
 #   VIEWER_HEARTBEAT  how often players report they are watching  default 30s
@@ -84,6 +85,7 @@ DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$db_port/postgres?sslmode=d
   PUBLIC_URL="http://localhost:$web_port" \
   MAIL_DIR="$mail_dir" \
   CHAT_TOKEN_SECRET="${CHAT_TOKEN_SECRET:-$("$root/scripts/chat-secret.sh")}" \
+  TWO_FACTOR_KEY="${TWO_FACTOR_KEY:-$("$root/scripts/two-factor-key.sh")}" \
   LIVEKIT_URL="${LIVEKIT_URL:-ws://127.0.0.1:4473}" \
   LIVEKIT_API_KEY="${LIVEKIT_API_KEY:-devkey}" \
   LIVEKIT_API_SECRET="${LIVEKIT_API_SECRET:-$("$root/scripts/stage-secret.sh")}" \

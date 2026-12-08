@@ -1,29 +1,46 @@
 // The forms of a signed-out visitor: sign in with a password or a passkey, sign up, ask for a
-// reset link, and choose a new password from one.
+// reset link, choose a new password from one, and enter a two-factor code after a password.
 
 import { useEffect, useState } from "react";
-import { api, type Challenge, fields, type User } from "../account-api.ts";
+import {
+  api,
+  type Challenge,
+  fields,
+  needsSecondFactor,
+  type SignInReply,
+  type User,
+} from "../account-api.ts";
 import { today } from "../today.ts";
 import { FormError, useAttempt } from "./useAttempt.tsx";
 
 interface Props {
   onSignedIn: (user: User) => void;
+  // A password was right, and the account also needs a two-factor code.
+  onChallenge: (challenge: string) => void;
 }
 
 export function SignedOutForms({
   onSignedIn,
+  onChallenge,
   onStatus,
 }: Props & { onStatus: (status: string) => void }) {
   return (
     <>
-      <SignIn onSignedIn={onSignedIn} />
+      <SignIn onSignedIn={onSignedIn} onChallenge={onChallenge} />
       <SignUp onStatus={onStatus} />
       <ResetRequest onStatus={onStatus} />
     </>
   );
 }
 
-function SignIn({ onSignedIn }: Props) {
+/** Signs in, or asks for the second factor when the reply is a challenge. */
+function proceed(reply: SignInReply, { onSignedIn, onChallenge }: Props) {
+  if (needsSecondFactor(reply)) onChallenge(reply.challenge);
+  else onSignedIn(reply);
+}
+
+function SignIn(props: Props) {
+  const { onSignedIn } = props;
   const [error, attempt] = useAttempt();
 
   const passkey = () =>
@@ -51,7 +68,9 @@ function SignIn({ onSignedIn }: Props) {
       onSubmit={(event) => {
         event.preventDefault();
         const body = fields(event.currentTarget);
-        void attempt(async () => onSignedIn(await api<User>("POST", "/api/auth/sign-in", body)));
+        void attempt(async () =>
+          proceed(await api<SignInReply>("POST", "/api/auth/sign-in", body), props),
+        );
       }}
     >
       <h2 id="sign-in-title">Sign in</h2>
@@ -201,7 +220,7 @@ function ResetRequest({ onStatus }: { onStatus: (status: string) => void }) {
 }
 
 /** Opened from the emailed link, whose token is in the address bar's fragment. */
-export function ResetForm({ onSignedIn }: Props) {
+export function ResetForm(props: Props) {
   const [error, attempt] = useAttempt();
   return (
     <form
@@ -212,12 +231,13 @@ export function ResetForm({ onSignedIn }: Props) {
         const token = new URLSearchParams(location.hash.slice(1)).get("reset");
         const body = fields(event.currentTarget);
         void attempt(async () => {
-          const user = await api<User>("POST", "/api/auth/password-reset/confirm", {
+          const reply = await api<SignInReply>("POST", "/api/auth/password-reset/confirm", {
             token,
             ...body,
           });
           history.replaceState(null, "", location.pathname);
-          onSignedIn(user);
+          // A reset does not turn off two-factor: an account with it still needs a code.
+          proceed(reply, props);
         });
       }}
     >
@@ -236,6 +256,55 @@ export function ResetForm({ onSignedIn }: Props) {
       <div className="actions">
         <button className="btn fill" type="submit">
           Set password
+        </button>
+      </div>
+      <FormError message={error} />
+    </form>
+  );
+}
+
+/** The second step of a password sign-in on an account with two-factor. */
+export function SecondFactorForm({
+  challenge,
+  onSignedIn,
+  onCancel,
+}: {
+  challenge: string;
+  onSignedIn: (user: User) => void;
+  onCancel: () => void;
+}) {
+  const [error, attempt] = useAttempt();
+  return (
+    <form
+      className="panel"
+      aria-labelledby="second-factor-title"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const { code } = fields(event.currentTarget);
+        void attempt(async () =>
+          onSignedIn(await api<User>("POST", "/api/auth/sign-in/two-factor", { challenge, code })),
+        );
+      }}
+    >
+      <h2 id="second-factor-title">Two-factor code</h2>
+      <p>Enter the 6-digit code from your authenticator app, or one of your backup codes.</p>
+      <label>
+        Code{" "}
+        <input
+          name="code"
+          autoComplete="one-time-code"
+          autoCapitalize="off"
+          spellCheck={false}
+          maxLength={24}
+          required
+        />
+      </label>
+      <div className="actions">
+        <button className="btn fill" type="submit">
+          Sign in
+        </button>
+        <button className="btn" type="button" onClick={onCancel}>
+          Back
         </button>
       </div>
       <FormError message={error} />

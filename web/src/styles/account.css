@@ -58,6 +58,24 @@
   border-bottom: 1px solid var(--rule);
   overflow-wrap: anywhere;
 }
+/* Authenticator apps read a QR code best as dark on light, with a quiet margin, in any theme. */
+.qr {
+  display: block;
+  width: 216px;
+  height: auto;
+  padding: 16px;
+  background: #fff;
+  image-rendering: pixelated;
+}
+.backup-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 400 14px var(--mono);
+}
 .emotes {
   margin: 0;
   padding: 0;

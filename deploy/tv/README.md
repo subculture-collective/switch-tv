@@ -61,8 +61,9 @@ Made on the host by `install.sh`, root-only (600), never printed:
 |---|---|
 | `/etc/switch-tv/chat/token-secret` | The chat token secret |
 | `/etc/switch-tv/chat/gateway.env` | The same secret, for Centrifugo |
-| `/etc/switch-tv/control/control.env` | The chat secret, LiveKit's API secret (copied from `/etc/switch-tv/stage/keys.yaml`), and the relay URL the directory reads, with a token that may watch every broadcast for a year; each run signs a new one |
+| `/etc/switch-tv/control/control.env` | The chat secret, the two-factor key, LiveKit's API secret (copied from `/etc/switch-tv/stage/keys.yaml`), and the relay URL the directory reads, with a token that may watch every broadcast for a year; each run signs a new one |
 | `/etc/switch-tv/control/grafana-db-password` | The password of `switchtv_grafana` |
+| `/etc/switch-tv/control/two-factor-key` | `TWO_FACTOR_KEY`, which seals two-factor secrets in the database. Keep it and back it up apart from database backups: a new key stops every enrolled authenticator app (backup codes still work) |
 | `/etc/switch-tv/probe-*.env` | The probe's relay tokens ([deploy/probe](../probe/install.sh)) |
 
 Email goes to files in `/var/lib/switch-tv-control/mail` until `/etc/switch-tv/control/mail.env` (root, 600) sets `BREVO_API_KEY`; then controld sends through Brevo. Viewers cannot confirm their address before that, so create it before the show and restart `switch-tv-control`. The sender must be one Brevo has verified: the default, `info@subcult.tv`, is not, so Kvant's file also sets `MAIL_FROM=noreply@subcult.tv`.
