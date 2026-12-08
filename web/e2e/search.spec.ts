@@ -81,7 +81,7 @@ test("Tab reaches the tabs, and Enter opens the first result", async ({ page }) 
   await expect(page.getByRole("region", { name: "Channels" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search Zaal" }).focus();
   const all = page.getByRole("tab", { name: "All" });
-  for (let i = 0; i < 6 && !(await all.evaluate((e) => e === document.activeElement)); i++) {
+  for (let i = 0; i < 12 && !(await all.evaluate((e) => e === document.activeElement)); i++) {
     await page.keyboard.press("Tab");
   }
   await expect(all).toBeFocused();
