@@ -95,6 +95,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	recordings.WithStats(db)
 	clips := vod.NewClips(recordings, db, func(r *http.Request) (string, error) {
 		u, err := service.SessionUser(r)
 		if u == nil {

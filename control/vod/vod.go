@@ -104,6 +104,10 @@ type Recording struct {
 	// offers only on request. Its playlist grows and has no ENDLIST until the
 	// stream ends; DurationMS is how much is stored so far.
 	Live bool `json:"live,omitempty"`
+	// Views is how many times the finished recording was played (0 without
+	// stats), and Category the stream's category when the list first saw it.
+	Views    int    `json:"views"`
+	Category string `json:"category,omitempty"`
 }
 
 // Handler serves /api/vods.
@@ -113,6 +117,7 @@ type Handler struct {
 	clientIP func(*http.Request) string
 	limit    *ratelimit.Limiter
 	now      func() time.Time
+	stats    *recordingStats
 
 	mu    sync.Mutex
 	cache map[string]cached
@@ -229,6 +234,20 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			Playlist:   fmt.Sprintf("/api/vods/%s/%s/index.m3u8", broadcast, id),
 			Live:       live,
 		})
+	}
+	if h.stats != nil && len(found) > 0 {
+		ids := make([]string, len(found))
+		for i, recording := range found {
+			ids[i] = recording.ID
+		}
+		stats, err := h.stats.seen(r.Context(), broadcast, ids)
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		for i, recording := range found {
+			found[i].Views, found[i].Category = stats[recording.ID].views, stats[recording.ID].category
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -533,6 +552,12 @@ func (h *Handler) multivariant(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	// A recording in progress is watched live or rewound, not counted.
+	if h.stats != nil && !source.live {
+		if err := h.stats.view(ctx, broadcast, recording); err != nil {
+			log.Printf("vod: count a view of %s/%s: %v", broadcast, recording, err)
+		}
 	}
 	names, err := h.folders(ctx, h.prefix+broadcast+"/"+recording+"/")
 	if err != nil {
