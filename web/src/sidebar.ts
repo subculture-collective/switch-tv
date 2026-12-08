@@ -1,4 +1,4 @@
-// The left sidebar's links. Browse has no page of its own yet (#237), so it opens the directory.
+// The left sidebar's links. Browse is the directory page (#237), sorted by viewers or recency.
 
 export interface SideLink {
   label: string;

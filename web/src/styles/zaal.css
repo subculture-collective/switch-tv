@@ -135,6 +135,7 @@ code {
 }
 
 .shell-bar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -186,6 +187,77 @@ code {
 .shell-search input:focus-visible {
   outline: 3px solid var(--mint);
   outline-offset: 2px;
+}
+.search-suggest {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 20;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  background: var(--felt);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  padding: 4px;
+}
+.search-suggest[hidden] {
+  display: none;
+}
+.search-suggest-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.search-suggest-option[aria-selected="true"] {
+  background: var(--board);
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.search-suggest-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-suggest-live,
+.search-suggest-note,
+.search-suggest-head,
+.search-suggest-status {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.search-suggest-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.search-suggest-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+}
+.search-suggest-head,
+.search-suggest-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+}
+.search-suggest button {
+  font: inherit;
+  font-size: 13px;
+  color: var(--mint-text);
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  cursor: pointer;
+  text-decoration: underline;
 }
 .themes {
   display: inline-flex;
@@ -289,6 +361,15 @@ code {
     overflow-x: auto;
     white-space: nowrap;
     font-size: 15px;
+  }
+  .shell-search {
+    position: static;
+  }
+  .search-suggest {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
   }
   .shell-search input {
     width: 80px;

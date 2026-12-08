@@ -182,6 +182,69 @@ test("the videos tab shows date, length, category and views, sorted recent or po
   await expect(sort.getByRole("link", { name: "Popular" })).toHaveAttribute("aria-current", "true");
 });
 
+test("the clips tab sorts top or recent within a time window, and each clip opens its page", async ({
+  page,
+}) => {
+  await answer(page, false);
+  const asked: string[] = [];
+  await page.route("**/api/clips?*", (route) => {
+    asked.push(new URL(route.request().url()).search);
+    route.fulfill({
+      json: {
+        clips: [
+          {
+            id: "c9",
+            broadcast: "alice.hang",
+            recording: "r1",
+            by: "Bob",
+            title: "The save",
+            started_at: null,
+            duration_ms: 20_000,
+            created_at: "2026-12-02T10:00:00Z",
+            playlist: "",
+            page: "/clip.html?id=c9",
+            views: 5,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/channel.html?name=alice&tab=clips");
+  const sort = page.getByRole("navigation", { name: "Sort clips" });
+  const from = page.getByRole("navigation", { name: "Clips from" });
+  await expect(page.getByRole("link", { name: /The save/ })).toHaveAttribute(
+    "href",
+    "/clip.html?id=c9",
+  );
+  await expect(sort.getByRole("link", { name: "Recent" })).toHaveAttribute("aria-current", "true");
+  await expect(from.getByRole("link", { name: "All time" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(asked.at(-1)).toContain("sort=recent");
+  expect(asked.at(-1)).toContain("window=all");
+
+  await sort.getByRole("link", { name: "Top" }).click();
+  await from.getByRole("link", { name: "Last 7 days" }).click();
+  await expect(page).toHaveURL("/channel.html?name=alice&tab=clips&sort=top&window=7d");
+  await expect.poll(() => asked.at(-1)).toContain("sort=top");
+  expect(asked.at(-1)).toContain("window=7d");
+
+  // The choice survives a reload, and back undoes the last step.
+  await page.reload();
+  await expect(sort.getByRole("link", { name: "Top" })).toHaveAttribute("aria-current", "true");
+  await expect(from.getByRole("link", { name: "Last 7 days" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.goBack();
+  await expect(page).toHaveURL("/channel.html?name=alice&tab=clips&sort=top");
+  await expect(from.getByRole("link", { name: "All time" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+});
+
 test("the watch page no longer lists past broadcasts", async ({ page }) => {
   await answer(page, true);
   await page.goto("/?broadcast=alice.hang");
@@ -192,7 +255,7 @@ test("the watch page no longer lists past broadcasts", async ({ page }) => {
 test("the watch page and the directory link to the channel page", async ({ page }) => {
   await answer(page, true);
   await page.goto("/directory.html");
-  await page.getByRole("main").getByRole("link", { name: "Alice" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Alice", exact: true }).click();
   await expect(page).toHaveURL(page0);
 
   await page.goto("/?broadcast=alice.hang");
@@ -220,4 +283,62 @@ test("fits a phone without sideways scroll", async ({ page }) => {
 test("without a channel name it points to the directory", async ({ page }) => {
   await page.goto("/channel.html");
   await expect(page.getByRole("link", { name: "See who is live." })).toBeVisible();
+});
+
+test("the about tab shows the bio and links, which open in a new tab", async ({ page }) => {
+  await answer(page, false);
+  await page.route("**/api/channels/alice/info", (route) =>
+    route.fulfill({
+      json: {
+        title: "",
+        category: "",
+        tags: [],
+        language: "",
+        mature: false,
+        avatar_url: "",
+        about: "I run platformers.",
+        links: [{ label: "Schedule", url: "https://example.com/schedule" }],
+        panels: [],
+      },
+    }),
+  );
+  await page.goto(`${page0}&tab=about`);
+  await expect(page.getByText("I run platformers.")).toBeVisible();
+  const link = page.getByRole("link", { name: "Schedule" });
+  await expect(link).toHaveAttribute("href", "https://example.com/schedule");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", /noopener/);
+});
+
+test("a channel with no bio says so, and only its owner is offered the edit", async ({ page }) => {
+  await answer(page, false);
+  await page.route("**/api/channels/alice/info", (route) =>
+    route.fulfill({
+      json: {
+        title: "",
+        category: "",
+        tags: [],
+        language: "",
+        mature: false,
+        avatar_url: "",
+        about: "",
+        links: [],
+        panels: [],
+      },
+    }),
+  );
+  await page.route("**/api/me", (route) => route.fulfill({ status: 401, json: {} }));
+  await page.goto(`${page0}&tab=about`);
+  await expect(page.getByTestId("about-empty")).toHaveText(/has not written a bio yet/);
+  await expect(page.getByRole("link", { name: /Add one/ })).toHaveCount(0);
+
+  await page.unroute("**/api/me");
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ json: { name: "Alice", role: "streamer" } }),
+  );
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Add one/ })).toHaveAttribute(
+    "href",
+    "/account.html",
+  );
 });
