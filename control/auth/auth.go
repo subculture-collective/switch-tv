@@ -91,6 +91,7 @@ type Service struct {
 	perIP     *ratelimit.Limiter
 	signInFor *ratelimit.Limiter
 	mailTo    *ratelimit.Limiter
+	renameBy  *ratelimit.Limiter
 
 	frontRow *frontRow
 }
@@ -135,6 +136,7 @@ func New(db *pgxpool.Pool, cfg Config) (*Service, error) {
 		perIP:     ratelimit.New(2*time.Second, 30),
 		signInFor: ratelimit.New(3*time.Minute, 5),
 		mailTo:    ratelimit.New(10*time.Minute, 3),
+		renameBy:  ratelimit.New(time.Hour, 3),
 		frontRow:  newFrontRow(cfg.Stage),
 	}, nil
 }
@@ -190,19 +192,32 @@ func hashToken(token string) []byte {
 // sendLink emails the user a single-use link to the account page that
 // verifies the address or resets the password. A new link replaces older ones.
 func (s *Service) sendLink(ctx context.Context, u *User, purpose string) error {
+	return s.sendLinkTo(ctx, u, purpose, "")
+}
+
+// sendLinkTo is sendLink for a purpose that may go to another address. For
+// "email" the link goes to newEmail, which replaces the account's address when
+// the link is opened.
+func (s *Service) sendLinkTo(ctx context.Context, u *User, purpose, newEmail string) error {
 	ttl, subject, text := verifyTTL, "Confirm your switch-tv email address",
 		"Open this link to confirm your email address and sign in to switch-tv:"
-	if purpose == "reset" {
+	to := u.Email
+	switch purpose {
+	case "reset":
 		ttl, subject, text = resetTTL, "Reset your switch-tv password",
 			"Open this link to choose a new switch-tv password:"
+	case "email":
+		subject, text = "Confirm your new switch-tv email address",
+			"Open this link to make this your switch-tv email address:"
+		to = newEmail
 	}
 	token, hash := newToken()
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "DELETE FROM email_tokens WHERE user_id = $1 AND purpose = $2", u.ID, purpose); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, "INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at) VALUES ($1, $2, $3, $4)",
-			hash, u.ID, purpose, time.Now().Add(ttl))
+		_, err := tx.Exec(ctx, "INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at, new_email) VALUES ($1, $2, $3, $4, nullif($5, ''))",
+			hash, u.ID, purpose, time.Now().Add(ttl), newEmail)
 		return err
 	})
 	if err != nil {
@@ -210,7 +225,7 @@ func (s *Service) sendLink(ctx context.Context, u *User, purpose string) error {
 	}
 	link := s.publicURL.String() + "/account.html#" + purpose + "=" + token
 	return s.cfg.Mailer.Send(ctx, Message{
-		To:      u.Email,
+		To:      to,
 		Subject: subject,
 		Text: fmt.Sprintf("Hello %s,\n\n%s\n\n%s\n\nThe link works once and expires in %s. If you did not ask for it, ignore this email.",
 			u.Name, text, link, humanDuration(ttl)),
