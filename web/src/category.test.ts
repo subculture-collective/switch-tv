@@ -16,6 +16,22 @@ test("a category page keeps its tab and live sort, leaving out the defaults", ()
   assert.equal(categoryPage("Chess", "clips", "recent"), "/category.html?name=chess&tab=clips");
 });
 
+test("a category's clips tab keeps its sort and window, leaving out the defaults", () => {
+  const top = { sort: "top", window: "7d" } as const;
+  assert.equal(
+    categoryPage("Chess", "clips", undefined, top),
+    "/category.html?name=chess&tab=clips&sort=top&window=7d",
+  );
+  assert.equal(
+    categoryPage("Chess", "clips", undefined, { sort: "recent", window: "all" }),
+    "/category.html?name=chess&tab=clips",
+  );
+  assert.equal(
+    categoryPage("Chess", "videos", undefined, top),
+    "/category.html?name=chess&tab=videos",
+  );
+});
+
 test("the query gives a slug and a tab, and an unknown tab is live", () => {
   assert.deepEqual(parseCategoryQuery("?name=Just+Chatting&tab=clips"), {
     slug: "just-chatting",

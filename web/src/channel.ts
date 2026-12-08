@@ -33,8 +33,7 @@ export function channelPage(
   const query = new URLSearchParams({ name: channelOf(broadcast) });
   if (tab !== "home") query.set("tab", tab);
   if (tab === "videos" && sort === "popular") query.set("sort", sort);
-  if (tab === "clips" && clips.sort === "top") query.set("sort", clips.sort);
-  if (tab === "clips" && clips.window !== "all") query.set("window", clips.window);
+  if (tab === "clips") clipViewQuery(query, clips);
   return `/channel.html?${query}`;
 }
 
@@ -51,9 +50,21 @@ export function parseChannelQuery(search: string): {
     name: (query.get("name") ?? "").trim(),
     tab: (tabs as readonly string[]).includes(tab ?? "") ? (tab as Tab) : "home",
     sort: query.get("sort") === "popular" ? "popular" : "recent",
-    clips: {
-      sort: query.get("sort") === "top" ? "top" : "recent",
-      window: clipWindows.find((id) => id === query.get("window")) ?? "all",
-    },
+    clips: parseClipView(search),
   };
+}
+
+/** Reads the clips tab's sort and time window from a query string; unknown ones are recent, all. */
+export function parseClipView(search: string): ClipView {
+  const query = new URLSearchParams(search);
+  return {
+    sort: query.get("sort") === "top" ? "top" : "recent",
+    window: clipWindows.find((id) => id === query.get("window")) ?? "all",
+  };
+}
+
+/** Adds a clips view to an address's query; the defaults are left out. */
+export function clipViewQuery(query: URLSearchParams, clips: ClipView): void {
+  if (clips.sort === "top") query.set("sort", clips.sort);
+  if (clips.window !== "all") query.set("window", clips.window);
 }
