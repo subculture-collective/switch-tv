@@ -7,10 +7,20 @@ const refreshMs = 60_000;
 
 /** Undefined until known, and for a broadcast that is not a user's channel. */
 export function useChannelInfo(stream: string): ChannelInfo | undefined {
+  return useChannelInfoState(stream).info;
+}
+
+/** As `useChannelInfo`, and `settled` once the first answer, or failure, is in. */
+export function useChannelInfoState(stream: string): {
+  info: ChannelInfo | undefined;
+  settled: boolean;
+} {
   const [info, setInfo] = useState<ChannelInfo | undefined>();
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     setInfo(undefined);
     const channel = channelOfStream(stream);
+    setSettled(channel === undefined);
     if (!channel) return;
     const controller = new AbortController();
     const load = () => {
@@ -21,7 +31,8 @@ export function useChannelInfo(stream: string): ChannelInfo | undefined {
         .then((found) => {
           if (found) setInfo(found);
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => setSettled(true));
     };
     load();
     const timer = setInterval(load, refreshMs);
@@ -30,5 +41,5 @@ export function useChannelInfo(stream: string): ChannelInfo | undefined {
       clearInterval(timer);
     };
   }, [stream]);
-  return info;
+  return { info, settled };
 }
