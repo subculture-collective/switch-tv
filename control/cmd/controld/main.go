@@ -125,6 +125,7 @@ func main() {
 	public.Handle("/", service.Handler())
 	public.Handle("/api/directory", channels)
 	public.Handle("/api/directory/", channels)
+	public.Handle("GET /api/search", channels)
 	sessions, err := sessionHandler()
 	if err != nil {
 		log.Fatal(err)
@@ -161,6 +162,7 @@ func newDirectory(service *auth.Service, db *pgxpool.Pool) (http.Handler, error)
 			return channel.Streams(ctx, db, broadcasts)
 		},
 		ClientIP: service.ClientIP,
+		DB:       db,
 	}
 	if every := os.Getenv("VIEWER_HEARTBEAT"); every != "" {
 		d, err := time.ParseDuration(every)

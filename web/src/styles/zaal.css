@@ -170,6 +170,23 @@ code {
   text-decoration: underline;
   text-decoration-thickness: 2px;
 }
+.shell-search {
+  margin: 0;
+}
+.shell-search input {
+  font: inherit;
+  font-size: 15px;
+  width: 220px;
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+}
+.shell-search input:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
 .themes {
   display: inline-flex;
   margin: 0;
@@ -223,6 +240,11 @@ code {
     overflow-x: auto;
     white-space: nowrap;
     font-size: 15px;
+  }
+  .shell-search input {
+    width: 96px;
+    font-size: 14px;
+    padding: 6px 8px;
   }
   .themes {
     display: none;

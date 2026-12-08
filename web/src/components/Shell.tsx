@@ -63,6 +63,21 @@ export function Shell({
           </a>
           <a href="/">About Zaal</a>
         </nav>
+        <search className="shell-search">
+          <form action="/search.html" method="get">
+            <label className="sr" htmlFor="shell-search-input">
+              Search Zaal
+            </label>
+            <input
+              id="shell-search-input"
+              type="search"
+              name="q"
+              placeholder="Search"
+              autoComplete="off"
+              enterKeyHint="search"
+            />
+          </form>
+        </search>
         <select
           className="themes-compact"
           aria-label="Theme"

@@ -163,6 +163,19 @@ counts, and asks again every 2 s. Neither endpoint needs a session.
 |---|---|---|
 | `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, and the stream's `title`, `category`, `tags`, `language` and `mature` from [Channel info](#channel-info) (empty when unset), most watched first; 503 if the relay or database cannot be asked |
 | `POST /api/directory/heartbeat` | `viewer` (a random ID of 16 to 64 characters), `broadcast` | 200 `interval_ms`, how long to wait before the next one |
+| `GET /api/search?q=&limit=` | | Search; see below. 200 with every list empty for an empty `q`; 429 with `Retry-After` past 20 searches then 4 a second from one client; 503 if the database cannot be asked |
+
+**Search** (`GET /api/search`) answers `{query, suggestions, channels, live, categories, clips}`,
+every list always present. Matching ignores case and finds `q` anywhere in a name, with names
+that start with it first. `channels` are users with the streamer or admin role
+(`name`, `broadcast`, `live`, `viewers`); `live` is the live streams that match, in the
+directory's shape; `clips` are the newest clips, whose recording still exists, of a matching
+channel or made by a matching viewer (`id`, `broadcast`, `by`, `duration_ms`, `created_at`,
+`page`). `categories` is always empty until streams have categories. A one-character `q`
+answers `suggestions` only, the channel names that start with it, from one small query and
+without reading the relay. Each list is cut to `limit` (default 10, at most 25), `suggestions`
+to 5, and `q` to 64 characters. If the relay cannot be asked, channels and clips still
+answer, with none live.
 
 **Live status** comes from the relay: `controld` reads its HTTP list of announced
 broadcasts (`GET /announced` under `DIRECTORY_RELAY_URL`), at most once a second however
@@ -433,7 +446,8 @@ in Safari's own player.
 | Method and path | Body | Result |
 |---|---|---|
 | `POST /api/clips` | `broadcast`, `duration_ms` (1,000 to 60,000), and `recording` and `start_ms` (position in its playlist); or, for a live stream, no `recording`, `duration_ms` up to 30,000 and optionally `at_ms` | 201 clip; 401 signed out; 409 when a live stream is not being recorded; 429 after 5 clips, then one every 20 s per user |
-| `GET /api/clips/{id}` | | `id`, `broadcast`, `recording`, `by` (the viewer's display name), `started_at`, `duration_ms`, `created_at`, `playlist`, `page`; 410 when its recording was deleted |
+| `GET /api/clips?channel=&category=&window=&sort=&limit=&offset=` | | `{"clips": [...]}`, each as below; see **Clip lists** |
+| `GET /api/clips/{id}` | | `id`, `broadcast`, `recording`, `by` (the viewer's display name), `started_at`, `duration_ms`, `created_at`, `playlist`, `page`, `views`, `category` (when known); 410 when its recording was deleted. Counts one view |
 | `GET /api/clips/{id}/index.m3u8` | | Multivariant playlist, as for a recording |
 | `GET /api/clips/{id}/{rendition}/index.m3u8` | | Media playlist of byte ranges of the recording's segments |
 
@@ -468,6 +482,17 @@ in Safari's own player.
   marked `gone_at` and answers 410 ("the broadcast this clip came from has been
   deleted"), which its page shows; its row is deleted 30 days later. A clip
   opened within the hour after its recording went fails to play instead.
+- **Clip lists.** `GET /api/clips` needs no session. All parameters are
+  optional: `channel` (a broadcast name such as `alice.hang`), `category`
+  (exact match on the category stored with the clip), `window` (`24h`, `7d`,
+  `30d` or `all`, the default; by `created_at`), `sort` (`recent`, the default,
+  or `top`, by `views` then newest), `limit` (1 to 100, default 20) and
+  `offset`. A bad value gets 400. Clips whose recording is gone (`gone_at`) or
+  that are hidden (`hidden_at` set) are left out. `views` counts requests of
+  `GET /api/clips/{id}`. `category` is the category the channel's streamer
+  had set in [Channel info](#channel-info) when the clip was made, or null if
+  none; changing the category later leaves old clips as they were. `hidden_at` is for clip reports (#259) to
+  set; it only affects lists so far.
 - Clips are deleted with the account that made them. Nothing yet lets a viewer
   delete one clip.
 
@@ -576,8 +601,9 @@ from the streamer's host, without a referrer. Text is shown as plain text,
 never as HTML, and links open in a new tab with `rel="noopener noreferrer
 nofollow ugc"`.
 
-Not here yet (#230): a fixed list of categories, the category a recording was
-made in, and anything that acts on `mature`.
+A clip keeps the category set when it was made ([Clips](#clips)). Not here yet
+(#230): a fixed list of categories, the category a recording was made in, and
+anything that acts on `mature`.
 
 ## Configuration
 
