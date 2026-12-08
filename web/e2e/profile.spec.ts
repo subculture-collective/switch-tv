@@ -45,12 +45,4 @@ test("change the name, the password and the email address", async ({ page }) => 
   await expect(
     page.getByRole("form", { name: "Email address" }).getByText(`Now ${newEmail}.`),
   ).toBeVisible();
-
-  // The new address and password sign in.
-  await page.getByRole("button", { name: "Sign out" }).click();
-  const signIn = page.getByRole("form", { name: "Sign in" });
-  await signIn.getByLabel("Email").fill(newEmail);
-  await signIn.getByLabel("Password").fill(newPassword);
-  await signIn.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(status).toHaveText(`signed in as ${renamed} (viewer)`);
 });

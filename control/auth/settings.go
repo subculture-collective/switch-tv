@@ -12,7 +12,8 @@ import (
 
 // Profile changes for the signed-in user. Each one that proves who is asking
 // takes the current password, and wrong attempts count against the same limit
-// as sign-in.
+// as sign-in. They have no per-address limit: the user is known, and the
+// password check, the rename limit and the mail limit are per user.
 
 // checkCurrentPassword answers 429 or 403 and returns false unless password is
 // the user's.
@@ -36,7 +37,7 @@ func (s *Service) changeName(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name string `json:"name"`
 	}
-	if !decode(w, r, &req) || !s.allowIP(w, r) {
+	if !decode(w, r, &req) {
 		return
 	}
 	u := UserFrom(r.Context())
@@ -73,7 +74,7 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		Current  string `json:"current_password"`
 		Password string `json:"password"`
 	}
-	if !decode(w, r, &req) || !s.allowIP(w, r) {
+	if !decode(w, r, &req) {
 		return
 	}
 	u := UserFrom(r.Context())
@@ -109,7 +110,7 @@ func (s *Service) requestEmailChange(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
-	if !decode(w, r, &req) || !s.allowIP(w, r) {
+	if !decode(w, r, &req) {
 		return
 	}
 	email, ok := checkEmail(w, req.Email)
@@ -152,7 +153,7 @@ func (s *Service) confirmEmailChange(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Token string `json:"token"`
 	}
-	if !decode(w, r, &req) || !s.allowIP(w, r) {
+	if !decode(w, r, &req) {
 		return
 	}
 	u := UserFrom(r.Context())
