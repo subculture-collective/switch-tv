@@ -103,13 +103,14 @@ test("moderators act from the console, and admins read the audit log", async ({ 
   await mod.getByLabel("Time-out length").selectOption("1 minute");
   await mod.getByRole("button", { name: "Time out" }).click();
   await expect(actions.first()).toHaveText(new RegExp(`${modName} timed out ${aliceName} until`));
-  await send(alice, "am I quiet?");
-  await expect(alice.getByRole("status")).toHaveText(/^not sent: you are timed out for another/);
+  // The send box stops the viewer at once and says why.
+  await expect(alice.locator("#blocked")).toHaveText(/^You are timed out for another/);
+  await expect(alice.getByRole("button", { name: "Send" })).toBeDisabled();
 
   await mod.getByRole("button", { name: "Ban", exact: true }).click();
   await expect(actions.first()).toHaveText(new RegExp(`${modName} banned ${aliceName} in`));
-  await send(alice, "still there?");
-  await expect(alice.getByRole("status")).toHaveText("not sent: you are banned from this channel");
+  await expect(alice.locator("#blocked")).toHaveText("You are banned from this channel.");
+  await expect(alice.getByLabel("Message")).toBeDisabled();
 
   await mod.getByRole("button", { name: "Unban" }).click();
   await expect(actions.first()).toHaveText(new RegExp(`${modName} unbanned ${aliceName} in`));
@@ -122,8 +123,8 @@ test("moderators act from the console, and admins read the audit log", async ({ 
   await expect(mod.getByRole("status")).toHaveText("done: slow");
   await send(bob, "one");
   await expect(alice.getByRole("listitem").last()).toHaveText(new RegExp(`${bobName}: one$`));
-  await send(bob, "two");
-  await expect(bob.getByRole("status")).toHaveText(/^not sent: slow mode: one message every 30s/);
+  await expect(bob.locator("#blocked")).toHaveText(/^Slow mode: you can send again in \d+s\.$/);
+  await expect(bob.getByRole("button", { name: "Send" })).toBeDisabled();
   await mod.getByLabel("Slow mode, seconds").fill("0");
   await mod.getByRole("button", { name: "Set slow mode" }).click();
   await expect(mod.getByRole("status")).toHaveText("done: slow");

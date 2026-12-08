@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import {
   chat,
@@ -121,6 +122,8 @@ export default defineConfig({
         CHAT_SERVICE_PORT: String(chat.ports.service),
         // wallclock.spec.ts sends 20 messages from one account in under 3 s.
         CHAT_USER_BURST: "20",
+        // chat.spec.ts checks that a blocked term is refused.
+        CHAT_BLOCKLIST: path.resolve(import.meta.dirname, "e2e/blocklist.txt"),
         WEB_PORT: String(ports.web),
       },
       url: chat.healthUrl,

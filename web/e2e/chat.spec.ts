@@ -53,16 +53,29 @@ async function deliveryTime(from: Page, to: Page, text: string): Promise<number>
   return arrived - sent;
 }
 
-/** Deletes a message as the account signed in on the page. */
-async function deleteAs(page: Page, channel: string, id: string): Promise<void> {
+/** Makes a chat call as the account signed in on the page. */
+async function rpcAs(page: Page, method: string, data: Record<string, unknown>): Promise<void> {
   const { token } = await page.evaluate(async () => (await fetch("/api/chat/token")).json());
   const client = new Centrifuge(chat.gatewayUrl, { token });
   client.connect();
   try {
-    await client.rpc("chat:delete", { channel, id });
+    await client.rpc(method, data);
   } finally {
     client.disconnect();
   }
+}
+
+/** The account ID of the account signed in on the page, from its chat token. */
+async function accountId(page: Page): Promise<string> {
+  const { token } = await page.evaluate(async () => (await fetch("/api/chat/token")).json());
+  const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(Buffer.from(payload, "base64").toString()).sub;
+}
+
+/** Types a message and presses Send. */
+async function type(page: Page, text: string): Promise<void> {
+  await page.getByLabel("Message").fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
 }
 
 test("accounts chat in a stream's channel, guests read it, and moderators delete", async ({
@@ -90,11 +103,68 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
 
   const moderator = await join(browser, broadcast, `mod_${run}`, "moderator");
   const id = await items.first().getAttribute("data-id");
-  await deleteAs(moderator, `chat:${broadcast}`, id as string);
+  await rpcAs(moderator, "chat:delete", { channel: `chat:${broadcast}`, id });
   const late = await watch(browser, broadcast);
   for (const page of [alice, bob, guest, moderator, late]) {
     await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
 
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
+});
+
+test("the send box says why a message cannot go out, and keeps it", async ({ browser }) => {
+  const run = unique();
+  const broadcast = `rules-${run}.hang`;
+  const channel = `chat:${broadcast}`;
+  const name = `alice_${run}`;
+  const alice = await join(browser, broadcast, name);
+  const moderator = await join(browser, broadcast, `mod_${run}`, "moderator");
+  // A second tab of the same account, which has not sent anything itself.
+  const tab = await alice.context().newPage();
+  await tab.goto(`${control.webUrl}/chat.html?broadcast=${broadcast}`);
+  await expect(tab.getByRole("status")).toHaveText(`joined ${channel} as ${name}`);
+  const blocked = (page: Page) => page.locator("#blocked");
+  const send = (page: Page) => page.getByRole("button", { name: "Send" });
+
+  // Slow mode shows as it is turned on, and counts down after a message.
+  await rpcAs(moderator, "chat:slow", { channel, seconds: 30 });
+  await expect(alice.locator(".chat-rule")).toHaveText("Slow mode: one message every 30s.");
+  await type(alice, "first");
+  await expect(blocked(alice)).toHaveText(/^Slow mode: you can send again in \d+s\.$/);
+  await expect(send(alice)).toBeDisabled();
+  await expect(alice.getByRole("listitem")).toHaveText([/: first$/]);
+
+  // The other tab learns of the wait from the service, and keeps the draft.
+  await type(tab, "second");
+  await expect(tab.getByRole("alert")).toHaveText(
+    /^Slow mode: one message every 30s; try again in \d+s\.$/,
+  );
+  await expect(tab.getByLabel("Message")).toHaveValue("second");
+  // Joining again shows the wait before sending.
+  await tab.reload();
+  await expect(blocked(tab)).toHaveText(/^Slow mode: you can send again in \d+s\.$/);
+
+  await rpcAs(moderator, "chat:slow", { channel, seconds: 0 });
+  await expect(blocked(alice)).toHaveCount(0);
+  await expect(alice.locator(".chat-rule")).toHaveCount(0);
+
+  // A blocked word is refused with its own message.
+  await type(alice, "an e2eblockedword here");
+  await expect(alice.getByRole("alert")).toHaveText(/blocked word/);
+  await expect(alice.getByLabel("Message")).toHaveValue("an e2eblockedword here");
+
+  // A time-out and a ban stop sending at once, and lifting them starts it again.
+  const user = await accountId(alice);
+  await rpcAs(moderator, "chat:timeout", { channel, user_id: user, seconds: 120 });
+  await expect(blocked(alice)).toHaveText(/^You are timed out for another (2m|1m \d+s)\.$/);
+  await expect(send(alice)).toBeDisabled();
+  await rpcAs(moderator, "chat:ban", { channel, user_id: user });
+  await expect(blocked(alice)).toHaveText("You are banned from this channel.");
+  await expect(alice.getByLabel("Message")).toBeDisabled();
+  await rpcAs(moderator, "chat:unban", { channel, user_id: user });
+  await expect(blocked(alice)).toHaveCount(0);
+  await type(alice, "back");
+  await expect(alice.getByRole("listitem")).toHaveText([/: first$/, /: back$/]);
+
+  for (const page of [alice, moderator]) await page.context().close();
 });

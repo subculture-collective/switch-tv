@@ -44,6 +44,9 @@ func TestHoldForReview(t *testing.T) {
 	if got := bob.nextEvent(ctx, t); got.AtMS != rule.AtMS || got.Type != "links" || got.HoldLinks == nil || !*got.HoldLinks {
 		t.Fatalf("link rule = %+v, published %+v", rule, got)
 	}
+	if got := bob.history(ctx, t).Room; !got.HoldLinks {
+		t.Fatalf("room with the link rule on = %+v", got)
+	}
 	alice.nextEvent(ctx, t)
 	mod.nextEvent(ctx, t)
 

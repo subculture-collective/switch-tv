@@ -1,0 +1,2 @@
+# Terms the e2e chat service refuses (chat.spec.ts).
+e2eblockedword

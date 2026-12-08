@@ -48,6 +48,30 @@
   font-size: 13px;
   color: var(--quiet);
 }
+.chat-rule,
+.chat-blocked,
+.chat-count {
+  margin: 0;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.chat-blocked {
+  color: var(--ink);
+  font-weight: 600;
+}
+.chat-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--live);
+}
+.chat-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.chat-count.over {
+  color: var(--live);
+  font-weight: 600;
+}
 .chat-signin {
   margin: 0;
   font-size: 14px;

@@ -102,6 +102,12 @@ func TestModeration(t *testing.T) {
 			t.Fatalf("time-out = %+v", got)
 		}
 		alice.refused(ctx, t, "chat:send", map[string]any{"text": "hi"}, 423, "you are timed out for another 2s")
+		if got := alice.history(ctx, t).Room; got.TimeoutMS <= 0 || got.TimeoutMS > 2000 || got.Banned {
+			t.Fatalf("room of the timed-out user = %+v, want up to 2s left", got)
+		}
+		if got := bob.history(ctx, t).Room; got.TimeoutMS != 0 {
+			t.Fatalf("room of another user = %+v, want no time-out", got)
+		}
 		bob.send(ctx, t, "others still talk")
 		elsewhere.send(ctx, t, "and alice talks elsewhere")
 		time.Sleep(time.Until(time.UnixMilli(done.UntilMS)) + 100*time.Millisecond)
@@ -118,6 +124,9 @@ func TestModeration(t *testing.T) {
 			t.Fatalf("ban = %+v", got)
 		}
 		alice.refused(ctx, t, "chat:send", map[string]any{"text": "hi"}, 423, "you are banned from this channel")
+		if got := alice.history(ctx, t).Room; !got.Banned || got.UserID != alice.id {
+			t.Fatalf("room of the banned user = %+v", got)
+		}
 		// The ban is on the account, on any connection and after a restart.
 		again := join(ctx, t, s.gateways[1], viewer("alice"), "chat:ban")
 		s.restart()
@@ -145,6 +154,15 @@ func TestModeration(t *testing.T) {
 		start := time.Now()
 		alice.send(ctx, t, "one")
 		alice.refused(ctx, t, "chat:send", map[string]any{"text": "two"}, 429, "slow mode: one message every 2s; try again in 2s")
+		if got := alice.history(ctx, t).Room; got.SlowSeconds != 2 || got.SlowWaitMS <= 0 || got.SlowWaitMS > 2000 || got.Moderator {
+			t.Fatalf("room after sending in slow mode = %+v", got)
+		}
+		if got := bob.history(ctx, t).Room; got.SlowSeconds != 2 || got.SlowWaitMS != 0 {
+			t.Fatalf("room before sending in slow mode = %+v", got)
+		}
+		if got := mod.history(ctx, t).Room; !got.Moderator || got.SlowWaitMS != 0 {
+			t.Fatalf("room of a moderator = %+v", got)
+		}
 		bob.send(ctx, t, "each user waits alone")
 		mod.send(ctx, t, "moderators")
 		mod.send(ctx, t, "do not wait")
