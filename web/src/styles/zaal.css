@@ -271,7 +271,7 @@ code {
 @media (max-width: 640px) {
   .shell-bar {
     flex-wrap: nowrap;
-    gap: 12px;
+    gap: 8px;
     padding: 8px 12px;
   }
   .brand-name {
@@ -291,13 +291,16 @@ code {
     font-size: 15px;
   }
   .shell-search input {
-    width: 96px;
+    width: 80px;
     font-size: 14px;
     padding: 6px 8px;
   }
+  .shell-account {
+    gap: 6px;
+  }
   .shell-account .btn {
     min-height: 34px;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 14px;
   }
   .themes {
