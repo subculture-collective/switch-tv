@@ -126,7 +126,9 @@ test("turn on two-factor with a QR code, see the backup codes once, and turn it 
   await section.getByLabel("Current password").fill("correct horse battery");
   await section.getByRole("button", { name: "Set up two-factor" }).click();
 
-  await expect(section.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
+  await expect(
+    section.getByRole("img", { name: "QR code for your authenticator app" }),
+  ).toBeVisible();
   await expect(section.locator("#two-factor-secret")).toHaveText(
     "JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP",
   );
