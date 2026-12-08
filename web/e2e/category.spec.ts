@@ -62,9 +62,7 @@ test("the live tab is the default, with the category's channels and their viewer
   await expect(page.getByRole("button", { name: "Follow" })).toBeDisabled();
 });
 
-test("the videos tab lists past broadcasts of the category, and clips is a placeholder", async ({
-  page,
-}) => {
+test("the videos tab lists past broadcasts of the category", async ({ page }) => {
   const asked = await answer(page);
   await page.goto("/category.html?name=Just+Chatting");
   await page.getByRole("link", { name: "Videos" }).click();
@@ -81,12 +79,74 @@ test("the videos tab lists past broadcasts of the category, and clips is a place
     "/?broadcast=alice.hang&recording=20261201T100000Z",
   );
   expect([...new Set(asked)]).toEqual(["?category=just-chatting"]);
+});
 
+test("the clips tab lists the category's clips, sorted top or recent within a time window", async ({
+  page,
+}) => {
+  await answer(page);
+  const asked: string[] = [];
+  await page.route("**/api/clips?*", (route) => {
+    asked.push(new URL(route.request().url()).search);
+    return route.fulfill({
+      json: {
+        clips: [
+          {
+            id: "c9",
+            broadcast: "alice.hang",
+            recording: "r1",
+            by: "Bob",
+            title: "The save",
+            started_at: null,
+            duration_ms: 20_000,
+            created_at: "2026-12-02T10:00:00Z",
+            playlist: "",
+            page: "/clip.html?id=c9",
+            views: 5,
+            category: "Just Chatting",
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/category.html?name=Just+Chatting");
   await page.getByRole("link", { name: "Clips" }).click();
   await expect(page).toHaveURL("/category.html?name=just-chatting&tab=clips");
-  await expect(page.getByTestId("category-clips")).toBeVisible();
+  await expect(page.getByRole("link", { name: /The save/ })).toHaveAttribute(
+    "href",
+    "/clip.html?id=c9",
+  );
+  const params = () => new URLSearchParams(asked.at(-1));
+  expect(params().get("category")).toBe("just-chatting");
+  expect(params().has("channel")).toBe(false);
+  // Without a choice, the tab asks for the top clips of the last 7 days.
+  expect(params().get("sort")).toBe("top");
+  expect(params().get("window")).toBe("7d");
+
+  const sort = page.getByRole("navigation", { name: "Sort clips" });
+  const from = page.getByRole("navigation", { name: "Clips from" });
+  await expect(sort.getByRole("link", { name: "Top" })).toHaveAttribute("aria-current", "true");
+  await expect(from.getByRole("link", { name: "Last 7 days" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await sort.getByRole("link", { name: "Recent" }).click();
+  await from.getByRole("link", { name: "All time" }).click();
+  await expect(page).toHaveURL(
+    "/category.html?name=just-chatting&tab=clips&sort=recent&window=all",
+  );
+  await expect.poll(() => params().get("sort")).toBe("recent");
+  expect(params().get("window")).toBe("all");
+
+  // An explicit choice survives a reload, and back undoes the last step.
   await page.reload();
-  await expect(page.getByTestId("category-clips")).toBeVisible();
+  await expect(sort.getByRole("link", { name: "Recent" })).toHaveAttribute("aria-current", "true");
+  await expect(from.getByRole("link", { name: "All time" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.goBack();
+  await expect(page).toHaveURL("/category.html?name=just-chatting&tab=clips&sort=recent");
 });
 
 test("a category with no live channel says so", async ({ page }) => {

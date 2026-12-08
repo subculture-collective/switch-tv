@@ -155,7 +155,8 @@ export function Channel() {
           )}
           {tab === "clips" && (
             <ClipsTab
-              broadcast={broadcast}
+              filter={{ channel: broadcast }}
+              href={(next) => channelPage(broadcast, "clips", "recent", next)}
               view={clips}
               onView={(next) => {
                 history.pushState(null, "", channelPage(broadcast, "clips", sort, next));
@@ -388,20 +389,25 @@ const windowLabels: Record<ClipWindow, string> = {
   all: "All time",
 };
 
-/** The clips tab: a channel's clips, sorted top or recent within a time window, kept in the address. */
-function ClipsTab({
-  broadcast,
+/**
+ * The clips tab: clips sorted top or recent within a time window, kept in the address. `filter` is
+ * what /api/clips is asked for (a channel or a category) and `href` the address of a view.
+ */
+export function ClipsTab({
+  filter,
+  href,
   view,
   onView,
 }: {
-  broadcast: string;
+  filter: Record<string, string>;
+  href: (view: ClipView) => string;
   view: ClipView;
   onView: (view: ClipView) => void;
 }) {
   const link = (label: string, next: ClipView, current: boolean) => (
     <a
       key={label}
-      href={channelPage(broadcast, "clips", "recent", next)}
+      href={href(next)}
       aria-current={current ? "true" : undefined}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
@@ -424,23 +430,26 @@ function ClipsTab({
           link(windowLabels[id], { ...view, window: id }, id === view.window),
         )}
       </nav>
-      <Clips broadcast={broadcast} view={view} />
+      <Clips filter={filter} view={view} />
     </>
   );
 }
 
-function Clips({ broadcast, view }: { broadcast: string; view: ClipView }) {
-  const state = useLoaded<Clip>(async (signal) => {
-    const query = new URLSearchParams({
-      channel: broadcast,
-      sort: view.sort,
-      window: view.window,
-      limit: "20",
-    });
-    const response = await fetch(`/api/clips?${query}`, { signal });
-    if (!response.ok) throw new Error(`clips: ${response.status}`);
-    return ((await response.json()) as { clips: Clip[] }).clips;
-  }, `${broadcast}/${view.sort}/${view.window}`);
+function Clips({ filter, view }: { filter: Record<string, string>; view: ClipView }) {
+  const state = useLoaded<Clip>(
+    async (signal) => {
+      const query = new URLSearchParams({
+        ...filter,
+        sort: view.sort,
+        window: view.window,
+        limit: "20",
+      });
+      const response = await fetch(`/api/clips?${query}`, { signal });
+      if (!response.ok) throw new Error(`clips: ${response.status}`);
+      return ((await response.json()) as { clips: Clip[] }).clips;
+    },
+    `${JSON.stringify(filter)}/${view.sort}/${view.window}`,
+  );
   return (
     <List state={state} empty="No clips yet.">
       {(clips) => (
