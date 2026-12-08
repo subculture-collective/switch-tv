@@ -9,6 +9,14 @@ import {
   useSyncExternalStore,
 } from "react";
 import { countChars, MAX_CHARS, roomRules, sendBlock } from "../../chat/composer.ts";
+import {
+  loadDraft,
+  loadSent,
+  type Recall,
+  rememberSent,
+  saveDraft,
+  step,
+} from "../../chat/drafts.ts";
 import { ChatRoom, initialChat, type RoomRules } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
 import "../styles/chat.css";
@@ -34,7 +42,9 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     room: rules,
     sendError,
   } = useSyncExternalStore(room?.subscribe ?? noUpdates, room?.getState ?? (() => initialChat));
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(config.channel);
+  // Where Up and Down have got to in the viewer's sent messages.
+  const recall = useRef<Recall>(null);
   const now = useClock(rules);
   const block = canSend ? sendBlock(rules, now) : null;
   const chars = countChars(text);
@@ -53,9 +63,11 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     if (block || tooLong) return;
     const sent = text;
     setText("");
+    recall.current = null;
     try {
       if (!room) throw new Error("not connected");
       await room.send(sent);
+      rememberSent(session(), sent);
     } catch {
       setText((current) => current || sent);
     }
@@ -114,6 +126,15 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
           disabled={!canSend || Boolean(rules.banned)}
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            const key = event.key === "ArrowUp" ? "up" : "down";
+            const place = step(loadSent(session()), recall.current, text, key);
+            if (!place) return;
+            event.preventDefault();
+            recall.current = place.at;
+            setText(place.text);
+          }}
         />
         <button className="btn fill" type="submit" disabled={!canSend || Boolean(block) || tooLong}>
           Send
@@ -131,6 +152,34 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
 }
 
 const noUpdates = () => () => {};
+
+/** sessionStorage, or nothing where the browser refuses it. */
+function session(): Storage | undefined {
+  try {
+    return globalThis.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The send box's text, kept as the channel's draft until it is sent. */
+function useDraft(
+  channel: string,
+): [string, (text: string | ((current: string) => string)) => void] {
+  const [draft, setDraft] = useState(() => ({ channel, text: loadDraft(session(), channel) }));
+  // Another channel brings back its own draft.
+  const current =
+    draft.channel === channel ? draft : { channel, text: loadDraft(session(), channel) };
+  if (current !== draft) setDraft(current);
+  const setText = (next: string | ((text: string) => string)) => {
+    setDraft((previous) => {
+      const text = typeof next === "function" ? next(previous.text) : next;
+      saveDraft(session(), previous.channel, text);
+      return { channel: previous.channel, text };
+    });
+  };
+  return [current.text, setText];
+}
 
 /** The time now, ticking every quarter second while a time-out or slow-mode wait runs. */
 function useClock(rules: RoomRules): number {
