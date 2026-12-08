@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/subculture-collective/zaal/control/auth"
+	"github.com/subculture-collective/zaal/control/channel"
 	"github.com/subculture-collective/zaal/control/internal/pgtest"
 )
 
@@ -160,6 +161,10 @@ func newClipTest(t *testing.T) *clipTest {
 			t.Fatal(err)
 		}
 	}
+	// A clip takes the stream's category from the channel's info.
+	if err := channel.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
 	ct := &clipTest{pool: pool, now: clipStart.Add(time.Hour)}
 	if err := pool.QueryRow(ctx, "INSERT INTO users (email, name, password_hash) VALUES ('v@example.com', 'viewer_1', 'x') RETURNING id").Scan(&ct.user); err != nil {
 		t.Fatal(err)
@@ -276,6 +281,19 @@ func TestClipsARecording(t *testing.T) {
 	tail := ct.create(t, `{"broadcast":"alice.hang","recording":"`+rec+`","start_ms":14000,"duration_ms":60000}`)
 	if tail.DurationMS != 2000 {
 		t.Errorf("tail = %d ms", tail.DurationMS)
+	}
+
+	// Without channel info a clip has no category; with it, the stream's category then.
+	if clip.Category != "" {
+		t.Errorf("category without channel info = %q", clip.Category)
+	}
+	if _, err := ct.pool.Exec(t.Context(), `WITH u AS (
+		INSERT INTO users (email, name, password_hash, role) VALUES ('a@example.com', 'Alice', 'x', 'streamer') RETURNING id)
+		INSERT INTO channel_info (user_id, category) SELECT id, 'Chess' FROM u`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ct.create(t, `{"broadcast":"alice.hang","recording":"`+rec+`","start_ms":5500,"duration_ms":5000}`); got.Category != "Chess" {
+		t.Errorf("category = %q, want Chess", got.Category)
 	}
 
 	for body, status := range map[string]int{

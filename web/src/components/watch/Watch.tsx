@@ -38,10 +38,12 @@ import {
   usePlayerStatus,
 } from "../player/usePlayerStatus.ts";
 import { Shell } from "../Shell.tsx";
+import { About } from "./About.tsx";
 import { ChannelBar } from "./ChannelBar.tsx";
 import { ChannelRail } from "./ChannelRail.tsx";
 import { ChatColumn } from "./ChatColumn.tsx";
 import { useStored } from "./stored.ts";
+import { useChannelInfo } from "./useChannelInfo.ts";
 import { useLiveChannels } from "./useLiveChannels.ts";
 
 export function Watch() {
@@ -121,6 +123,7 @@ export function Watch() {
   );
 
   const channels = useLiveChannels();
+  const info = useChannelInfo(stream);
   const listed = channels?.find(
     (channel) => channel.broadcast === config.broadcast || channel.broadcast === stream,
   );
@@ -224,6 +227,7 @@ export function Watch() {
             stream={stream}
             viewerCount={listed?.viewers}
             live={live}
+            info={info}
             status={
               stats
                 ? `Tier ${status.tier ?? "—"} · ${status.rung?.height ? `${status.rung.height}p` : "rung —"} · ${
@@ -249,6 +253,7 @@ export function Watch() {
               </>
             }
           />
+          <About name={name} info={info} />
           <PastBroadcasts stream={stream} />
         </div>
         {!chatOpen && (

@@ -81,6 +81,7 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 | `/api/me`, `/api/chat/token`, `/api/passkeys…`, `POST /api/clips` | any signed-in user |
 | `/api/stream-key`, `/api/stage/room`, `/api/stage/invites` | streamer, admin |
 | `POST` and `DELETE /api/channels/{channel}/emotes…` | the channel's streamer, any admin; see [Emotes](#emotes) |
+| `PUT /api/channels/{channel}/info` | the channel's streamer, any admin; see [Channel info](#channel-info) |
 | `/api/moderation/…` | moderator, admin |
 | `/api/admin/…` | admin |
 
@@ -160,7 +161,7 @@ counts, and asks again every 2 s. Neither endpoint needs a session.
 
 | Method and path | Body | Result |
 |---|---|---|
-| `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, most watched first; 503 if the relay or database cannot be asked |
+| `GET /api/directory` | | `channels`: `name`, `broadcast`, `viewers`, and the stream's `title`, `category`, `tags`, `language` and `mature` from [Channel info](#channel-info) (empty when unset), most watched first; 503 if the relay or database cannot be asked |
 | `POST /api/directory/heartbeat` | `viewer` (a random ID of 16 to 64 characters), `broadcast` | 200 `interval_ms`, how long to wait before the next one |
 | `GET /api/search?q=&limit=` | | Search; see below. 200 with every list empty for an empty `q`; 429 with `Retry-After` past 20 searches then 4 a second from one client; 503 if the database cannot be asked |
 
@@ -488,9 +489,9 @@ in Safari's own player.
   or `top`, by `views` then newest), `limit` (1 to 100, default 20) and
   `offset`. A bad value gets 400. Clips whose recording is gone (`gone_at`) or
   that are hidden (`hidden_at` set) are left out. `views` counts requests of
-  `GET /api/clips/{id}`. `category` is a nullable column that nothing sets yet
-  (the stream category work, #188, will fill it when a clip is made), so a
-  category list is empty until then. `hidden_at` is for clip reports (#259) to
+  `GET /api/clips/{id}`. `category` is the category the channel's streamer
+  had set in [Channel info](#channel-info) when the clip was made, or null if
+  none; changing the category later leaves old clips as they were. `hidden_at` is for clip reports (#259) to
   set; it only affects lists so far.
 - Clips are deleted with the account that made them. Nothing yet lets a viewer
   delete one clip.
@@ -564,6 +565,46 @@ every object after 30 days (#127), and controld's key for it should only read.
 The owner creates an R2 bucket for emotes and a token with Object Read & Write
 on it alone. The e2e stack (`web/e2e/emotes.spec.ts`) uses its Garage store.
 
+## Channel info
+
+What a streamer says about their stream and channel, in `control/channel`
+(Postgres table `channel_info`, one row per channel, made on the first save).
+The account page edits it; the watch page shows it in the channel's row and an
+About section under the video, offline too, and asks again every minute; the
+directory lists the stream's part while the channel is live.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /api/channels/{channel}/info` | | the info, every field present and empty when unset; 404 for a channel that does not exist; needs no session |
+| `PUT /api/channels/{channel}/info` | the info | 200 the info as stored; 400, 401, 403, 404, 415 or 429 |
+
+`{channel}` is as for [emotes](#emotes). Saving replaces every field. The
+channel's own streamer and any admin may save, 10 times at once and then once
+every 3 s per user. The server trims spaces and checks:
+
+| Field | Rule |
+|---|---|
+| `title` | up to 140 characters, one line |
+| `category` | up to 50 characters, one line; free text for now |
+| `tags` | up to 10, each 1 to 25 letters or digits with no spaces; repeats (in any case) are dropped |
+| `language` | an ISO 639 code in lower case (`en`), or empty |
+| `mature` | `true` when the streamer marks the stream for adults |
+| `avatar_url` | an `https://` URL, or empty |
+| `about` | up to 1,000 characters, line breaks allowed |
+| `links` | up to 5 of `label` (up to 40 characters; the URL when empty) and `url` (`https://` or `http://`) |
+| `panels` | up to 10 of `title` (up to 40), `text` (up to 1,000, line breaks allowed), `image_url` (`https://`) and `link_url` (`https://` or `http://`); a panel needs a title, text or an image |
+
+URLs are at most 500 characters and may not carry a user name or password.
+Images must be `https://` because the site is, and browsers block plain HTTP
+images on it. controld does not fetch or proxy them: the browser loads them
+from the streamer's host, without a referrer. Text is shown as plain text,
+never as HTML, and links open in a new tab with `rel="noopener noreferrer
+nofollow ugc"`.
+
+A clip keeps the category set when it was made ([Clips](#clips)). Not here yet
+(#230): a fixed list of categories, the category a recording was made in, and
+anything that acts on `mature`.
+
 ## Configuration
 
 | Variable | Meaning | Default |
@@ -599,7 +640,7 @@ cannot silently drop email.
 ## Storage
 
 Postgres, as section 4.8 of the [architecture plan](../docs/architecture-plan.md)
-chooses for chat. The schema is in `auth/migrations`, `qoe/migrations`, `vod/migrations` and `emote/migrations`, each
+chooses for chat. The schema is in `auth/migrations`, `qoe/migrations`, `vod/migrations`, `emote/migrations` and `channel/migrations`, each
 with its own goose version table, applied under a Postgres advisory lock. Tests and `make control` run Postgres 18 through
 `github.com/fergusstrange/embedded-postgres` (`internal/pgtest`), which downloads
 the binaries from Maven Central on first use, checks their SHA-256 and caches

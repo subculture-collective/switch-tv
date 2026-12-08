@@ -1,5 +1,5 @@
 // Sign up, sign in with a password or a passkey, reset a password, manage passkeys, and for
-// streamers make a stream key and manage their channel's emotes. It calls the control plane's /api on the same origin; see
+// streamers make a stream key and manage their channel's info and emotes. It calls the control plane's /api on the same origin; see
 // control/README.md.
 
 import { useEffect, useState } from "react";
@@ -7,6 +7,7 @@ import { ApiError, api, emailLink, messageOf, type User } from "../account-api.t
 import "../styles/account.css";
 import { channelOf } from "../emotes.ts";
 import { ResetForm, SignedOutForms } from "./AccountForms.tsx";
+import { ChannelInfoSection } from "./ChannelInfo.tsx";
 import { EmotesSection } from "./Emotes.tsx";
 import { Passkeys } from "./Passkeys.tsx";
 import { Shell } from "./Shell.tsx";
@@ -89,6 +90,7 @@ export function Account() {
             {(session.user.role === "streamer" || session.user.role === "admin") && (
               <>
                 <StreamKeySection onUser={(user) => setSession({ kind: "signedIn", user })} />
+                <ChannelInfoSection channel={channelOf(session.user.name)} />
                 <EmotesSection channel={channelOf(session.user.name)} />
               </>
             )}

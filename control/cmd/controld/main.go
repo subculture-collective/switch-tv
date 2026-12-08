@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/subculture-collective/zaal/control/auth"
+	"github.com/subculture-collective/zaal/control/channel"
 	"github.com/subculture-collective/zaal/control/directory"
 	"github.com/subculture-collective/zaal/control/emote"
 	"github.com/subculture-collective/zaal/control/internal/metrics"
@@ -54,6 +55,9 @@ func main() {
 	}
 	if err == nil {
 		err = emote.Migrate(migrateCtx, db)
+	}
+	if err == nil {
+		err = channel.Migrate(migrateCtx, db)
 	}
 	cancel()
 	if err != nil {
@@ -135,6 +139,7 @@ func main() {
 		log.Fatal(err)
 	}
 	emotes.Routes(public)
+	channel.New(db, service.SessionUser).Routes(public)
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}
@@ -143,14 +148,22 @@ func main() {
 }
 
 // newDirectory serves the live channels the relay announces and their viewers.
-func newDirectory(service *auth.Service, db directory.Querier) (http.Handler, error) {
+func newDirectory(service *auth.Service, db *pgxpool.Pool) (http.Handler, error) {
 	// Its own variable: this URL may hold a token for every channel, which must
 	// never be the relay URL that viewers are given.
 	relay, err := directory.NewRelay(cmp.Or(os.Getenv("DIRECTORY_RELAY_URL"), "http://127.0.0.1:4480"))
 	if err != nil {
 		return nil, fmt.Errorf("DIRECTORY_RELAY_URL: %w", err)
 	}
-	cfg := directory.Config{Announced: relay.Announced, ChannelNames: service.ChannelNames, ClientIP: service.ClientIP, DB: db}
+	cfg := directory.Config{
+		Announced:    relay.Announced,
+		ChannelNames: service.ChannelNames,
+		Streams: func(ctx context.Context, broadcasts []string) (map[string]channel.Stream, error) {
+			return channel.Streams(ctx, db, broadcasts)
+		},
+		ClientIP: service.ClientIP,
+		DB:       db,
+	}
 	if every := os.Getenv("VIEWER_HEARTBEAT"); every != "" {
 		d, err := time.ParseDuration(every)
 		if err != nil || d < time.Second {

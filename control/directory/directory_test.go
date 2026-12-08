@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/subculture-collective/zaal/control/channel"
 )
 
 type fake struct {
@@ -20,9 +22,12 @@ type fake struct {
 	handler   http.Handler
 	announced []string
 	err       error
+	streamErr error
 	reads     int
 	clock     time.Time
 }
+
+var bobStream = channel.Stream{Title: "Any% tonight", Category: "Speedrunning", Tags: []string{"en", "PB"}, Language: "en", Mature: true}
 
 // newFake serves a directory whose relay and clock the test controls. alice and
 // bob are channels.
@@ -41,6 +46,14 @@ func newFake(t *testing.T) *fake {
 				}
 			}
 			return names, nil
+		},
+		// bob has said what his stream is; alice has not.
+		Streams: func(_ context.Context, broadcasts []string) (map[string]channel.Stream, error) {
+			streams := map[string]channel.Stream{}
+			if slices.Contains(broadcasts, "bob.hang") {
+				streams["bob.hang"] = bobStream
+			}
+			return streams, f.streamErr
 		},
 		ClientIP:  func(r *http.Request) string { return r.RemoteAddr },
 		Heartbeat: 10 * time.Second,
@@ -101,10 +114,26 @@ func TestListsAnnouncedChannelsWithViewers(t *testing.T) {
 	f.beat("a", 2, "bob.hang")
 	f.beat("b", 2, "bob.hang")
 	f.beat("a", 3, "alice.hang")
-	want := []Channel{{"bob", "bob.hang", 3}, {"Alice", "alice.hang", 1}}
+	want := []Channel{
+		{Name: "bob", Broadcast: "bob.hang", Viewers: 3, Stream: bobStream},
+		{Name: "Alice", Broadcast: "alice.hang", Viewers: 1, Stream: channel.Stream{Tags: []string{}}},
+	}
 	if got := f.channels(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("directory = %v, want %v", got, want)
 	}
+	// A channel without info still has every field, so clients need not guess.
+	f.clock = f.clock.Add(refreshEvery)
+	if _, body := f.get(); !strings.Contains(body, `{"name":"Alice","broadcast":"alice.hang","viewers":1,"title":"","category":"","tags":[],"language":"","mature":false}`) ||
+		!strings.Contains(body, `"title":"Any% tonight","category":"Speedrunning","tags":["en","PB"],"language":"en","mature":true`) {
+		t.Fatalf("directory reply %s", body)
+	}
+	// The info cannot be read: the directory cannot answer either.
+	f.streamErr = errors.New("database down")
+	f.clock = f.clock.Add(refreshEvery)
+	if status, _ := f.get(); status != http.StatusServiceUnavailable {
+		t.Fatalf("without stream info: %d", status)
+	}
+	f.streamErr = nil
 	f.announced = []string{"alice.hang"}
 	if got := f.channels(); !reflect.DeepEqual(got, want[1:]) {
 		t.Fatalf("after bob ended = %v", got)

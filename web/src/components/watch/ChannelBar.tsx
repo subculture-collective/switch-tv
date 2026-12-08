@@ -1,6 +1,8 @@
-// The channel's row under the video: its badge with LIVE, its name, live viewers, how long it has
-// been live and the player's status, then the front row, clipping and sharing.
+// The channel's row under the video: its avatar with LIVE, its name, the stream's title, category
+// and tags, live viewers, how long it has been live and the player's status, then the front row,
+// clipping and sharing.
 import { type ReactNode, useEffect, useState } from "react";
+import { type ChannelInfo, languageName } from "../../channel-info.ts";
 import { formatDuration, type Recording } from "../../past.ts";
 import { viewers } from "./ChannelRail.tsx";
 import { initial } from "./useLiveChannels.ts";
@@ -15,20 +17,27 @@ interface Props {
   status: string;
   /** Front row and clip buttons. */
   actions: ReactNode;
+  /** What the streamer says about the stream; undefined while unknown. */
+  info?: ChannelInfo;
 }
 
-export function ChannelBar({ name, stream, viewerCount, live, status, actions }: Props) {
+export function ChannelBar({ name, stream, viewerCount, live, status, actions, info }: Props) {
   const startedAt = useStartedAt(stream, live);
   const uptime = useUptime(startedAt);
   return (
     <section className="channel-bar" aria-label="Channel">
       <div className="channel-badge" aria-hidden="true">
-        <span className="badge">{initial(name)}</span>
+        <Avatar name={name} url={info?.avatar_url} />
         {live && <span className="live-tag">LIVE</span>}
       </div>
       <div className="channel-who">
         <h1>{name}</h1>
-        <p className="quiet channel-what">{live ? "Live on Zaal" : "Offline"}</p>
+        {info?.title ? (
+          <p className="channel-title">{info.title}</p>
+        ) : (
+          <p className="quiet channel-what">{live ? "Live on Zaal" : "Offline"}</p>
+        )}
+        {info && <StreamTags info={info} />}
       </div>
       <div className="channel-side">
         <div className="channel-actions">
@@ -60,6 +69,50 @@ export function ChannelBar({ name, stream, viewerCount, live, status, actions }:
         </output>
       </div>
     </section>
+  );
+}
+
+/** The streamer's image, or the first letter of the name when there is none or it fails. */
+function Avatar({ name, url }: { name: string; url: string | undefined }) {
+  const [failed, setFailed] = useState<string>();
+  if (!url || failed === url) return <span className="badge">{initial(name)}</span>;
+  return (
+    <img
+      className="badge avatar"
+      src={url}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(url)}
+    />
+  );
+}
+
+/** The stream's category, mature flag, language and tags, when the streamer set any. */
+function StreamTags({ info }: { info: ChannelInfo }) {
+  if (!info.category && !info.mature && !info.language && info.tags.length === 0) return null;
+  return (
+    <ul className="stream-tags" aria-label="About the stream">
+      {info.category && (
+        <li className="stream-category" title="Category">
+          {info.category}
+        </li>
+      )}
+      {info.mature && (
+        <li className="stream-mature" title="The streamer marked this stream for adults">
+          Mature
+        </li>
+      )}
+      {info.language && (
+        <li className="tag" title="Language">
+          {languageName(info.language)}
+        </li>
+      )}
+      {info.tags.map((tag) => (
+        <li key={tag} className="tag">
+          {tag}
+        </li>
+      ))}
+    </ul>
   );
 }
 

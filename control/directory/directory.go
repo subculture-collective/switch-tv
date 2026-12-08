@@ -16,6 +16,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"maps"
 	"mime"
 	"net/http"
 	"regexp"
@@ -23,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/subculture-collective/zaal/control/channel"
 	"github.com/subculture-collective/zaal/control/internal/ratelimit"
 )
 
@@ -43,11 +45,12 @@ var (
 	channelPattern = regexp.MustCompile(`^[a-z0-9_]{3,25}\.hang$`)
 )
 
-// Channel is a live channel.
+// Channel is a live channel, with what its streamer says about the stream.
 type Channel struct {
 	Name      string `json:"name"`
 	Broadcast string `json:"broadcast"`
 	Viewers   int    `json:"viewers"`
+	channel.Stream
 }
 
 // Config configures a Directory.
@@ -57,6 +60,10 @@ type Config struct {
 	// ChannelNames returns the display name of each of the broadcasts that is a
 	// user's channel; see auth.Service.ChannelNames.
 	ChannelNames func(context.Context, []string) (map[string]string, error)
+	// Streams returns the title, category, tags, language and mature flag of
+	// each of the broadcasts that has them; see channel.Streams. Nil lists
+	// channels without them.
+	Streams func(context.Context, []string) (map[string]channel.Stream, error)
 	// ClientIP is the address a request counts against.
 	ClientIP func(*http.Request) string
 	// DB is what search reads channels and clips from. Without it there is no
@@ -142,10 +149,20 @@ func (d *Directory) read(ctx context.Context, now time.Time) ([]Channel, error) 
 	if err != nil {
 		return nil, err
 	}
+	streams := map[string]channel.Stream{}
+	if d.cfg.Streams != nil && len(names) > 0 {
+		if streams, err = d.cfg.Streams(ctx, slices.Collect(maps.Keys(names))); err != nil {
+			return nil, err
+		}
+	}
 	counts := d.viewers.counts(now)
 	channels := make([]Channel, 0, len(names))
 	for broadcast, name := range names {
-		channels = append(channels, Channel{Name: name, Broadcast: broadcast, Viewers: counts[broadcast]})
+		stream := streams[broadcast]
+		if stream.Tags == nil {
+			stream.Tags = []string{}
+		}
+		channels = append(channels, Channel{Name: name, Broadcast: broadcast, Viewers: counts[broadcast], Stream: stream})
 	}
 	slices.SortFunc(channels, func(a, b Channel) int {
 		return cmp.Or(cmp.Compare(b.Viewers, a.Viewers), cmp.Compare(a.Broadcast, b.Broadcast))
