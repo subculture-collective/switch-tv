@@ -121,3 +121,33 @@ test("a category in the search results links to its page", async ({ page }) => {
   await page.getByRole("link", { name: "Chess" }).click();
   await expect(page).toHaveURL("/category.html?name=chess");
 });
+
+test("the live tab filters by language and tag, kept in the URL with the sort", async ({
+  page,
+}) => {
+  const live = [
+    { name: "Ann", broadcast: "ann.hang", viewers: 4, language: "en", tags: ["PB"] },
+    { name: "Ben", broadcast: "ben.hang", viewers: 3, language: "de", tags: ["race"] },
+  ].map((c) => ({
+    ...c,
+    started_at: "2026-12-08T10:00:00Z",
+    title: "",
+    category: "Chess",
+    mature: false,
+  }));
+  await page.route("**/api/directory", (route) => route.fulfill({ json: { channels: live } }));
+  await page.goto("/category.html?name=chess");
+  const names = page.locator(".cards .card .channel");
+  await expect(names).toHaveText(["Ann", "Ben"]);
+  await page.getByLabel("Language").selectOption("de");
+  await expect(page).toHaveURL("/category.html?name=chess&lang=de");
+  await expect(names).toHaveText(["Ben"]);
+  // The sort link keeps the filter.
+  await page.getByRole("link", { name: "Recent" }).click();
+  await expect(page).toHaveURL("/category.html?name=chess&sort=recent&lang=de");
+  await page.goto("/category.html?name=chess&tag=pb");
+  await expect(page.getByRole("combobox", { name: /^Tag/ })).toHaveValue("pb");
+  await expect(names).toHaveText(["Ann"]);
+  await page.goto("/category.html?name=chess&tag=nope");
+  await expect(page.getByText("No live channel in Chess matches the filters.")).toBeVisible();
+});
