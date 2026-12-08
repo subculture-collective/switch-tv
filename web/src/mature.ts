@@ -1,11 +1,13 @@
 // The confirmation before a stream the streamer marked mature plays (#263). The choice lasts for
 // the browser session, per channel.
 
+import { getMature } from "./preferences.ts";
+
 const key = (channel: string) => `zaal-mature-ok:${channel}`;
 
-/** Where the viewer's mature-content preference (#264) will plug in: true skips the question. */
-export function allowsMature(): boolean {
-  return false;
+/** True when the viewer's preference (#264) is to play mature streams without asking. */
+export function allowsMature(storage?: Pick<Storage, "getItem">): boolean {
+  return getMature(storage) === "show";
 }
 
 /** True when the viewer has already confirmed this channel in this session. */

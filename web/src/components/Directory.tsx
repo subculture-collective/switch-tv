@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { browsePage, pageSize, parseSort, type Sort, sortChannels } from "../browse.ts";
 import { categoryPage } from "../category.ts";
 import { channelPage } from "../channel.ts";
+import { getMature, listable } from "../preferences.ts";
 import "../styles/directory.css";
 import { Shell } from "./Shell.tsx";
 
@@ -45,7 +46,8 @@ export function Directory() {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
         });
         if (!response.ok) throw new Error(`${response.status}`);
-        const { channels } = (await response.json()) as { channels: Channel[] };
+        const { channels: all } = (await response.json()) as { channels: Channel[] };
+        const channels = listable(all, getMature());
         setListing({
           channels,
           status: channels.length ? `${channels.length} live now` : "no one is live right now",

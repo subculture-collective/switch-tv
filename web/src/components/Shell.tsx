@@ -10,6 +10,7 @@ import {
   storedChoice,
   type Theme,
   type ThemeChoice,
+  themeChanged,
   themeChoices,
 } from "../theme.ts";
 import { AccountMenu } from "./AccountMenu.tsx";
@@ -45,6 +46,11 @@ export function Shell({
   const [choice, setChoice] = useState<ThemeChoice>(storedChoice);
   const [, redraw] = useState(0);
   useEffect(() => onSystemChange(() => redraw((n) => n + 1)), []);
+  useEffect(() => {
+    const follow = () => setChoice(storedChoice());
+    window.addEventListener(themeChanged, follow);
+    return () => window.removeEventListener(themeChanged, follow);
+  }, []);
   const pick = (next: ThemeChoice) => {
     choose(next);
     setChoice(next);
