@@ -603,7 +603,11 @@ func (c *Clips) save(ctx context.Context, userID string, cut *cutClip) (*Clip, e
 	}
 	length, started := cut.duration()
 	_, err = c.db.Exec(ctx,
-		"INSERT INTO clips (id, user_id, broadcast, recording, started_at, duration_ms, renditions, created_at, checked_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)",
+		// The category is the one the channel's streamer has set now (control/channel), if any.
+		`INSERT INTO clips (id, user_id, broadcast, recording, started_at, duration_ms, renditions, created_at, checked_at, category)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, (
+			SELECT nullif(ci.category, '') FROM channel_info ci JOIN users u ON u.id = ci.user_id
+			WHERE lower(u.name) || '.hang' = $3))`,
 		base64.RawURLEncoding.EncodeToString(id), userID, cut.broadcast, cut.recording, started, length.Milliseconds(), renditions, c.vod.now())
 	if err != nil {
 		return nil, err

@@ -93,3 +93,62 @@
   color: var(--live);
   font-weight: 600;
 }
+.channel-info-form {
+  display: grid;
+  gap: 12px;
+}
+.panel textarea,
+.panel select {
+  padding: 8px 12px;
+  font: 400 16px var(--display);
+  color: var(--ink);
+  background: var(--felt);
+  border: 1px solid var(--quiet);
+  border-radius: var(--radius);
+}
+.panel select {
+  min-height: 42px;
+}
+.panel textarea {
+  resize: vertical;
+}
+.panel label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel label.check input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+}
+.panel .hint {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--quiet);
+}
+.panel fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.panel legend {
+  padding: 0 4px;
+  font-weight: 700;
+}
+.panel fieldset > .btn {
+  justify-self: start;
+}
+.channel-info-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.panel fieldset.channel-info-panel {
+  gap: 8px;
+  background: var(--felt);
+}

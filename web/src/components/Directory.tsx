@@ -10,6 +10,13 @@ export interface Channel {
   name: string;
   broadcast: string;
   viewers: number;
+  /** What the streamer says about the stream; empty when they have not said. */
+  title: string;
+  category: string;
+  tags: string[];
+  /** An ISO 639 code, or empty. */
+  language: string;
+  mature: boolean;
 }
 
 const refreshMs = 2000;

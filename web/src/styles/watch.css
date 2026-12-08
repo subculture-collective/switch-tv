@@ -29,7 +29,7 @@
 .watch[data-theater] {
   background: var(--player);
 }
-.watch[data-theater] :is(.rail, .channel-bar, .past) {
+.watch[data-theater] :is(.rail, .channel-bar, .about, .past) {
   display: none;
 }
 
@@ -328,6 +328,7 @@
   margin: 2px 0 2px;
   font-size: 22px;
 }
+
 .channel-who h1 a {
   color: inherit;
   text-decoration: none;
@@ -335,8 +336,89 @@
 .channel-who h1 a:hover {
   text-decoration: underline;
 }
-.channel-what {
+
+.channel-what,
+.channel-title {
   margin: 0;
+}
+.channel-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.channel-badge img.badge {
+  display: block;
+  object-fit: cover;
+  background: var(--rule);
+}
+.stream-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.stream-tags li {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--rule);
+  overflow-wrap: anywhere;
+}
+.stream-tags .stream-category {
+  font-weight: 700;
+  color: var(--mint-text);
+  background: none;
+  padding-left: 0;
+}
+.stream-tags .stream-mature {
+  font-weight: 700;
+  color: #fff;
+  background: #c22d4b;
+}
+.about {
+  margin: 8px 20px 16px;
+}
+.about h2 {
+  font-size: 18px;
+}
+.about-text {
+  max-width: 70ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+.about-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.about-panel {
+  overflow-wrap: anywhere;
+}
+.about-panel img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+.about-panel h3 {
+  margin: 8px 0 4px;
+  font-size: 16px;
+}
+.about-panel p {
+  margin: 0 0 4px;
+  white-space: pre-line;
 }
 .channel-side {
   display: flex;
@@ -491,8 +573,8 @@
   .rail {
     display: none;
   }
-  /* As in Twitch's app: chat right under the video and the channel's row, past broadcasts
-     after it. */
+  /* As in Twitch's app: chat right under the video and the channel's row, the about section
+     and past broadcasts after it. */
   .watch-main {
     display: contents;
   }
@@ -500,6 +582,7 @@
   .chat-expand {
     order: 1;
   }
+  .about,
   .past {
     order: 2;
   }
