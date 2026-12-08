@@ -64,6 +64,34 @@ test("shows Offline when the channel is not live", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Watch live" })).toHaveCount(0);
 });
 
+test("an offline channel shows its last broadcast with a button to watch it", async ({ page }) => {
+  await answer(page, false);
+  await page.goto(page0);
+  const banner = page.getByTestId("channel-offline");
+  await expect(banner).toContainText("alice is offline.");
+  await expect(banner).toContainText("1:05");
+  await expect(banner.getByRole("link", { name: "Watch the last broadcast" })).toHaveAttribute(
+    "href",
+    "/?broadcast=alice.hang&recording=r1",
+  );
+});
+
+test("a live channel has no offline banner", async ({ page }) => {
+  await answer(page, true);
+  await page.goto(page0);
+  await expect(page.getByTestId("channel-live")).toBeVisible();
+  await expect(page.getByTestId("channel-offline")).toHaveCount(0);
+});
+
+test("a channel that never streamed says so and offers Follow", async ({ page }) => {
+  await answer(page, false);
+  await page.route("**/api/vods?*", (route) => route.fulfill({ json: { recordings: [] } }));
+  await page.goto(page0);
+  const banner = page.getByTestId("channel-offline");
+  await expect(banner).toContainText("has not streamed yet");
+  await expect(banner.getByRole("button", { name: "Follow" })).toBeVisible();
+});
+
 test("each tab has its own address and survives a reload", async ({ page }) => {
   await answer(page, false);
   await page.goto(page0);
