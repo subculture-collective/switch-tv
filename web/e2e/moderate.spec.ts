@@ -221,3 +221,53 @@ test("held messages wait for a moderator, and only their sender sees them", asyn
 
   for (const page of [alice, bob, mod]) await page.context().close();
 });
+
+test("moderators approve and reject held messages from the chat column", async ({ browser }) => {
+  const run = unique();
+  const broadcast = `held-${run}.hang`;
+  const channel = `chat:${broadcast}`;
+  const [aliceName, modName, otherName] = ["alice", "mod", "other"].map((who) => `${who}_${run}`);
+  const alice = await account(browser, aliceName);
+  const mod = await account(browser, modName, "moderator");
+  const other = await account(browser, otherName, "moderator");
+  for (const [page, name] of [
+    [alice, aliceName],
+    [mod, modName],
+    [other, otherName],
+  ] as const) {
+    await join(page, broadcast, name);
+  }
+  // Viewers have no queue.
+  await expect(alice.locator(".chat-held")).toHaveCount(0);
+  const count = (page: Page) => page.locator(".chat-held-count");
+  await expect(count(mod)).toHaveText("0");
+
+  expect(await callAs(mod, "chat:links", { channel, hold: true })).toBeUndefined();
+  await send(alice, "see https://a.example/one");
+  await send(alice, "see https://a.example/two");
+  await expect(count(mod)).toHaveText("2");
+  await expect(count(other)).toHaveText("2");
+
+  await mod.locator(".chat-held summary").click();
+  const queue = mod.getByRole("list", { name: "Held for review" });
+  await queue
+    .getByRole("listitem")
+    .filter({ hasText: "/one" })
+    .getByRole("button", { name: "Approve" })
+    .click();
+  // The other moderator hears of it from the channel.
+  await expect(count(other)).toHaveText("1");
+  await queue
+    .getByRole("listitem")
+    .filter({ hasText: "/two" })
+    .getByRole("button", { name: "Reject" })
+    .click();
+  await expect(count(mod)).toHaveText("0");
+  await expect(count(other)).toHaveText("0");
+
+  // The approved message is in everyone's chat; the rejected one left the sender's.
+  for (const page of [alice, mod, other]) {
+    await expect(page.locator("#log li")).toHaveText([/: see https:\/\/a\.example\/one$/]);
+  }
+  for (const page of [alice, mod, other]) await page.context().close();
+});

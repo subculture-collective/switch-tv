@@ -72,6 +72,47 @@
   color: var(--live);
   font-weight: 600;
 }
+.chat-held {
+  font-size: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+}
+.chat-held summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.chat-held-count {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  text-align: center;
+  background: var(--board);
+}
+.chat-held ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.chat-held li {
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+.chat-held li p,
+.chat-held-empty {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.chat-held-reason {
+  color: var(--quiet);
+}
+.chat-held-actions {
+  display: flex;
+  gap: 6px;
+}
 .chat-signin {
   margin: 0;
   font-size: 14px;
