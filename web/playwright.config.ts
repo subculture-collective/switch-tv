@@ -151,6 +151,12 @@ export default defineConfig({
         STAGE_FRONT_ROW_SEATS: String(frontRowSeats),
         // Past broadcasts and clips, from the store vod.spec.ts and clip.spec.ts record to.
         ...recordings.env,
+        // Channel emotes (emotes.spec.ts), in the same store under emotes/.
+        EMOTE_S3_ENDPOINT: recordings.env.RECORD_S3_ENDPOINT,
+        EMOTE_S3_BUCKET: recordings.env.RECORD_S3_BUCKET,
+        EMOTE_S3_REGION: recordings.env.RECORD_S3_REGION,
+        EMOTE_S3_ACCESS_KEY_ID: recordings.env.AWS_ACCESS_KEY_ID,
+        EMOTE_S3_SECRET_ACCESS_KEY: recordings.env.AWS_SECRET_ACCESS_KEY,
       },
       url: control.healthUrl,
       // The first run compiles controld and downloads Postgres.

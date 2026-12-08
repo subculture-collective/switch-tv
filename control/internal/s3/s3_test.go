@@ -1,7 +1,13 @@
 package s3
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +40,7 @@ func TestSignsAWSExamples(t *testing.T) {
 		if tc.rangeHeader != "" {
 			req.Header.Set("Range", tc.rangeHeader)
 		}
-		sign(req, "us-east-1", "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", at)
+		sign(req, nil, "us-east-1", "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", at)
 		if got := req.Header.Get("Authorization"); got != prefix+tc.want {
 			t.Errorf("%s: Authorization = %q, want %q", tc.url, got, prefix+tc.want)
 		}
@@ -60,5 +66,36 @@ func TestRefusesBadEndpoints(t *testing.T) {
 	s, err := New("http://127.0.0.1:4850/", "b", "auto", "k", "s")
 	if err != nil || !strings.HasSuffix(s.endpoint.String(), ":4850") {
 		t.Errorf("New = %v, %v", s, err)
+	}
+}
+
+func TestPutsAndDeletes(t *testing.T) {
+	type seen struct{ method, path, contentType, payload, body string }
+	var got []seen
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = append(got, seen{r.Method, r.URL.Path, r.Header.Get("Content-Type"), r.Header.Get("X-Amz-Content-Sha256"), string(body)})
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer server.Close()
+	s, err := New(server.URL, "b", "auto", "k", "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put(context.Background(), "emotes/a/x.png", []byte("png"), "image/png"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(context.Background(), "emotes/a/x.png"); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte("png"))
+	want := []seen{
+		{"PUT", "/b/emotes/a/x.png", "image/png", hex.EncodeToString(sum[:]), "png"},
+		{"DELETE", "/b/emotes/a/x.png", "", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", ""},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("requests = %+v, want %+v", got, want)
 	}
 }

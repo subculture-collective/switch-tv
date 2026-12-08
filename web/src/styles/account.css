@@ -58,6 +58,37 @@
   border-bottom: 1px solid var(--rule);
   overflow-wrap: anywhere;
 }
+.emotes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.emotes li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.emotes img {
+  width: auto;
+  max-width: 56px;
+  height: auto;
+  max-height: 56px;
+  object-fit: contain;
+}
+.emotes .mono {
+  flex: 1;
+  font: 400 14px var(--mono);
+  overflow-wrap: anywhere;
+}
+.emote-form {
+  display: grid;
+  gap: 12px;
+}
+.panel input[type="file"] {
+  padding: 8px 12px;
+}
 .error {
   color: var(--live);
   font-weight: 600;
