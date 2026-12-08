@@ -4,6 +4,8 @@
 export interface User {
   name: string;
   role: string;
+  // True until the account has a date of birth (accounts made before it was asked).
+  needs_birth_date?: boolean;
 }
 
 export interface Passkey {

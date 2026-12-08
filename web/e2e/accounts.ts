@@ -37,7 +37,7 @@ export function unique(): string {
 export async function signUp(page: Page, name: string, role = "viewer"): Promise<void> {
   const email = `${name}@example.com`;
   const sent = await page.request.post(`${webUrl}/api/auth/sign-up`, {
-    data: { email, name, password: "correct horse battery" },
+    data: { email, name, password: "correct horse battery", birth_date: "1990-05-05" },
   });
   expect(sent.status()).toBe(202);
   let mail: Mail | undefined;

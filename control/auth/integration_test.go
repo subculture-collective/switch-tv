@@ -258,7 +258,7 @@ func (e *env) signUp(t *testing.T, name string) (*client, map[string]any) {
 	t.Helper()
 	c := e.client(t)
 	email := name + "@example.com"
-	expect(t, "sign up", c.post("/api/auth/sign-up", map[string]string{"email": email, "password": password, "name": name}), http.StatusAccepted)
+	expect(t, "sign up", c.post("/api/auth/sign-up", map[string]string{"email": email, "password": password, "name": name, "birth_date": "2000-01-31"}), http.StatusAccepted)
 	got := c.post("/api/auth/verify-email", map[string]string{"token": token(t, e.mail.last(t), "verify")})
 	expect(t, "verify email", got, http.StatusOK)
 	return c, got.body
@@ -277,7 +277,7 @@ func (e *env) as(t *testing.T, name string, role auth.Role) (*client, map[string
 func TestSignUpVerifySignInSignOut(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)
-	signUp := map[string]string{"email": "Alice@Example.com", "password": password, "name": "alice"}
+	signUp := map[string]string{"email": "Alice@Example.com", "password": password, "name": "alice", "birth_date": "2000-01-31"}
 
 	got := c.post("/api/auth/sign-up", signUp)
 	expect(t, "sign up", got, http.StatusAccepted)
@@ -369,17 +369,17 @@ func TestSignUpDoesNotRevealAccounts(t *testing.T) {
 
 	// An address that has an account gets the same answer, and its owner an email without a link.
 	before := e.mail.count()
-	got := c.post("/api/auth/sign-up", map[string]string{"email": "alice@example.com", "password": "another password", "name": "mallory"})
+	got := c.post("/api/auth/sign-up", map[string]string{"email": "alice@example.com", "password": "another password", "name": "mallory", "birth_date": "2000-01-31"})
 	expect(t, "sign up with a used address", got, http.StatusAccepted)
 	notice := e.mail.last(t)
 	if e.mail.count() != before+1 || notice.To != "alice@example.com" || linkPattern.MatchString(notice.Text) {
 		t.Fatalf("notice = %+v", notice)
 	}
 
-	expect(t, "taken name", c.post("/api/auth/sign-up", map[string]string{"email": "bob@example.com", "password": password, "name": "ALICE"}), http.StatusConflict)
-	expect(t, "short password", c.post("/api/auth/sign-up", map[string]string{"email": "bob@example.com", "password": "short", "name": "bob"}), http.StatusBadRequest)
-	expect(t, "bad address", c.post("/api/auth/sign-up", map[string]string{"email": "Bob <bob@example.com>", "password": password, "name": "bob"}), http.StatusBadRequest)
-	expect(t, "bad name", c.post("/api/auth/sign-up", map[string]string{"email": "bob@example.com", "password": password, "name": "b o b"}), http.StatusBadRequest)
+	expect(t, "taken name", c.post("/api/auth/sign-up", map[string]string{"email": "bob@example.com", "password": password, "name": "ALICE", "birth_date": "2000-01-31"}), http.StatusConflict)
+	expect(t, "short password", c.post("/api/auth/sign-up", map[string]string{"email": "bob@example.com", "password": "short", "name": "bob", "birth_date": "2000-01-31"}), http.StatusBadRequest)
+	expect(t, "bad address", c.post("/api/auth/sign-up", map[string]string{"email": "Bob <bob@example.com>", "password": password, "name": "bob", "birth_date": "2000-01-31"}), http.StatusBadRequest)
+	expect(t, "bad name", c.post("/api/auth/sign-up", map[string]string{"email": "bob@example.com", "password": password, "name": "b o b", "birth_date": "2000-01-31"}), http.StatusBadRequest)
 }
 
 func TestPasswordReset(t *testing.T) {

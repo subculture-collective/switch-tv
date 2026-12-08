@@ -2,6 +2,7 @@
 // reset link, and choose a new password from one.
 
 import { api, type Challenge, fields, type User } from "../account-api.ts";
+import { today } from "../today.ts";
 import { FormError, useAttempt } from "./useAttempt.tsx";
 
 interface Props {
@@ -94,6 +95,11 @@ function SignUp({ onStatus }: { onStatus: (status: string) => void }) {
       <label>
         Name <input name="name" autoComplete="nickname" pattern="[A-Za-z0-9_]{3,25}" required />
       </label>
+      <label>
+        Date of birth{" "}
+        <input name="birth_date" type="date" autoComplete="bday" max={today()} required />
+      </label>
+      <p className="hint">You must be 13 or older. We never show your date of birth.</p>
       <label>
         Password{" "}
         <input
