@@ -10,6 +10,7 @@ import { publishBarcode, record, stop, stopAll } from "./recording.ts";
 import { control } from "./stack.ts";
 
 const children: ChildProcess[] = [];
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.afterEach(() => stopAll(children));
 // Logs what the player does to its MediaSource, for a clip that does not play to its end.
 test.beforeEach(async ({ page }) => {
@@ -153,6 +154,13 @@ test("a viewer clips a live stream and its recording, and each clip plays from i
   await expect(page.locator("#clip-by")).toHaveText(past.by);
   await expect(page.locator("#clip-date")).not.toBeEmpty();
   await expect(page.locator("#clip-views")).toHaveText(/^[1-9]/);
+  // Copy link, by keyboard, puts the clip page's own address on the clipboard.
+  const copy = page.getByRole("button", { name: /^(Copy link|Link copied)$/ });
+  await copy.focus();
+  await page.keyboard.press("Enter");
+  await expect(copy).toHaveText("Link copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+  expect(page.url()).toContain(`/clip.html?id=${past.id}`);
   const full = page.locator("#clip-broadcast");
   await expect(full).toHaveAttribute("href", new RegExp(`recording=${recording?.id}&t=1[12]$`));
   await full.click();

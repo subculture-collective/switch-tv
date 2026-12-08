@@ -10,6 +10,7 @@ import { publishBarcode, record, stop, stopAll } from "./recording.ts";
 import { control } from "./stack.ts";
 
 const children: ChildProcess[] = [];
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 // Burned clock against the page's chat: the panel checks every 100 ms, and the capture clock
 // runs up to about 0.3 s from the burned one (web/chat/README.md).
 const TOLERANCE_MS = 500;
@@ -121,8 +122,25 @@ test("a finished broadcast lists with its duration, and plays and seeks with its
     expect(Math.abs(error)).toBeLessThan(1_000);
   }
 
+  // Share copies a link to the recording that starts where the picture is now.
+  await video.evaluate((v: HTMLVideoElement) => v.pause());
+  const shareAt = await position(page);
+  // Its name changes to "Link copied" for a moment.
+  const share = page.getByRole("button", { name: /^(Share|Link copied)$/ });
+  await share.focus();
+  await page.keyboard.press("Enter");
+  await expect(share).toHaveText("Link copied");
+  const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+  expect(shared.pathname).toBe("/");
+  expect(shared.searchParams.get("broadcast")).toBe(stream);
+  expect(shared.searchParams.get("recording")).toBe(
+    new URL(page.url()).searchParams.get("recording"),
+  );
+  expect(Math.abs(Number(shared.searchParams.get("t")) - shareAt)).toBeLessThan(1.5);
+
   // It ends on the recording's last picture, still dated.
   await video.evaluate((v: HTMLVideoElement) => {
+    void v.play();
     v.currentTime = v.duration - 0.5;
   });
   await expect(video).toHaveJSProperty("ended", true, { timeout: 15_000 });

@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { channelPage } from "../../channel.ts";
 import { type ChannelInfo, languageName } from "../../channel-info.ts";
 import { formatDuration, type Recording } from "../../past.ts";
+import { ShareControl } from "../ShareControl.tsx";
 import { viewers } from "./ChannelRail.tsx";
 import { ReportMenu } from "./ReportMenu.tsx";
 import { initial } from "./useLiveChannels.ts";
@@ -21,9 +22,20 @@ interface Props {
   actions: ReactNode;
   /** What the streamer says about the stream; undefined while unknown. */
   info?: ChannelInfo;
+  /** The link Share copies, read at the click. */
+  shareUrl: () => string;
 }
 
-export function ChannelBar({ name, stream, viewerCount, live, status, actions, info }: Props) {
+export function ChannelBar({
+  name,
+  stream,
+  viewerCount,
+  live,
+  status,
+  actions,
+  info,
+  shareUrl,
+}: Props) {
   const startedAt = useStartedAt(stream, live);
   const uptime = useUptime(startedAt);
   return (
@@ -46,7 +58,7 @@ export function ChannelBar({ name, stream, viewerCount, live, status, actions, i
       <div className="channel-side">
         <div className="channel-actions">
           {actions}
-          <ShareButton />
+          <ShareControl url={shareUrl} label="Share" title={`${name} on Zaal`} />
           <ReportMenu target={{ type: "channel", id: name }} subject={name} />
         </div>
         <p className="channel-numbers">
@@ -154,19 +166,4 @@ function useUptime(startedAt: number | undefined): string | undefined {
   }, [startedAt]);
   if (startedAt === undefined) return undefined;
   return formatDuration(Math.max(0, now - startedAt));
-}
-
-function ShareButton() {
-  const [copied, setCopied] = useState(false);
-  const share = () => {
-    void navigator.clipboard?.writeText(location.href).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  };
-  return (
-    <button type="button" className="btn" onClick={share}>
-      {copied ? "Link copied" : "Share"}
-    </button>
-  );
 }

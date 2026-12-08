@@ -7,6 +7,7 @@ import type { Clip } from "../clips.ts";
 import { endAtLastFragments } from "../ending.ts";
 import { formatDuration, pastBroadcasts, vodPage } from "../past.ts";
 import "../styles/clip.css";
+import { ShareControl } from "./ShareControl.tsx";
 import { Shell } from "./Shell.tsx";
 
 type Loaded =
@@ -121,6 +122,15 @@ export function ClipPage() {
         <p>
           <output>{status}</output>
         </p>
+        {clip && (
+          <p className="clip-share">
+            <ShareControl
+              url={() => location.href}
+              label="Copy link"
+              title={`${channel} clip by ${clip.by}`}
+            />
+          </p>
+        )}
         {clip && (
           <dl className="clip-details">
             <dt>Channel</dt>
