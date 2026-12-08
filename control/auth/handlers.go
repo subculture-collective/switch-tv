@@ -58,6 +58,9 @@ func (s *Service) Handler() http.Handler {
 	mux.Handle("POST /api/me/email", signedIn(s.requestEmailChange))
 	mux.Handle("POST /api/me/email/confirm", signedIn(s.confirmEmailChange))
 	mux.Handle("PUT /api/me/birth-date", signedIn(s.setBirthDate))
+	mux.Handle("GET /api/me/sessions", signedIn(s.listSessions))
+	mux.Handle("DELETE /api/me/sessions", signedIn(s.endOthers))
+	mux.Handle("DELETE /api/me/sessions/{id}", signedIn(s.endSession))
 	mux.Handle("GET /api/chat/token", signedIn(s.chatToken))
 	mux.Handle("GET /api/passkeys", signedIn(s.listPasskeys))
 	mux.Handle("POST /api/passkeys/register/begin", signedIn(s.passkeyRegisterBegin))
@@ -283,8 +286,7 @@ func (s *Service) confirmReset(w http.ResponseWriter, r *http.Request) {
 				userID, hash); err != nil {
 				return err
 			}
-			_, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", userID)
-			return err
+			return endOtherSessions(ctx, tx, userID, nil)
 		})
 	}
 	if err != nil {
@@ -435,7 +437,7 @@ func (s *Service) setRole(w http.ResponseWriter, r *http.Request) {
 func (s *Service) signInAs(w http.ResponseWriter, r *http.Request, userID string) {
 	u, err := s.userByID(r.Context(), userID)
 	if err == nil {
-		err = s.startSession(r.Context(), w, userID)
+		err = s.startSession(r.Context(), w, r, userID)
 	}
 	if err != nil {
 		s.internal(w, "start session", err)

@@ -92,8 +92,7 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(ctx, "UPDATE users SET password_hash = $2 WHERE id = $1", u.ID, hash); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2", u.ID, keep)
-		return err
+		return endOtherSessions(ctx, tx, u.ID, keep)
 	})
 	if err != nil {
 		s.internal(w, "change password", err)

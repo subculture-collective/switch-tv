@@ -7,14 +7,16 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // startSession signs the user in on this response.
-func (s *Service) startSession(ctx context.Context, w http.ResponseWriter, userID string) error {
+func (s *Service) startSession(ctx context.Context, w http.ResponseWriter, r *http.Request, userID string) error {
 	token, hash := newToken()
 	expires := time.Now().Add(s.cfg.SessionTTL)
-	if _, err := s.db.Exec(ctx, "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
-		hash, userID, expires); err != nil {
+	if _, err := s.db.Exec(ctx, "INSERT INTO sessions (token_hash, user_id, expires_at, device) VALUES ($1, $2, $3, $4)",
+		hash, userID, expires, deviceLabel(r.UserAgent())); err != nil {
 		return err
 	}
 	http.SetCookie(w, &http.Cookie{
@@ -46,13 +48,28 @@ func (s *Service) SessionUser(r *http.Request) (*User, error) {
 	if err != nil {
 		return nil, nil
 	}
+	// The CTE refreshes last_used_at only when it is stale, so a busy session is not a write
+	// per request.
 	u, err := scanUser(s.db.QueryRow(r.Context(),
-		"SELECT "+prefixed("u.", userColumns)+" FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()",
-		hashToken(cookie.Value)))
+		"WITH touched AS (UPDATE sessions SET last_used_at = now() WHERE token_hash = $1 AND expires_at > now() AND last_used_at < now() - $2::interval) "+
+			"SELECT "+prefixed("u.", userColumns)+" FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()",
+		hashToken(cookie.Value), lastUsedGranularity))
 	if errors.Is(err, errNotFound) {
 		return nil, nil
 	}
 	return u, err
+}
+
+// lastUsedGranularity is how stale last_used_at may get before a request refreshes it.
+const lastUsedGranularity = "5 minutes"
+
+// endOtherSessions ends every session of the user except the one whose token hash is keep.
+// Pass a nil keep to end them all.
+func endOtherSessions(ctx context.Context, db interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, userID string, keep []byte) error {
+	_, err := db.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1 AND token_hash IS DISTINCT FROM $2", userID, keep)
+	return err
 }
 
 // prefixed qualifies the columns in userColumns with a table alias.
