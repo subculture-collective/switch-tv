@@ -45,7 +45,7 @@ async function deliveryTime(from: Page, to: Page, text: string): Promise<number>
     Object.assign(window, { arrival });
   }, text);
 
-  await from.getByLabel("Message").fill(text);
+  await from.getByLabel("Message", { exact: true }).fill(text);
   const sent = await from.evaluate(() => {
     const at = Date.now();
     document.querySelector<HTMLFormElement>("#send")?.requestSubmit();
@@ -84,7 +84,7 @@ function nameColor(page: Page): Promise<string> {
 
 /** Types a message and presses Send. */
 async function type(page: Page, text: string): Promise<void> {
-  await page.getByLabel("Message").fill(text);
+  await page.getByLabel("Message", { exact: true }).fill(text);
   await page.getByRole("button", { name: "Send" }).click();
 }
 
@@ -102,7 +102,7 @@ async function checkReplies(
   await type(alice, "who is here?");
   await answer.click();
   await expect(bob.locator(".chat-replying")).toContainText("who is here?");
-  await expect(bob.getByLabel("Message")).toBeFocused();
+  await expect(bob.getByLabel("Message", { exact: true })).toBeFocused();
   await type(bob, "me");
   await expect(bob.locator(".chat-replying")).toHaveCount(0);
   const quote = guest.locator(".chat-quote");
@@ -122,12 +122,20 @@ async function checkReplies(
   await expect(bob.getByRole("alert")).toHaveText(
     "Not sent: the message you are replying to is gone",
   );
-  await expect(bob.getByLabel("Message")).toHaveValue("too late");
+  await expect(bob.getByLabel("Message", { exact: true })).toHaveValue("too late");
   await expect(bob.locator(".chat-replying")).toBeVisible();
   await bob.getByRole("button", { name: "Cancel reply" }).click();
   await bob.getByRole("button", { name: "Send" }).click();
+  // The parent stays as a placeholder until a reload.
+  await expect(items).toHaveText([
+    /: hello alice$/,
+    /: from the mod$/,
+    /: message deleted$/,
+    /: me$/,
+    /: too late$/,
+  ]);
+  for (const page of [guest, alice, bob]) await page.reload();
   await expect(items).toHaveText([/: hello alice$/, /: from the mod$/, /: me$/, /: too late$/]);
-  await guest.reload();
   await expect(quote).toHaveText(`↩ ${parentName}: deleted`);
 }
 
@@ -152,7 +160,7 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   expect(back).toBeLessThan(500);
 
   const guest = await watch(browser, broadcast);
-  await expect(guest.getByLabel("Message")).toBeDisabled();
+  await expect(guest.getByLabel("Message", { exact: true })).toBeDisabled();
   const items = guest.getByRole("listitem");
   await expect(items).toHaveText([/alice_\w+: hello bob$/, /bob_\w+: hello alice$/]);
   for (const item of await items.all()) {
@@ -163,7 +171,19 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   const id = await items.first().getAttribute("data-id");
   await rpcAs(moderator, "chat:delete", { channel: `chat:${broadcast}`, id });
   const late = await watch(browser, broadcast);
-  for (const page of [alice, bob, guest, moderator, late]) {
+  // Pages that had the message on screen keep a placeholder, which a reload drops.
+  await expect(late.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
+  for (const page of [alice, bob, guest]) {
+    await expect(page.getByRole("listitem")).toHaveText([
+      /alice_\w+: message deleted$/,
+      /bob_\w+: hello alice$/,
+    ]);
+  }
+  await expect(moderator.getByRole("listitem").first()).toHaveText(
+    /alice_\w+: hello bob \(deleted\)$/,
+  );
+  for (const page of [alice, bob, guest, moderator]) {
+    await page.reload();
     await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
 
@@ -245,7 +265,7 @@ test("the send box says why a message cannot go out, and keeps it", async ({ bro
   await expect(tab.getByRole("alert")).toHaveText(
     /^Slow mode: one message every 30s; try again in \d+s\.$/,
   );
-  await expect(tab.getByLabel("Message")).toHaveValue("second");
+  await expect(tab.getByLabel("Message", { exact: true })).toHaveValue("second");
   // Joining again shows the wait before sending.
   await tab.reload();
   await expect(blocked(tab)).toHaveText(/^Slow mode: you can send again in \d+s\.$/);
@@ -257,7 +277,7 @@ test("the send box says why a message cannot go out, and keeps it", async ({ bro
   // A blocked word is refused with its own message.
   await type(alice, "an e2eblockedword here");
   await expect(alice.getByRole("alert")).toHaveText(/blocked word/);
-  await expect(alice.getByLabel("Message")).toHaveValue("an e2eblockedword here");
+  await expect(alice.getByLabel("Message", { exact: true })).toHaveValue("an e2eblockedword here");
 
   // A time-out and a ban stop sending at once, and lifting them starts it again.
   const user = await accountId(alice);
@@ -266,7 +286,7 @@ test("the send box says why a message cannot go out, and keeps it", async ({ bro
   await expect(send(alice)).toBeDisabled();
   await rpcAs(moderator, "chat:ban", { channel, user_id: user });
   await expect(blocked(alice)).toHaveText("You are banned from this channel.");
-  await expect(alice.getByLabel("Message")).toBeDisabled();
+  await expect(alice.getByLabel("Message", { exact: true })).toBeDisabled();
   await rpcAs(moderator, "chat:unban", { channel, user_id: user });
   await expect(blocked(alice)).toHaveCount(0);
   await type(alice, "back");
@@ -279,7 +299,7 @@ test("a draft survives a reload, and Up recalls sent messages", async ({ browser
   const run = unique();
   const broadcast = `drafts-${run}.hang`;
   const page = await join(browser, broadcast, `drafts_${run}`);
-  const box = page.getByLabel("Message");
+  const box = page.getByLabel("Message", { exact: true });
 
   await box.fill("half a thought");
   await page.reload();
@@ -619,4 +639,105 @@ test("hiding a user removes their messages and replies to them for this viewer, 
   await expect(viewer.getByText("No one is hidden.")).toBeVisible();
   await viewer.goto(`${control.webUrl}/chat.html?broadcast=${broadcast}`);
   await expect(viewer.getByRole("listitem")).toHaveCount(6);
+});
+
+test("moderators delete, time out and ban from the chat column, and viewers have no controls", async ({
+  browser,
+}) => {
+  const run = unique();
+  const broadcast = `modinline_${run}.hang`;
+  const channel = `chat:${broadcast}`;
+  const [alice, bob, mod, boss] = ["alice", "bob", "mod", "boss"].map((who) => `${who}_${run}`);
+  const pageAlice = await join(browser, broadcast, alice);
+  const pageBob = await join(browser, broadcast, bob);
+  const pageMod = await join(browser, broadcast, mod, "moderator");
+  await type(pageAlice, "hello");
+  await type(pageBob, "unwanted");
+  await expect(pageMod.getByRole("listitem")).toHaveCount(2);
+
+  // Viewers see no controls, and the service refuses their calls.
+  await expect(pageBob.getByRole("button", { name: /^Delete message/ })).toHaveCount(0);
+  await pageBob.getByRole("button", { name: alice }).first().click();
+  await expect(pageBob.getByRole("dialog").getByRole("listitem")).toHaveCount(1);
+  await expect(
+    pageBob.getByRole("dialog").getByRole("heading", { name: "Moderation" }),
+  ).toHaveCount(0);
+  await pageBob.keyboard.press("Escape");
+  const id = await pageBob.getByRole("listitem").last().getAttribute("data-id");
+  await expect(rpcAs(pageBob, "chat:delete", { channel, id })).rejects.toMatchObject({ code: 403 });
+  await expect(
+    rpcAs(pageBob, "chat:timeout", { channel, user_id: await accountId(pageAlice), seconds: 60 }),
+  ).rejects.toMatchObject({ code: 403 });
+
+  // Delete asks for nothing. Moderators see the text struck through, viewers a placeholder, and a
+  // page opened later does not have it.
+  await pageMod.getByRole("button", { name: `Delete message from ${bob}` }).click();
+  const gone = pageMod.getByRole("listitem").last();
+  await expect(gone).toHaveClass(/deleted/);
+  await expect(gone).toContainText("unwanted (deleted)");
+  for (const page of [pageAlice, pageBob]) {
+    await expect(page.getByRole("listitem").last()).toContainText(`${bob}: message deleted`);
+    await expect(page.getByRole("listitem").last()).not.toContainText("unwanted");
+  }
+  await expect(pageMod.getByRole("button", { name: `Delete message from ${bob}` })).toHaveCount(0);
+  const late = await watch(browser, broadcast);
+  await expect(late.getByRole("listitem")).toHaveText([/alice_\w+: hello$/]);
+
+  // A time-out from a preset has no confirmation, and the viewer is stopped at once.
+  await pageMod.getByRole("button", { name: alice }).first().click();
+  const card = pageMod.getByRole("dialog");
+  await expect(card.getByRole("heading", { name: "Moderation" })).toBeVisible();
+  await card.getByRole("button", { name: "Time out for 10 minutes" }).click();
+  await expect(card.getByRole("status")).toHaveText(`Timed out ${alice} for 10 minutes.`);
+  await expect(card).toContainText("Timed out until");
+  await expect(pageAlice.locator(".chat-blocked")).toHaveText(/^You are timed out for another/);
+  await card.getByRole("button", { name: "Lift time-out" }).click();
+  await expect(card.getByRole("button", { name: "Lift time-out" })).toHaveCount(0);
+  await expect(pageAlice.locator(".chat-blocked")).toHaveCount(0);
+
+  // A custom length, whole and in range.
+  await card.getByLabel("Custom length").fill("0");
+  await expect(card.getByRole("button", { name: "Time out", exact: true })).toBeDisabled();
+  await expect(card).toContainText("Choose a whole length");
+  await card.getByLabel("Custom length").fill("90");
+  await card.getByRole("button", { name: "Time out", exact: true }).click();
+  await expect(card.getByRole("status")).toHaveText(`Timed out ${alice} for 90 minutes.`);
+  await card.getByRole("button", { name: "Lift time-out" }).click();
+  await expect(card.getByRole("button", { name: "Lift time-out" })).toHaveCount(0);
+
+  // A ban asks first; cancelling bans no one.
+  await card.getByRole("button", { name: "Ban", exact: true }).click();
+  await expect(card).toContainText(`Ban ${alice} from this channel?`);
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await expect(pageAlice.getByLabel("Message", { exact: true })).toBeEnabled();
+  await card.getByRole("button", { name: "Ban", exact: true }).click();
+  await card.getByRole("button", { name: "Confirm ban" }).click();
+  await expect(card).toContainText("Banned from this channel.");
+  await expect(pageAlice.locator(".chat-blocked")).toHaveText("You are banned from this channel.");
+  await expect(pageAlice.getByLabel("Message", { exact: true })).toBeDisabled();
+  await card.getByRole("button", { name: "Unban" }).click();
+  await expect(card.getByRole("button", { name: "Unban" })).toHaveCount(0);
+  await expect(pageAlice.getByLabel("Message", { exact: true })).toBeEnabled();
+  await pageMod.keyboard.press("Escape");
+
+  // Moderators cannot act on themselves: their own card has no controls.
+  await type(pageMod, "from the mod");
+  await pageMod.getByRole("button", { name: mod }).first().click();
+  await expect(card.getByRole("heading", { name: "Moderation" })).toHaveCount(0);
+  await pageMod.keyboard.press("Escape");
+
+  // Every action is in the admin's audit log.
+  const pageBoss = await open(browser);
+  await signUp(pageBoss, boss, "admin");
+  await pageBoss.goto(`${control.webUrl}/moderate.html?broadcast=${broadcast}`);
+  const log = pageBoss.getByRole("list", { name: "Audit log" }).getByRole("listitem");
+  await expect(log.filter({ hasText: ` in ${channel}` })).toHaveText([
+    new RegExp(`${mod} unbanned ${alice} in`),
+    new RegExp(`${mod} banned ${alice} in`),
+    new RegExp(`${mod} unbanned ${alice} in`),
+    new RegExp(`${mod} timed out ${alice} until`),
+    new RegExp(`${mod} unbanned ${alice} in`),
+    new RegExp(`${mod} timed out ${alice} until`),
+    new RegExp(`${mod} deleted a message from ${bob} in`),
+  ]);
 });
