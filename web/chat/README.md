@@ -16,8 +16,16 @@ a badge for a streamer, moderator or admin ([identity.ts](identity.ts),
 A signed-in viewer's rows have a reply button; the send box then says who is being
 answered, until the message is sent, × or Escape. A refused reply stays in the box.
 A reply quotes the other message on one line, and a click on the quote scrolls to it
-if the log still has it ([ChatReply.tsx](../src/components/ChatReply.tsx)). The room
-marks a reply to the viewer's own message (`repliesToViewer`, [replies.ts](replies.ts)).
+if the log still has it ([ChatReply.tsx](../src/components/ChatReply.tsx)).
+
+## What a row shows
+
+The page reads each message's `text` itself and renders it as text, never as HTML
+([tokens.ts](tokens.ts)): `http` and `https` addresses become links, and `@name` is a
+mention when no letter, digit, `_` or `@` comes before it, so an email address is not
+one. A message that mentions the signed-in viewer by name, in any letter case, or
+replies to them is highlighted ([attention.ts](attention.ts)), live and beside a
+recording. Guests see no highlight, and the viewer's own messages get none.
 
 ## In step with the video
 

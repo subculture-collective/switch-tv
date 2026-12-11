@@ -28,3 +28,9 @@ export async function openSession(gatewayUrl: string): Promise<Session> {
   });
   return { client, name };
 }
+
+/** The signed-in account's name, for pages that read chat as a guest; null for a guest. */
+export async function viewerName(): Promise<string | null> {
+  const response = await requestToken().catch(() => null);
+  return response?.ok ? (await response.json()).name : null;
+}

@@ -14,6 +14,7 @@ import {
 } from "react";
 import { loadReplay, type ReplayMessage, reached, replayLine } from "../../../chat/replay.ts";
 import type { Player, PlayerOptions } from "../../../player/index.ts";
+import { viewerName } from "../../chat-session.ts";
 import { type Clip, createClip, MAX_LIVE_CLIP_MS, signedIn } from "../../clips.ts";
 import { type ChatConfig, chatConfig, watchConfig } from "../../config.ts";
 import { frontRowSeats } from "../../frontrow.ts";
@@ -480,6 +481,10 @@ function ReplayChat({
   const [messages, setMessages] = useState<ReplayMessage[]>([]);
   const lines = useMemo(() => messages.map(replayLine), [messages]);
   const [shown, setShown] = useState(0);
+  const [viewer, setViewer] = useState<string | null>(null);
+  useEffect(() => {
+    void viewerName().then(setViewer);
+  }, []);
   useEffect(() => {
     let current = true;
     if (!recording.started_at) {
@@ -528,7 +533,7 @@ function ReplayChat({
       </p>
       <ul id="chat-log" className="chat-log" aria-live="polite">
         {lines.slice(0, shown).map((line) => (
-          <ChatRow key={line.id} line={line} />
+          <ChatRow key={line.id} line={line} viewer={viewer} />
         ))}
       </ul>
     </section>

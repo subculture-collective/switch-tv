@@ -41,6 +41,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     lines,
     dropped,
     canSend,
+    viewer,
     room: rules,
     sendError,
     held,
@@ -101,6 +102,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
           <ChatRow
             key={line.id}
             line={line}
+            viewer={viewer}
             onReply={canSend && !rules.banned ? setReplyTo : undefined}
           />
         ))}
