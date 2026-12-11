@@ -2,6 +2,7 @@
 // viewers, and it goes away when the stream stops. controld runs with a 1 s viewer heartbeat.
 import type { ChildProcess } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
+import { followed, signedInFollows } from "./follows.ts";
 import { listed } from "./stack.ts";
 import { publishSrt, signUpStreamer } from "./streamer.ts";
 
@@ -189,4 +190,68 @@ test("a viewer who hides mature streams has no mature filter, and none is shown"
   await expect(page.getByRole("status")).toHaveText("no live channel matches the filters");
   await page.goto("/directory.html");
   await expect(page.locator(".cards .card .channel")).toHaveText(["Ann"]);
+});
+
+// Follow buttons on the cards, and the following page (#239, #251). The follow endpoints are
+// answered by the test too.
+test("a card's Follow shows at once, offers Undo on unfollow, and works from the keyboard", async ({
+  page,
+}) => {
+  await answer(page, 1);
+  const follows = await signedInFollows(page, []);
+  let release: () => void = () => {};
+  follows.hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.goto("/directory.html");
+  const card = page.getByRole("main").getByRole("listitem").filter({ hasText: "Any% tonight" });
+  await card.getByRole("button", { name: "Follow Chan00" }).click();
+  // The server has not answered, and the button already says so.
+  await expect(card.getByRole("button", { name: "Following Chan00" })).toBeVisible();
+  release();
+  await expect.poll(() => follows.calls).toEqual(["PUT chan00"]);
+
+  // Enter opens the menu, Escape closes it and keeps the focus on the button.
+  const button = card.getByRole("button", { name: "Following Chan00" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Following Chan00" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  // Unfollow asks nothing; Undo is offered, and takes it back.
+  await button.click();
+  await page.getByRole("menuitem", { name: "Unfollow" }).click();
+  await expect(card.getByRole("button", { name: "Follow Chan00" })).toBeVisible();
+  const notice = page.locator(".follow-notice p").filter({ hasText: "Unfollowed Chan00." });
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Undo" }).click();
+  await expect(card.getByRole("button", { name: "Following Chan00" })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await expect.poll(() => follows.calls).toEqual(["PUT chan00", "DELETE chan00", "PUT chan00"]);
+});
+
+test("Undo goes away after a few seconds", async ({ page }) => {
+  await answer(page, 1);
+  await signedInFollows(page, [followed("Chan00", { live: true, viewers: 1 })]);
+  await page.goto("/directory.html");
+  await page.getByRole("button", { name: "Following Chan00" }).click();
+  await page.getByRole("menuitem", { name: "Unfollow" }).click();
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await expect(undo).toBeHidden({ timeout: 9_000 });
+});
+
+test("a follow the server refuses is taken back with a message", async ({ page }) => {
+  await answer(page, 1);
+  const follows = await signedInFollows(page, []);
+  follows.refuse = { status: 409, error: "you can follow at most 500 channels" };
+  await page.goto("/directory.html");
+  await page.getByRole("button", { name: "Follow Chan00" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not follow Chan00: you can follow at most 500 channels",
+  );
+  await expect(page.getByRole("button", { name: "Follow Chan00" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Following Chan00" })).toHaveCount(0);
 });

@@ -18,6 +18,7 @@ import { channelPage } from "../channel.ts";
 import { getMature, listable } from "../preferences.ts";
 import "../styles/directory.css";
 import { BrowseFilters } from "./BrowseFilters.tsx";
+import { FollowButton } from "./FollowButton.tsx";
 import { Shell } from "./Shell.tsx";
 
 export interface Channel {
@@ -179,6 +180,7 @@ export function Card({
           {viewers} {viewers === 1 ? "viewer" : "viewers"}
         </span>
       </p>
+      <FollowButton channel={{ name, broadcast, viewers, title, category, tags }} live />
     </li>
   );
 }

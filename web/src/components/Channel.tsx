@@ -30,6 +30,7 @@ import {
 } from "../past.ts";
 import "../styles/channel.css";
 import { loadViewer } from "../viewer.ts";
+import { FollowButton } from "./FollowButton.tsx";
 import { Shell } from "./Shell.tsx";
 import { About } from "./watch/About.tsx";
 import { viewers } from "./watch/ChannelRail.tsx";
@@ -101,6 +102,10 @@ export function Channel() {
             </p>
           </div>
           <div className="channel-actions">
+            <FollowButton
+              channel={{ ...listed, name: shownName, broadcast }}
+              live={listed !== undefined}
+            />
             <ShareButton />
             <button
               type="button"

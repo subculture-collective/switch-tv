@@ -14,6 +14,7 @@ import {
   themeChoices,
 } from "../theme.ts";
 import { AccountMenu } from "./AccountMenu.tsx";
+import { FollowNotice } from "./FollowNotice.tsx";
 import markDark from "./marks/mark-dark.svg";
 import markPrimary from "./marks/mark-primary.svg";
 import markViolet from "./marks/mark-violet.svg";
@@ -115,6 +116,7 @@ export function Shell({
           {children}
         </main>
       )}
+      <FollowNotice />
       {!app && (
         <footer className="shell-footer">
           <a href="/docs/">Docs</a>
