@@ -1,12 +1,12 @@
 [Unit]
 Description=switch-tv chat service (chatd), on 127.0.0.1:4706 for the gateway only
 Wants=switch-tv-nats.service
-After=network.target switch-tv-nats.service tailscaled.service
+After=network.target switch-tv-nats.service
 
 [Service]
 DynamicUser=yes
 Environment=CHAT_ADDR=127.0.0.1:4706
-Environment=CHAT_METRICS_ADDR=100.89.86.53:9106
+Environment=CHAT_METRICS_ADDR=127.0.0.1:9106
 Environment=NATS_URL=nats://127.0.0.1:4704
 ExecStart=/usr/local/lib/switch-tv/bin/chatd
 Restart=always

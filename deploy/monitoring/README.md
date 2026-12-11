@@ -31,19 +31,23 @@ through [local.sh](local.sh):
 
 ## What each component serves
 
-Each metrics listener is off until its address is set. Production addresses
-are on Kvant's tailnet address, so only the tailnet reaches them. The firewall
-lets Dozor reach the probe's (9107) and keeps the rest closed: nothing scrapes
-them since 2026-12-11, so read them on Kvant with `curl`.
+Each metrics listener is off until its address is set. In production they are
+on loopback, because nothing scrapes them since 2026-12-11: read them on Kvant
+with `curl`. The probe's (9107) is on Kvant's tailnet address, for Uptime Kuma
+on Dozor.
+
+On Kvant, Tailscale's own firewall chain accepts everything that arrives on
+`tailscale0` before ufw sees it, so a ufw rule there limits nothing. The
+tailnet's access policy decides which devices reach the probe.
 
 | Component | Setting | Production address | Metrics |
 |---|---|---|---|
-| Relay | `[internal] listen` in `relay.toml`; `RELAY_METRICS_ADDR` for `scripts/dev.sh` | `100.89.86.53:9101` | moq-relay's own: refused sessions, accept failures, cache |
-| Control plane | `METRICS_ADDR` | `100.89.86.53:9102` | Player QoE: `switchtv_qoe_*` ([control](../../control/README.md#player-qoe)) |
-| Ingest gateway | `INGEST_METRICS_ADDR` (`ingestd -metrics`) | `100.89.86.53:9103` | `switchtv_ingest_*`: admissions by stream key outcome, SRT callers, bytes and drops |
-| Packager | `MEDIAMTX_METRICS_ADDR` | `100.89.86.53:9104` | MediaMTX's own: HLS muxers and sessions, paths, SRT |
-| Chat gateway | `CHAT_GATEWAY_METRICS_ADDR` (Centrifugo's internal port) | `100.89.86.53:9105` | Centrifugo's own: clients, subscriptions, proxy calls |
-| Chat service | `CHAT_METRICS_ADDR` | `100.89.86.53:9106` | `switchtv_chat_calls_total` by method and result |
+| Relay | `[internal] listen` in `relay.toml`; `RELAY_METRICS_ADDR` for `scripts/dev.sh` | `127.0.0.1:9101` | moq-relay's own: refused sessions, accept failures, cache |
+| Control plane | `METRICS_ADDR` | `127.0.0.1:9102` | Player QoE: `switchtv_qoe_*` ([control](../../control/README.md#player-qoe)) |
+| Ingest gateway | `INGEST_METRICS_ADDR` (`ingestd -metrics`) | `127.0.0.1:9103` | `switchtv_ingest_*`: admissions by stream key outcome, SRT callers, bytes and drops |
+| Packager | `MEDIAMTX_METRICS_ADDR` | `127.0.0.1:9104` | MediaMTX's own: HLS muxers and sessions, paths, SRT |
+| Chat gateway | `CHAT_GATEWAY_METRICS_ADDR` (Centrifugo's internal port) | `127.0.0.1:9105` | Centrifugo's own: clients, subscriptions, proxy calls |
+| Chat service | `CHAT_METRICS_ADDR` | `127.0.0.1:9106` | `switchtv_chat_calls_total` by method and result |
 | Transcoder | `TRANSCODE_METRICS_DIR` | node-exporter's textfile directory, `/var/lib/node-exporter-textfile` on Kvant | `switchtv_transcode_up`, `_starts_total`, `_failures_total` per stream |
 
 The Go services also serve Go runtime and process metrics. The `moq import`
@@ -54,20 +58,20 @@ per stream for node-exporter's textfile collector. node-exporter left Kvant on
 
 The relay's internal listener also serves `/sessions`, `/nodes` and
 `/sessions/revalidate` without authentication. moq-relay allows it on loopback
-or a private overlay such as the tailnet, and the firewall keeps it closed.
+or a private overlay such as the tailnet; in production it is on loopback.
 MediaMTX lets any address read its metrics (`services/packager/mediamtx.yml`),
-so its listener's address and the firewall decide who can.
+so its listener's address decides who can.
 
 ## In production
 
 On Kvant, [deploy/tv](../tv/README.md) starts every component on the addresses
-above, installs the probe and lets Dozor reach the probe's metrics, for Uptime
-Kuma. [deploy/relay](../relay/README.md) sets the relay's address.
+above and installs the probe on the tailnet address, for Uptime Kuma.
+[deploy/relay](../relay/README.md) sets the relay's address.
 
 From 2026-12-06 to 2026-12-11, Prometheus on Dozor scraped every listener and
 Grafana read the QoE events from Postgres through a read-only login. #341
-removed that setup: the login, Postgres's tailnet address and the firewall rules
-for them.
+removed that setup: the login, Postgres's tailnet address, the firewall rules
+for them, and the tailnet addresses of every listener but the probe's.
 
 ## The dashboards, locally
 

@@ -1,7 +1,7 @@
 [Unit]
 Description=switch-tv MoQ relay (relay.subcult.tv)
 Wants=network-online.target switch-tv-relay-auth.service
-After=network-online.target switch-tv-relay-auth.service tailscaled.service
+After=network-online.target switch-tv-relay-auth.service
 
 [Service]
 User=switch-relay

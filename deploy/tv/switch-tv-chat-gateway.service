@@ -1,14 +1,14 @@
 [Unit]
 Description=switch-tv chat gateway (Centrifugo), WebSocket on 127.0.0.1:4705
 Wants=switch-tv-nats.service switch-tv-chat.service
-After=network.target switch-tv-nats.service switch-tv-chat.service tailscaled.service
+After=network.target switch-tv-nats.service switch-tv-chat.service
 
 [Service]
 DynamicUser=yes
 Environment=CENTRIFUGO_HTTP_SERVER_ADDRESS=127.0.0.1
 Environment=CENTRIFUGO_HTTP_SERVER_PORT=4705
-# /metrics and /health move off the client port, to the tailnet (deploy/monitoring).
-Environment=CENTRIFUGO_HTTP_SERVER_INTERNAL_ADDRESS=100.89.86.53
+# /metrics and /health move off the client port, to loopback (deploy/monitoring).
+Environment=CENTRIFUGO_HTTP_SERVER_INTERNAL_ADDRESS=127.0.0.1
 Environment=CENTRIFUGO_HTTP_SERVER_INTERNAL_PORT=9105
 Environment=CENTRIFUGO_CLIENT_ALLOWED_ORIGINS=https://zaal.subcult.tv
 Environment=CENTRIFUGO_RPC_PROXY_ENDPOINT=http://127.0.0.1:4706/centrifugo/rpc
