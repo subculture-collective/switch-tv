@@ -6,6 +6,8 @@ const message = (id: string, at: number): ReplayMessage => ({
   id,
   user: "alice",
   text: id,
+  color: "teal",
+  badges: [],
   received_at_ms: at,
 });
 

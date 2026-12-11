@@ -3,6 +3,7 @@
 import { memo } from "react";
 import type { ChatLine } from "../../chat/room.ts";
 import { tokenize } from "../../chat/tokens.ts";
+import { ChatName } from "./ChatName.tsx";
 
 export const ChatRow = memo(function ChatRow({ line }: { line: ChatLine }) {
   return (
@@ -14,7 +15,7 @@ export const ChatRow = memo(function ChatRow({ line }: { line: ChatLine }) {
       <time className="chat-time" dateTime={new Date(line.receivedAtMs).toISOString()}>
         {new Date(line.receivedAtMs).toLocaleTimeString()}
       </time>{" "}
-      <span className="chat-user">{line.user}</span>:{" "}
+      <ChatName user={line.user} color={line.color} badges={line.badges} />:{" "}
       <span className="chat-text">
         {tokenize(line.text).map((token, index) => {
           const key = `${index}`;
