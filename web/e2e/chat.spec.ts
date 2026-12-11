@@ -395,3 +395,92 @@ test("the picker puts an emote and an emoji into the send box, and remembers the
 
   await alice.context().close();
 });
+
+test("Tab completes names, emoji and emotes without sending", async ({ browser }) => {
+  const run = unique();
+  const name = `alice_${run}`;
+  const broadcast = `${name}.hang`;
+  const alice = await join(browser, broadcast, name, "streamer");
+  const added = await alice.request.post(`${control.webUrl}/api/channels/${name}/emotes`, {
+    data: { code: "Blink", image: blinking },
+  });
+  expect(added.status()).toBe(201);
+  const bob = await join(browser, broadcast, `bob_${run}`);
+  await type(bob, "hi all");
+  await alice.reload();
+  await expect(alice.getByRole("listitem")).toHaveText([/: hi all$/]);
+
+  const box = alice.getByLabel("Message");
+  const options = alice.getByRole("option");
+  const items = alice.getByRole("listitem");
+
+  // "@" and letters suggest those who spoke, as a combobox; Tab accepts and the box keeps going.
+  await box.fill("@bo");
+  await expect(box).toHaveRole("combobox");
+  await expect(box).toHaveAttribute("aria-expanded", "true");
+  await expect(options).toHaveText([`@bob_${run}`]);
+  await expect(options).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveAttribute(
+    "aria-activedescendant",
+    (await options.getAttribute("id")) ?? "",
+  );
+  await box.press("Tab");
+  await expect(box).toHaveValue(`@bob_${run} `);
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAttribute("aria-expanded", "false");
+
+  // ":" and letters suggest emoji; Enter accepts one and does not send.
+  await box.pressSequentially(":fir");
+  await expect(options.first()).toHaveAccessibleName("🔥 :fire:");
+  await box.press("Enter");
+  await expect(box).toHaveValue(`@bob_${run} 🔥 `);
+  await expect(items).toHaveCount(1);
+
+  // A bare word suggests emotes but offers them only: Enter still sends what was typed.
+  await box.fill("Bl");
+  await expect(options).toHaveText(["Blink"]);
+  await expect(options).toHaveAttribute("aria-selected", "false");
+  await expect(box).not.toHaveAttribute("aria-activedescendant", /.+/);
+  await box.press("Enter");
+  await expect(items).toHaveText([/: hi all$/, /: Bl$/]);
+  // Down chooses, and Enter then accepts; Tab accepts the first.
+  await box.fill("Bl");
+  await box.press("ArrowDown");
+  await expect(options).toHaveAttribute("aria-selected", "true");
+  await box.press("Enter");
+  await expect(box).toHaveValue("Blink ");
+  await expect(items).toHaveCount(2);
+  await box.fill("Bl");
+  await box.press("Tab");
+  await expect(box).toHaveValue("Blink ");
+
+  // Escape closes the list before it cancels a reply. Tab moves on when nothing is offered.
+  await alice.getByRole("button", { name: `Reply to bob_${run}` }).click();
+  await box.fill("@bo");
+  await expect(options).toHaveCount(1);
+  await box.press("Escape");
+  await expect(options).toHaveCount(0);
+  await expect(alice.locator(".chat-replying")).toBeVisible();
+  await box.press("Escape");
+  await expect(alice.locator(".chat-replying")).toHaveCount(0);
+  await box.fill("nothing to complete");
+  await box.press("Tab");
+  await expect(box).not.toBeFocused();
+
+  // A completion that would pass 500 characters is not made.
+  await box.fill(`${"x".repeat(496)} @b`);
+  await expect(options).toHaveCount(1);
+  await box.press("Tab");
+  await expect(box).toHaveValue(`${"x".repeat(496)} @b`);
+
+  // The list stays inside the narrowest column and a phone.
+  for (const width of [260, 390]) {
+    await alice.setViewportSize({ width, height: 640 });
+    await box.fill("@bo");
+    const frame = await alice.getByRole("listbox").boundingBox();
+    expect(frame?.x).toBeGreaterThanOrEqual(0);
+    expect((frame?.x ?? 0) + (frame?.width ?? 0)).toBeLessThanOrEqual(width);
+  }
+
+  for (const page of [alice, bob]) await page.context().close();
+});
