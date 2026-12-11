@@ -18,10 +18,10 @@ export function sessionKey(channel: Pick<Followed, "broadcast" | "started_at">):
   return `${channel.broadcast}|${channel.started_at}`;
 }
 
-/** The live sessions of the followed channels, the newest first. */
+/** The live sessions of the followed channels that have notifications on, the newest first. */
 export function notificationsOf(channels: Followed[]): Notification[] {
   return channels
-    .filter((channel) => channel.live && channel.started_at)
+    .filter((channel) => channel.live && channel.started_at && channel.notify !== false)
     .map((channel) => ({ key: sessionKey(channel), channel }))
     .sort(
       (a, b) =>

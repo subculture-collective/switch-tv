@@ -64,6 +64,7 @@ test("a new entry has the fields the list needs", () => {
     tags: [],
     language: "",
     mature: false,
+    notify: true,
   });
 });
 
