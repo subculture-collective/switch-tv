@@ -109,6 +109,16 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
     await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
 
+  // A message that names a viewer is highlighted for them, and not for its sender or a guest.
+  // Known shortcodes show as emoji.
+  await type(alice, `@BOB_${run} meet @alice_${run} :fire: :no_such_emoji:`);
+  await expect(bob.locator("li.mentions-viewer")).toHaveCount(1);
+  for (const page of [alice, guest]) {
+    await expect(page.getByRole("listitem")).toHaveCount(2);
+    await expect(page.locator("li.mentions-viewer")).toHaveCount(0);
+  }
+  await expect(guest.getByRole("listitem").last()).toContainText("🔥 :no_such_emoji:");
+
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });
 
@@ -167,35 +177,6 @@ test("the send box says why a message cannot go out, and keeps it", async ({ bro
   await expect(alice.getByRole("listitem")).toHaveText([/: first$/, /: back$/]);
 
   for (const page of [alice, moderator]) await page.context().close();
-});
-
-test("a message that mentions the viewer is highlighted for them alone", async ({ browser }) => {
-  const run = unique();
-  const broadcast = `mention-${run}.hang`;
-  const name = `alice_${run}`;
-  const alice = await join(browser, broadcast, name);
-  const bob = await join(browser, broadcast, `bob_${run}`);
-  const guest = await watch(browser, broadcast);
-
-  await type(bob, `hi @${name.toUpperCase()}`);
-  await type(alice, `my name is @${name}`);
-  const highlighted = (page: Page) => page.locator("li.mentions-viewer");
-  for (const page of [alice, bob, guest]) await expect(page.getByRole("listitem")).toHaveCount(2);
-  await expect(highlighted(alice)).toHaveText([/hi @ALICE_\w+$/]);
-  await expect(highlighted(bob)).toHaveCount(0);
-  await expect(highlighted(guest)).toHaveCount(0);
-
-  for (const page of [alice, bob, guest]) await page.context().close();
-});
-
-test("shortcodes show as emoji, and unknown ones as text", async ({ browser }) => {
-  const run = unique();
-  const page = await join(browser, `emoji-${run}.hang`, `emoji_${run}`);
-
-  await type(page, "so :fire: and :no_such_emoji:");
-  await expect(page.getByRole("listitem")).toHaveText([/: so 🔥 and :no_such_emoji:$/]);
-
-  await page.context().close();
 });
 
 test("a draft survives a reload, and Up recalls sent messages", async ({ browser }) => {
