@@ -101,6 +101,7 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 | Endpoints | Allowed |
 |---|---|
 | `/api/me`, `/api/chat/token`, `/api/passkeys…`, `POST /api/clips`, `PATCH /api/clips/{id}` | any signed-in user |
+| `GET /api/follows`, `PUT` and `DELETE /api/channels/{channel}/follow` | any signed-in user; see [Follows](#follows) |
 | `/api/stream-key`, `/api/stage/room`, `/api/stage/invites` | streamer, admin |
 | `POST` and `DELETE /api/channels/{channel}/emotes…` | the channel's streamer, any admin; see [Emotes](#emotes) |
 | `PUT /api/channels/{channel}/info` | the channel's streamer, any admin; see [Channel info](#channel-info) |
@@ -655,6 +656,42 @@ A clip keeps the category set when it was made ([Clips](#clips)). Not here yet
 (#230): a fixed list of categories, the category a recording was made in, and
 anything that acts on `mature`.
 
+## Follows
+
+The channels a signed-in viewer follows, in `control/follow` (Postgres table
+`follows`, one row per viewer and channel). The web app has no button for it yet
+(#239).
+
+| Method and path | Result |
+|---|---|
+| `GET /api/follows` | 200 `channels`, the viewer's followed channels; 401 |
+| `PUT /api/channels/{channel}/follow` | 204, also when already followed; 401, 403 from another site, 404 for a channel that does not exist, 409 at the limit, 429 |
+| `DELETE /api/channels/{channel}/follow` | 204, also when not followed; 401, 403 from another site, 429 |
+
+`{channel}` is as for [emotes](#emotes): `alice` for `alice.hang`. Neither change
+takes a body.
+
+Each of `channels` has `name`, `broadcast`, `live`, `viewers`, `started_at`,
+`last_live_at` and the stream's `title`, `category`, `tags`, `language` and
+`mature`. Live channels come first, the most watched first, then offline ones,
+the most recently live first. The list is the whole of it, so a page learns which
+of many channels the viewer follows from this one request.
+
+- **Live** is the [directory](#directory-and-viewer-counts)'s shared reading, with
+  its `viewers`, `started_at` and stream info; offline channels have 0, null and
+  empty values. `started_at` marks a live session, but a restart of controld
+  moves it. If the relay cannot be asked, the list still answers, with none live.
+- **`last_live_at`** (offline channels only) is when the channel's newest
+  recording in `recording_stats` began. A recording gets its row there when a
+  list or a play first sees it, which the watch page does for a live stream (see
+  [Past broadcasts](#past-broadcasts)). So it is null for a channel with no
+  recorder, and can be older than the last stream if nobody has watched or listed
+  that one.
+- **Limits:** 500 follows per account; 30 follows or unfollows at once, then one
+  every 2 s, per user, in memory.
+- A follow is deleted with either account. A channel that loses the streamer or
+  admin role leaves the list and comes back with the role.
+
 ## Reports
 
 A signed-in viewer reports a channel or a past broadcast from the "more" menu on
@@ -725,7 +762,7 @@ cannot silently drop email.
 ## Storage
 
 Postgres, as section 4.8 of the [architecture plan](../docs/architecture-plan.md)
-chooses for chat. The schema is in `auth/migrations`, `qoe/migrations`, `vod/migrations`, `emote/migrations` and `channel/migrations`, each
+chooses for chat. The schema is in `auth/migrations`, `qoe/migrations`, `vod/migrations`, `emote/migrations`, `channel/migrations` and `follow/migrations`, each
 with its own goose version table, applied under a Postgres advisory lock. Tests and `make control` run Postgres 18 through
 `github.com/fergusstrange/embedded-postgres` (`internal/pgtest`), which downloads
 the binaries from Maven Central on first use, checks their SHA-256 and caches
