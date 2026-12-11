@@ -52,6 +52,21 @@ node scripts/generate-emoji.mjs
 It is about 50 KB gzipped, so [emoji.ts](emoji.ts) fetches it only when a message holds
 something that looks like a shortcode.
 
+## The picker
+
+The button beside the send box opens a panel over the log: the channel's emotes, the
+viewer's recent picks and the emoji groups, with a search ([ChatPicker.tsx](../src/components/ChatPicker.tsx)).
+The search ranks a whole code first, then the start of a code, then the start of a word of
+an emoji's name or one of its keywords, then the middle of a code, and every word of the query
+has to match ([search.ts](search.ts)). A pick goes into the box at the cursor
+([insert.ts](insert.ts)); an emote's code is kept a word of its own, with a space either side.
+A pick that would take the message past 500 characters is refused and the panel says so.
+A click, or Enter, closes the panel and returns the focus to the box; Shift keeps it open for
+more. Escape closes it too. The arrow keys move between picks, and Down from the search goes to
+the first. The 24 latest picks are kept in `localStorage` (`zaal-chat-recent`,
+[recent.ts](recent.ts)), for every channel; a pick whose emote the channel does not have is
+not shown. The catalogue is fetched when the panel is first opened.
+
 ## In step with the video
 
 Every message carries `received_at_ms`, when the chat service received it. The

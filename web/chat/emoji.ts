@@ -15,6 +15,7 @@ export interface EmojiGroup {
   emoji: readonly Emoji[];
 }
 
+let catalogue: readonly EmojiGroup[] | undefined;
 let byShortcode: ReadonlyMap<string, string> | undefined;
 let loading: Promise<void> | undefined;
 const listeners = new Set<() => void>();
@@ -29,6 +30,11 @@ export function emojiByShortcode(): ReadonlyMap<string, string> | undefined {
   return byShortcode;
 }
 
+/** The groups with every emoji, in the Unicode order; undefined until it is here. */
+export function emojiGroups(): readonly EmojiGroup[] | undefined {
+  return catalogue;
+}
+
 /** Fetches the catalogue if nothing has yet, and calls `listener` when it arrives. */
 export function subscribeEmoji(listener: () => void): () => void {
   listeners.add(listener);
@@ -39,6 +45,7 @@ export function subscribeEmoji(listener: () => void): () => void {
 async function load(): Promise<void> {
   try {
     const { groups } = await import("./emoji-data.ts");
+    catalogue = groups;
     byShortcode = new Map(
       groups.flatMap((group) =>
         group.emoji.flatMap(([emoji, , codes]) => codes.map((code) => [code, emoji] as const)),

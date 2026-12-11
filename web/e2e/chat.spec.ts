@@ -306,3 +306,92 @@ test("a draft survives a reload, and Up recalls sent messages", async ({ browser
 
   await page.context().close();
 });
+
+test("the picker puts an emote and an emoji into the send box, and remembers them", async ({
+  browser,
+}) => {
+  const run = unique();
+  const name = `alice_${run}`;
+  const broadcast = `${name}.hang`;
+  const alice = await join(browser, broadcast, name, "streamer");
+  const added = await alice.request.post(`${control.webUrl}/api/channels/${name}/emotes`, {
+    data: { code: "Blink", image: blinking },
+  });
+  expect(added.status()).toBe(201);
+  // The page reads the channel's emotes when it opens.
+  await alice.reload();
+  await expect(alice.getByRole("status")).toHaveText(`joined chat:${broadcast} as ${name}`);
+
+  const box = alice.getByLabel("Message");
+  const open = alice.getByRole("button", { name: "Emoji and emotes" });
+  const picker = alice.getByRole("dialog", { name: "Emoji and emotes" });
+  const search = picker.getByRole("searchbox", { name: "Search emoji and emotes" });
+  await box.fill("hello");
+  await open.click();
+  await expect(open).toHaveAttribute("aria-expanded", "true");
+  await expect(search).toBeFocused();
+
+  // Search finds an emote by its code, and a click puts it in at the cursor, as a word.
+  await search.fill("blin");
+  await picker.getByRole("button", { name: "Blink", exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue("hello Blink ");
+
+  // It finds an emoji by a keyword of its name, and Escape closes the picker with the focus back.
+  await open.click();
+  await search.fill("flame");
+  await picker.getByRole("button", { name: "fire", exact: true }).click();
+  await expect(box).toHaveValue("hello Blink 🔥");
+  await open.click();
+  await alice.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(box).toBeFocused();
+
+  // Both come back as recent picks, newest first, from localStorage.
+  await alice.reload();
+  await open.click();
+  await expect(picker.getByRole("heading", { name: "Recent" })).toBeVisible();
+  const recent = picker.getByRole("heading", { name: "Recent" }).locator("xpath=..");
+  await expect(recent.getByRole("button")).toHaveText(["🔥", ""]);
+  await expect(recent.getByRole("button", { name: "Blink", exact: true })).toBeVisible();
+  // The keyboard reaches a pick from the search: Down, then Enter.
+  await search.fill("fire");
+  await search.press("ArrowDown");
+  await expect(picker.getByRole("button", { name: "fire", exact: true })).toBeFocused();
+  await alice.keyboard.press("Enter");
+  await expect(box).toHaveValue("hello Blink 🔥🔥");
+  expect(await alice.evaluate(() => localStorage.getItem("zaal-chat-recent"))).toBe(
+    JSON.stringify([
+      { kind: "emoji", value: "🔥" },
+      { kind: "emote", value: "Blink" },
+    ]),
+  );
+
+  // Sending shows both in the log.
+  await box.press("Enter");
+  const row = alice.getByRole("listitem").last();
+  await expect(row).toContainText("🔥🔥");
+  await expect(row.getByRole("img", { name: "Blink" })).toBeVisible();
+
+  // It stays inside the chat column at its narrowest, and on a phone.
+  for (const width of [260, 390]) {
+    await alice.setViewportSize({ width, height: 640 });
+    await open.click();
+    const frame = await picker.boundingBox();
+    expect(frame?.x).toBeGreaterThanOrEqual(0);
+    expect((frame?.x ?? 0) + (frame?.width ?? 0)).toBeLessThanOrEqual(width);
+    expect(frame?.y).toBeGreaterThanOrEqual(0);
+    await alice.keyboard.press("Escape");
+  }
+
+  // A message cannot pass the limit: a pick that would not fit is refused, and says so.
+  await box.fill("x".repeat(500));
+  await open.click();
+  await search.fill("fire");
+  await picker.getByRole("button", { name: "fire", exact: true }).click();
+  await expect(picker).toContainText("No room");
+  await expect(box).toHaveValue("x".repeat(500));
+
+  await alice.context().close();
+});
