@@ -7,8 +7,9 @@ import { openSession } from "../src/chat-session.ts";
 import type { ChatConfig } from "../src/config.ts";
 import { type Held, QUEUE_POLL_MS } from "../src/moderation.ts";
 import { Hold } from "./hold.ts";
+import type { Identity } from "./identity.ts";
 
-interface Message {
+interface Message extends Identity {
   id: string;
   user: string;
   text: string;
@@ -18,7 +19,7 @@ interface Message {
 }
 
 /** A message on screen. */
-export interface ChatLine {
+export interface ChatLine extends Identity {
   id: string;
   user: string;
   text: string;
@@ -359,6 +360,8 @@ export class ChatRoom {
       id: message.id,
       user: message.user,
       text: message.text,
+      color: message.color,
+      badges: message.badges,
       receivedAtMs: message.received_at_ms,
       pending: Boolean(message.pending),
     };

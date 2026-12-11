@@ -13,7 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -68,14 +68,18 @@ func TestChatThroughGateways(t *testing.T) {
 		if took > maxDelivery {
 			t.Errorf("%q took %v to reach %s, want at most %v", text, took, to.name, maxDelivery)
 		}
-		if got.msg != ack || ack.User != from.name || ack.UserID != from.id || ack.Text != text || ack.Channel != "chat:test.hang" || ack.ID == "" {
+		if !reflect.DeepEqual(got.msg, ack) || ack.User != from.name || ack.UserID != from.id || ack.Text != text || ack.Channel != "chat:test.hang" || ack.ID == "" {
 			t.Fatalf("delivered %+v, acknowledged %+v", got.msg, ack)
+		}
+		// A viewer has a name colour and no badges.
+		if ack.Color == "" || ack.Badges == nil || len(ack.Badges) != 0 || i > 1 && ack.Color != sent[i-2].Color {
+			t.Fatalf("%s sent %#v, want their colour and no badges", from.name, ack)
 		}
 		if ack.ReceivedAtMS < start.UnixMilli() || ack.ReceivedAtMS > got.at.UnixMilli() {
 			t.Fatalf("received_at_ms = %d, want between %d and %d", ack.ReceivedAtMS, start.UnixMilli(), got.at.UnixMilli())
 		}
 		// The sender gets its own message from the channel too.
-		if own := from.next(ctx, t); own.msg != ack {
+		if own := from.next(ctx, t); !reflect.DeepEqual(own.msg, ack) {
 			t.Fatalf("sender got %+v, want %+v", own.msg, ack)
 		}
 		sent = append(sent, ack)
@@ -84,12 +88,12 @@ func TestChatThroughGateways(t *testing.T) {
 
 	// A guest reads the history and the channel, and cannot send.
 	guest := join(ctx, t, gateways[1], guest(), "chat:test.hang")
-	if got := guest.history(ctx, t).Messages; !slices.Equal(got, sent) {
+	if got := guest.history(ctx, t).Messages; !reflect.DeepEqual(got, sent) {
 		t.Fatalf("history on join = %+v, want %+v", got, sent)
 	}
 	guest.refused(ctx, t, "chat:send", map[string]any{"text": "hi"}, 401, "sign in to send messages")
 	sent = append(sent, alice.send(ctx, t, "hello guest"))
-	if got := guest.next(ctx, t).msg; got != sent[len(sent)-1] {
+	if got := guest.next(ctx, t).msg; !reflect.DeepEqual(got, sent[len(sent)-1]) {
 		t.Fatalf("guest got %+v, want %+v", got, sent[len(sent)-1])
 	}
 
@@ -97,7 +101,7 @@ func TestChatThroughGateways(t *testing.T) {
 	for i := range chat.HistorySize {
 		sent = append(sent, alice.send(ctx, t, fmt.Sprintf("more %d", i)))
 	}
-	if got, want := guest.history(ctx, t).Messages, sent[len(sent)-chat.HistorySize:]; !slices.Equal(got, want) {
+	if got, want := guest.history(ctx, t).Messages, sent[len(sent)-chat.HistorySize:]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("history after %d messages = %+v, want the last %d", len(sent), got, chat.HistorySize)
 	}
 	dave := join(ctx, t, gateways[0], viewer("dave"), "chat:test")

@@ -2,6 +2,7 @@ package chat_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -39,11 +40,11 @@ func TestModeration(t *testing.T) {
 		// Only the sender heard of it: the next thing anyone gets is the next message.
 		next := alice.send(ctx, t, "a spammer is not on the list")
 		for _, m := range []*member{alice, bob, mod} {
-			if got := m.next(ctx, t).msg; got != next {
+			if got := m.next(ctx, t).msg; !reflect.DeepEqual(got, next) {
 				t.Fatalf("%s got %+v, want only %+v", m.name, got, next)
 			}
 		}
-		if got := bob.history(ctx, t).Messages; !slices.Equal(got, []chat.Message{next}) {
+		if got := bob.history(ctx, t).Messages; !reflect.DeepEqual(got, []chat.Message{next}) {
 			t.Fatalf("history = %+v, want only %+v", got, next)
 		}
 	})
@@ -68,7 +69,7 @@ func TestModeration(t *testing.T) {
 		}
 		for _, m := range []*member{alice, watcher, join(ctx, t, s.gateways[1], guest(), "chat:delete")} {
 			history := m.history(ctx, t)
-			if !slices.Equal(history.Messages, []chat.Message{before, after}) {
+			if !reflect.DeepEqual(history.Messages, []chat.Message{before, after}) {
 				t.Fatalf("history = %+v, want %+v and %+v", history.Messages, before, after)
 			}
 			if !slices.Equal(history.Deleted, []string{unwanted.ID}) {
