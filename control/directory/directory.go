@@ -125,6 +125,10 @@ func (d *Directory) list(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"channels": channels})
 }
 
+// Live returns the live channels as GET /api/directory lists them, for
+// control/follow. The slice is shared: do not change it.
+func (d *Directory) Live(ctx context.Context) ([]Channel, error) { return d.live(ctx) }
+
 // live returns the live channels, the most watched first. Requests within
 // refreshEvery share one reading, however many viewers have the directory open.
 func (d *Directory) live(ctx context.Context) ([]Channel, error) {

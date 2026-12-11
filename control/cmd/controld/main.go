@@ -26,6 +26,7 @@ import (
 	"github.com/subculture-collective/zaal/control/channel"
 	"github.com/subculture-collective/zaal/control/directory"
 	"github.com/subculture-collective/zaal/control/emote"
+	"github.com/subculture-collective/zaal/control/follow"
 	"github.com/subculture-collective/zaal/control/internal/metrics"
 	"github.com/subculture-collective/zaal/control/qoe"
 	"github.com/subculture-collective/zaal/control/report"
@@ -64,6 +65,9 @@ func main() {
 	}
 	if err == nil {
 		err = report.Migrate(migrateCtx, db)
+	}
+	if err == nil {
+		err = follow.Migrate(migrateCtx, db)
 	}
 	cancel()
 	if err != nil {
@@ -129,10 +133,11 @@ func main() {
 	internal := &http.Server{Addr: internalAddr, Handler: service.InternalHandler(), ReadHeaderTimeout: 5 * time.Second}
 	go func() { log.Fatal(internal.ListenAndServe()) }()
 
-	channels, err := newDirectory(service, db)
+	live, err := newDirectory(service, db)
 	if err != nil {
 		log.Fatal(err)
 	}
+	channels := live.Handler()
 	public := http.NewServeMux()
 	public.Handle("/", service.Handler())
 	public.Handle("/api/directory", channels)
@@ -153,6 +158,7 @@ func main() {
 	emotes.Routes(public)
 	channel.New(db, service.SessionUser).Routes(public)
 	report.New(db, service.SessionUser).Routes(public)
+	follow.New(db, service.SessionUser, live.Live).Routes(public)
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}
@@ -161,7 +167,7 @@ func main() {
 }
 
 // newDirectory serves the live channels the relay announces and their viewers.
-func newDirectory(service *auth.Service, db *pgxpool.Pool) (http.Handler, error) {
+func newDirectory(service *auth.Service, db *pgxpool.Pool) (*directory.Directory, error) {
 	// Its own variable: this URL may hold a token for every channel, which must
 	// never be the relay URL that viewers are given.
 	relay, err := directory.NewRelay(cmp.Or(os.Getenv("DIRECTORY_RELAY_URL"), "http://127.0.0.1:4480"))
@@ -184,7 +190,7 @@ func newDirectory(service *auth.Service, db *pgxpool.Pool) (http.Handler, error)
 		}
 		cfg.Heartbeat = d
 	}
-	return directory.New(cfg).Handler(), nil
+	return directory.New(cfg), nil
 }
 
 // sessionHandler serves viewers' relay tokens. Without RELAY_SIGNING_KEY it
