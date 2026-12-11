@@ -8,11 +8,6 @@ export interface Reply {
   text: string;
 }
 
-/** Whether a message answers one of the viewer's. A guest, with no name, has none. */
-export function repliesTo(reply: Reply | undefined, viewer: string): boolean {
-  return viewer !== "" && reply?.user === viewer;
-}
-
 /** The lines with no text left quoted from a deleted message; the same ones if none was. */
 export function unquote<L extends { reply?: Reply }>(
   lines: readonly L[],
