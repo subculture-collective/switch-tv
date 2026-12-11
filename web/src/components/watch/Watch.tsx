@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type Lookup, lookupCard } from "../../../chat/card.ts";
 import { loadReplay, type ReplayMessage, reached, replayLine } from "../../../chat/replay.ts";
 import type { Player, PlayerOptions } from "../../../player/index.ts";
 import { viewerName } from "../../chat-session.ts";
@@ -23,6 +24,7 @@ import { allowsMature, confirmMature, matureConfirmed } from "../../mature.ts";
 import { liveBroadcastRecording, pastBroadcasts, type Recording, vodPage } from "../../past.ts";
 import { relaySession } from "../../session.ts";
 import "../../styles/watch.css";
+import { useCard } from "../ChatCard.tsx";
 import { useEmotes } from "../ChatEmote.tsx";
 import { ChatLog } from "../ChatLog.tsx";
 import { ChatPanel } from "../ChatPanel.tsx";
@@ -483,6 +485,8 @@ function ReplayChat({
   const lines = useMemo(() => messages.map(replayLine), [messages]);
   const [shown, setShown] = useState(0);
   const emotes = useEmotes(config.channel);
+  const [lookup, setLookup] = useState<Lookup | undefined>();
+  const card = useCard(lookup);
   const [viewer, setViewer] = useState<string | null>(null);
   useEffect(() => {
     void viewerName().then(setViewer);
@@ -496,6 +500,9 @@ function ReplayChat({
     const started = Date.parse(recording.started_at);
     const client = new Centrifuge(config.gatewayUrl);
     client.connect();
+    const read: Lookup = (target) =>
+      lookupCard((method, data) => client.rpc(method, data), config.channel, target);
+    setLookup(() => read);
     void loadReplay(
       (method, data) => client.rpc(method, data),
       config.channel,
@@ -533,7 +540,14 @@ function ReplayChat({
       <p id="chat-status" role="status" className="chat-status">
         {status}
       </p>
-      <ChatLog id="chat-log" lines={lines.slice(0, shown)} viewer={viewer} emotes={emotes} />
+      <ChatLog
+        id="chat-log"
+        lines={lines.slice(0, shown)}
+        viewer={viewer}
+        emotes={emotes}
+        onUser={card.open}
+      />
+      {card.dialog}
     </section>
   );
 }

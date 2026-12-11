@@ -176,7 +176,10 @@ type Service struct {
 	pending   jetstream.KeyValue
 	blocklist blocklist
 	perUser   *ratelimit.Limiter
-	slow      pacer
+	// lookups limits cards the same way, on a count of its own so that opening
+	// them does not cost a viewer their messages.
+	lookups *ratelimit.Limiter
+	slow    pacer
 
 	classifier      Classifier
 	holdScore       float64
@@ -293,6 +296,7 @@ func newService(cfg Config) (*Service, error) {
 	return &Service{
 		blocklist:       blocked,
 		perUser:         ratelimit.New(cfg.UserInterval, cfg.UserBurst),
+		lookups:         ratelimit.New(cfg.UserInterval, cfg.UserBurst),
 		classifier:      cfg.Classifier,
 		holdScore:       cfg.HoldScore,
 		classifyTimeout: cfg.ClassifyTimeout,
