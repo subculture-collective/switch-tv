@@ -12,12 +12,14 @@ import {
   withFollow,
   withoutFollow,
 } from "./follows.ts";
+import { sessionKey, withRead } from "./notifications.ts";
 import { sessionChanged } from "./viewer.ts";
 
 const refreshMs = 10_000;
 /** How long Undo stays after an unfollow. */
 export const undoMs = 6000;
 export const pendingKey = "zaal-follow-pending";
+export const readKey = "zaal-notifications-read";
 
 export interface State {
   /** "loading" until the first list arrives, and while the control plane cannot be reached. */
@@ -25,6 +27,8 @@ export interface State {
   channels: Followed[];
   /** Why the last change was refused; empty when it was not. */
   message: string;
+  /** The notifications the viewer has read: `sessionKey`s, kept in this browser. */
+  read: string[];
   /** The channel just unfollowed, until `until` (milliseconds since the epoch). */
   undo?: { channel: Followed; until: number };
 }
@@ -45,7 +49,16 @@ function reasonOf(error: unknown): string {
 }
 
 export function createFollowStore(deps: Deps) {
-  let state: State = { status: "loading", channels: [], message: "" };
+  function storedRead(): string[] {
+    try {
+      const value: unknown = JSON.parse(deps.storage?.getItem(readKey) ?? "[]");
+      return Array.isArray(value) ? value.filter((key) => typeof key === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  let state: State = { status: "loading", channels: [], message: "", read: storedRead() };
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Only the newest loop goes on; one that a restart overtook while it waited stops.
@@ -170,6 +183,18 @@ export function createFollowStore(deps: Deps) {
     void follow(click);
   }
 
+  /** Marks notifications read, at once and for the next visit. */
+  function markRead(keys: string[]): void {
+    const read = withRead(state.read, keys);
+    if (read.length === state.read.length && read.every((key, i) => key === state.read[i])) return;
+    set({ read });
+    try {
+      deps.storage?.setItem(readKey, JSON.stringify(read));
+    } catch {
+      // Read for this page only.
+    }
+  }
+
   /** Follows at once on screen; signed out, takes the viewer to sign in and follows after. */
   function follow(seed: Seed): Promise<void> {
     if (state.status === "signedOut") {
@@ -181,6 +206,8 @@ export function createFollowStore(deps: Deps) {
       return Promise.resolve();
     }
     const entry = followedOf(seed);
+    // Someone who follows a channel that is live has seen it is.
+    if (entry.live && entry.started_at) markRead([sessionKey(entry)]);
     change((channels) => withFollow(channels, entry));
     set({ message: "", undo: undefined });
     return run(async () => {
@@ -225,6 +252,7 @@ export function createFollowStore(deps: Deps) {
     follow,
     unfollow,
     undo,
+    markRead,
     pendingPath,
     /** Clears the message and Undo, which have been seen. */
     dismiss: () => set({ message: "", undo: undefined }),
