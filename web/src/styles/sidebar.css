@@ -129,3 +129,32 @@
     margin: 24px auto 48px;
   }
 }
+/* A followed channel: its live dot, and its category under the name. */
+.side-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.side-category {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--quiet);
+}
+/* Collapsed, the dot sits on the badge; open, the viewer count carries it. */
+.side:not([data-open]) .side-list a[data-live] .side-badge {
+  position: relative;
+}
+.side:not([data-open]) .side-list a[data-live] .side-badge::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--live);
+  border: 2px solid var(--board);
+}
