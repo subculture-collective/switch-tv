@@ -1,15 +1,19 @@
-// The column on the left of the directory and channel pages: Home, Browse and the live channels,
-// icons alone when collapsed. The collapsed choice is kept in this browser. The watch page keeps
-// its own channel rail (ChannelRail), so it does not use this.
+// The column on the left of the directory and channel pages: Home, Browse, and the channels the
+// viewer follows, live first, or the live channels when signed out. Icons alone when collapsed.
+// The collapsed choice is kept in this browser. The watch page keeps its own channel rail
+// (ChannelRail), so it does not use this.
+import { channelPage } from "../channel.ts";
+import type { Followed } from "../follows.ts";
 import { sideLinks } from "../sidebar.ts";
 import "../styles/sidebar.css";
+import { useFollows } from "./useFollows.ts";
 import { viewers } from "./watch/ChannelRail.tsx";
 import { useStored } from "./watch/stored.ts";
 import { initial, useLiveChannels } from "./watch/useLiveChannels.ts";
 
 export function SideBar({ current }: { current?: "directory" }) {
   const [open, setOpen] = useStored("zaal-sidebar-open", true);
-  const channels = useLiveChannels();
+  const [follows] = useFollows();
   return (
     <nav className="side" aria-label="Sidebar" data-open={open || undefined}>
       <button
@@ -40,6 +44,17 @@ export function SideBar({ current }: { current?: "directory" }) {
           </li>
         ))}
       </ul>
+      {follows.status === "signedOut" && <LiveList open={open} />}
+      {follows.status === "ready" && <FollowedList open={open} channels={follows.channels} />}
+    </nav>
+  );
+}
+
+/** The channels live now, for a visitor who is not signed in. */
+function LiveList({ open }: { open: boolean }) {
+  const channels = useLiveChannels();
+  return (
+    <>
       <h2 className="side-title">Live channels</h2>
       <ul className="side-list" aria-label="Live channels in the sidebar">
         {channels?.map((channel) => (
@@ -58,6 +73,57 @@ export function SideBar({ current }: { current?: "directory" }) {
         ))}
         {open && channels?.length === 0 && <li className="quiet side-empty">No one is live</li>}
       </ul>
-    </nav>
+    </>
+  );
+}
+
+/** The followed channels, live first, each with its live dot, category and viewers. */
+function FollowedList({ open, channels }: { open: boolean; channels: Followed[] }) {
+  return (
+    <>
+      <h2 className="side-title">Following</h2>
+      <ul className="side-list" aria-label="Followed channels in the sidebar">
+        {channels.map((channel) => (
+          <li key={channel.broadcast}>
+            <a
+              href={
+                channel.live
+                  ? `/?${new URLSearchParams({ broadcast: channel.broadcast })}`
+                  : channelPage(channel.broadcast)
+              }
+              title={
+                open
+                  ? undefined
+                  : `${channel.name}, ${channel.live ? viewers(channel.viewers) : "offline"}`
+              }
+              data-live={channel.live || undefined}
+            >
+              <span className="side-badge" aria-hidden="true">
+                {initial(channel.name)}
+              </span>
+              {open ? (
+                <span className="side-who">
+                  <span className="side-name">{channel.name}</span>
+                  {channel.live && channel.category && (
+                    <span className="side-category">{channel.category}</span>
+                  )}
+                </span>
+              ) : (
+                <span className="sr">{channel.name}</span>
+              )}
+              {channel.live && (
+                <span className={open ? "side-viewers" : "sr"}>
+                  <span className="sr">Live, </span>
+                  {channel.viewers}
+                </span>
+              )}
+            </a>
+          </li>
+        ))}
+        {open && channels.length === 0 && (
+          <li className="quiet side-empty">Follow a channel to see it here</li>
+        )}
+      </ul>
+    </>
   );
 }
