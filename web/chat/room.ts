@@ -132,6 +132,9 @@ export function describeRefusal(code: number, message: string): SendError {
   }
 }
 
+/** How many lines are kept; older ones are dropped. */
+const MAX_LINES = 5000;
+
 /** How often held messages are checked against the picture. */
 const TICK_MS = 50;
 
@@ -383,6 +386,7 @@ export class ChatRoom {
     const later = lines.findIndex((other) => other.receivedAtMs > line.receivedAtMs);
     // The message it answers may have been deleted while this one was on its way.
     lines.splice(later === -1 ? lines.length : later, 0, ...unquote([line], this.#deleted));
+    if (lines.length > MAX_LINES) lines.shift();
     this.#set({ lines });
   }
 

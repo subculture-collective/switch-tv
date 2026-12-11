@@ -88,10 +88,10 @@ for (const latencyMs of [120, 3000]) {
       // Spread the messages over different points between frames and ticks.
       await sender.waitForTimeout(137);
     }
-    await expect(page.locator("#chat-log li", { hasText: tag })).toHaveCount(count, {
-      timeout: 15_000,
-    });
-    const shown = await page.evaluate(() => window.shownMessages);
+    // Counted as they came, as the log drops rows that scroll out of view.
+    const received = () => page.evaluate(() => window.shownMessages);
+    await expect.poll(async () => (await received()).length, { timeout: 15_000 }).toBe(count);
+    const shown = await received();
     await sender.context().close();
 
     const offsets = shown.flatMap((message) => message.offset ?? []).toSorted((a, b) => a - b);

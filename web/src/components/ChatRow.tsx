@@ -10,7 +10,7 @@ import { ChatEmote } from "./ChatEmote.tsx";
 import { ChatName } from "./ChatName.tsx";
 import { ReplyButton, ReplyQuote } from "./ChatReply.tsx";
 
-interface Props {
+export interface Props {
   line: ChatLine;
   /** The signed-in account's name; null for a guest. */
   viewer: string | null;
@@ -18,12 +18,14 @@ interface Props {
   emotes: ReadonlyMap<string, Emote> | undefined;
   /** Gives the row a reply button. */
   onReply?: (line: ChatLine) => void;
+  /** Finds the message a reply quotes, by its ID. */
+  onQuote: (id: string) => void;
 }
 
 /** For rows that need no catalogue, so that they do not fetch it. */
 const noEmoji = () => () => {};
 
-export const ChatRow = memo(function ChatRow({ line, viewer, emotes, onReply }: Props) {
+export const ChatRow = memo(function ChatRow({ line, viewer, emotes, onReply, onQuote }: Props) {
   const emoji = useSyncExternalStore(
     hasShortcode(line.text) ? subscribeEmoji : noEmoji,
     emojiByShortcode,
@@ -33,7 +35,7 @@ export const ChatRow = memo(function ChatRow({ line, viewer, emotes, onReply }: 
   if (mentionsViewer(line, viewer)) classes.push("mentions-viewer");
   return (
     <li data-id={line.id} data-received-at={line.receivedAtMs} className={classes.join(" ")}>
-      {line.reply && <ReplyQuote reply={line.reply} />}
+      {line.reply && <ReplyQuote reply={line.reply} onQuote={onQuote} />}
       <time className="chat-time" dateTime={new Date(line.receivedAtMs).toISOString()}>
         {new Date(line.receivedAtMs).toLocaleTimeString()}
       </time>{" "}

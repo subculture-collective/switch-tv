@@ -11,10 +11,19 @@
   font-size: 13px;
   color: var(--quiet);
 }
+.chat-log-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 .chat-log {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* ChatLog holds the view still itself while paused. */
+  overflow-anchor: none;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -22,9 +31,29 @@
   font-size: 15px;
   line-height: 1.4;
 }
+/* The room the rows that are not mounted would take. */
+.chat-log::before,
+.chat-log::after {
+  content: "";
+  display: block;
+}
+.chat-log::before {
+  height: var(--above);
+}
+.chat-log::after {
+  height: var(--below);
+}
 .chat-log li {
   position: relative;
   padding: 4px 0;
+}
+.chat-jump {
+  position: absolute;
+  inset: auto 0 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  cursor: pointer;
 }
 .chat-log li.pending {
   color: var(--quiet);
