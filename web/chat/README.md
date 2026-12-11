@@ -23,9 +23,24 @@ if the log still has it ([ChatReply.tsx](../src/components/ChatReply.tsx)).
 The page reads each message's `text` itself and renders it as text, never as HTML
 ([tokens.ts](tokens.ts)): `http` and `https` addresses become links, and `@name` is a
 mention when no letter, digit, `_` or `@` comes before it, so an email address is not
-one. A message that mentions the signed-in viewer by name, in any letter case, or
+one. `:fire:` and other known shortcodes become the emoji, and unknown ones stay as
+typed. A message that mentions the signed-in viewer by name, in any letter case, or
 replies to them is highlighted ([attention.ts](attention.ts)), live and beside a
 recording. Guests see no highlight, and the viewer's own messages get none.
+
+## Emoji
+
+[emoji-data.ts](emoji-data.ts) is the catalogue: every emoji with its Unicode name,
+group, shortcodes and CLDR keywords, without skin-tone variants. Unicode defines no
+shortcodes, so they are GitHub's ([gemoji](https://github.com/github/gemoji)) and then
+each name as `like_this`. Regenerate it, after changing the versions in the script, with:
+
+```sh
+node scripts/generate-emoji.mjs
+```
+
+It is about 50 KB gzipped, so [emoji.ts](emoji.ts) fetches it only when a message holds
+something that looks like a shortcode.
 
 ## In step with the video
 
