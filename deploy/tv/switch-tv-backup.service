@@ -1,0 +1,15 @@
+[Unit]
+Description=switch-tv backup: the database, settings and secrets, encrypted, to data2 and Almaz
+Wants=network-online.target
+After=network-online.target postgresql.service
+RequiresMountsFor=/mnt/data2
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/switch-tv/backup.sh
+PrivateTmp=yes
+Slice=batch.slice
+Nice=10
+IOSchedulingClass=idle
+# batch.slice is frozen while stream-mode is on; allow for a long stream.
+TimeoutStartSec=6h

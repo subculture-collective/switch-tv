@@ -104,6 +104,7 @@ for script in ingest/ingest.sh transcode/transcode.sh packager/packager.sh recor
   install -m 755 "$root/services/$script" "$lib/services/$script"
 done
 install -m 644 "$root/services/mixer/mixer.mjs" "$lib/services/mixer/mixer.mjs"
+install -m 755 "$here/backup.sh" "$lib/backup.sh"
 
 # The web app, and the Playwright modules and Chromium the mixer loads from
 # ../../web/ beside it.
@@ -203,11 +204,12 @@ units=(switch-tv-nats.service switch-tv-chat.service switch-tv-chat-gateway.serv
   switch-tv-control.service switch-tv-web.service switch-tv-ingest.service
   switch-tv-transcode.service switch-tv-packager.service switch-tv-recorder.service
   switch-tv-mixer.service)
-for unit in "${units[@]}"; do
+for unit in "${units[@]}" switch-tv-backup.service switch-tv-backup.timer; do
   install -m 644 "$here/$unit" "/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
 systemctl enable "${units[@]}"
+systemctl enable --now switch-tv-backup.timer
 for unit in "${units[@]}"; do
   systemctl restart "$unit"
   if [[ "$unit" == switch-tv-control.service ]]; then

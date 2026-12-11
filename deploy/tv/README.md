@@ -31,6 +31,7 @@ streamer on the LAN ── SRT or RTMP ── ingest on 10.0.0.50 ── relay
 | `switch-tv-packager` | `127.0.0.1:4707`, MediaMTX on `127.0.0.1:4708` and 4709/udp | LL-HLS of each streamer, and of `probe.hang` so the default watch page has a fallback |
 | `switch-tv-recorder` | none | Every rendition to R2, from `/etc/switch-tv/recorder/r2.env` |
 | `switch-tv-mixer` | none | One headless Chromium a streamer on `http://10.0.0.50:4700/compositor.html`, mixing their Stage room into their broadcast |
+| `switch-tv-backup.timer` | none | The nightly [backup](#backup) |
 | `switch-tv-probe`, `-probe-stream`, `-probe-packager` | `100.89.86.53:9107`, `10.0.0.50:4463` | The test stream `probe.hang` and Kvant's probe, from [deploy/probe](../probe/install.sh) ([monitoring](../monitoring/README.md#probes-and-alerts)) |
 
 Every service that signs relay tokens (controld, ingest, transcoder, packager, recorder) gets `/etc/switch-tv/relay-auth/signing.jwk` as a systemd credential; the key stays root-only. Metrics are on the tailnet address, as [deploy/monitoring](../monitoring/README.md#what-each-component-serves) lists: 9102 controld, 9103 ingest, 9104 MediaMTX, 9105 Centrifugo, 9106 chat, 9107 probe, and 9101 the relay.
@@ -63,7 +64,7 @@ Made on the host by `install.sh`, root-only (600), never printed:
 | `/etc/switch-tv/chat/gateway.env` | The same secret, for Centrifugo |
 | `/etc/switch-tv/control/control.env` | The chat secret, the two-factor key, LiveKit's API secret (copied from `/etc/switch-tv/stage/keys.yaml`), and the relay URL the directory reads, with a token that may watch every broadcast for a year; each run signs a new one |
 | `/etc/switch-tv/control/grafana-db-password` | The password of `switchtv_grafana` |
-| `/etc/switch-tv/control/two-factor-key` | `TWO_FACTOR_KEY`, which seals two-factor secrets in the database. Keep it and back it up apart from database backups: a new key stops every enrolled authenticator app (backup codes still work) |
+| `/etc/switch-tv/control/two-factor-key` | `TWO_FACTOR_KEY`, which seals two-factor secrets in the database. Keep it; the [backup](#backup) holds it apart from the database: a new key stops every enrolled authenticator app (backup codes still work) |
 | `/etc/switch-tv/probe-*.env` | The probe's relay tokens ([deploy/probe](../probe/install.sh)) |
 
 Email goes to files in `/var/lib/switch-tv-control/mail` until `/etc/switch-tv/control/mail.env` (root, 600) sets `BREVO_API_KEY`; then controld sends through Brevo. Viewers cannot confirm their address before that, so create it before the show and restart `switch-tv-control`. The sender must be one Brevo has verified: the default, `info@subcult.tv`, is not, so Kvant's file also sets `MAIL_FROM=noreply@subcult.tv`.
@@ -133,6 +134,31 @@ Not checked: anything through the tunnel (the Almaz site was not installed yet),
 - **Chrome's Local Network Access.** The page comes from a public address (Cloudflare), and `relay.subcult.tv` resolves to `10.0.0.50` on the LAN. Chrome 156 blocks a public page from reaching a private address unless the viewer allows it, so LAN viewers get a permission prompt; if they refuse, or in a browser that cannot ask, the player falls back to LL-HLS after its timeout. Viewers outside the LAN reach the relay through Cloudflare and are not affected. WebRTC to LiveKit was not blocked. Accepted by the owner on 2026-12-06: the audience watches over the internet, so LAN viewers use LL-HLS.
 - **Latency readings during the Stage mix** were about 26.9 s instead of under 1 s, and returned to normal when the mix ended. The picture played; the mix's catalog clock is probably off. Not investigated.
 - **The transcoder's first rungs** logged about 300 warnings a second (`transcode fetch failed err=old`) from the recorder's first export of each rung, until the recorder restarted. Not seen again after that.
+
+## Backup
+
+`switch-tv-backup.timer` runs `backup.sh` at about 03:30. It keeps 14 nights in `/mnt/data2/backups/zaal` on Kvant and in `/mnt/impuls/backups/zaal` on Almaz, encrypted to the fleet's recovery key (the recipient of `kvant-deploy-backup`):
+
+| File | Holds |
+|---|---|
+| `db/zaal-db-<time>.dump.age` | The database, without the rows of `qoe_events` |
+| `config/zaal-config-<time>.tar.zst.age` | `/etc/switch-tv`: every setting and secret, the two-factor key included |
+
+Not backed up: recordings and clips' video (in R2), playback statistics, and chat, whose history and bans are in NATS.
+
+Almaz needs the directory once: `sudo install -d -o onnwee -g onnwee -m 700 /mnt/impuls/backups/zaal`.
+
+To restore, with the recovery key at hand, put the settings back first, so `install.sh` keeps the two-factor key instead of making a new one:
+
+```sh
+age -d -i <recovery key> zaal-config-<time>.tar.zst.age | sudo tar --zstd -xpf - -C /etc
+sudo systemctl stop switch-tv-control
+sudo -u postgres dropdb --if-exists switchtv && sudo -u postgres createdb -O switchtv switchtv
+age -d -i <recovery key> zaal-db-<time>.dump.age | sudo -u postgres pg_restore -d switchtv
+sudo systemctl start switch-tv-control
+```
+
+On a new host, run `install.sh` after the first line: it makes the Postgres roles that the dump names.
 
 ## Roll back
 
