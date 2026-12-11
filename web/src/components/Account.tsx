@@ -14,6 +14,7 @@ import {
 } from "../account-api.ts";
 import "../styles/account.css";
 import { channelOf } from "../emotes.ts";
+import { followStore } from "../follow-store.ts";
 import { sessionChanged } from "../viewer.ts";
 import { ResetForm, SecondFactorForm, SignedOutForms } from "./AccountForms.tsx";
 import { BirthDatePrompt } from "./BirthDatePrompt.tsx";
@@ -39,6 +40,12 @@ type Session =
 
 type Start = Exclude<Session, { kind: "loading" }> & { status: string };
 
+/** After a sign-in, goes back to the page where the viewer pressed Follow, if they did. */
+function backToFollow(): void {
+  const back = followStore().pendingPath();
+  if (back) location.assign(back);
+}
+
 /** What the page shows first: an emailed link is followed, otherwise the session decides. */
 async function start(): Promise<Start> {
   const link = emailLink(location.hash);
@@ -52,6 +59,7 @@ async function start(): Promise<Start> {
       if (needsSecondFactor(reply)) {
         return { kind: "twoFactor", challenge: reply.challenge, status: twoFactorStatus };
       }
+      backToFollow();
       return { kind: "signedIn", user: reply, status: signedInAs(reply) };
     } catch (error) {
       return { kind: "signedOut", status: messageOf(error) };
@@ -115,6 +123,7 @@ export function Account() {
     setSession({ kind: "signedIn", user });
     setStatus(signedInAs(user));
     window.dispatchEvent(new Event(sessionChanged));
+    backToFollow();
   };
   const challenged = (challenge: string) => {
     setSession({ kind: "twoFactor", challenge });
