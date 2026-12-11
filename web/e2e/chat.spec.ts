@@ -198,6 +198,51 @@ test("shortcodes show as emoji, and unknown ones as text", async ({ browser }) =
   await page.context().close();
 });
 
+// One pixel that is red, then blue, for ever.
+const blinking =
+  "R0lGODlhAQABAIAAAP8AAAAA/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAQABAAACAkQBACH5BAAKAAAALAAAAAABAAEAAAICTAEAOw==";
+
+test("a channel's emote codes show as images, still for reduced motion", async ({ browser }) => {
+  const run = unique();
+  // The streamer's own chat: the channel is their name.
+  const name = `emo_${run}`;
+  const page = await join(browser, `${name}.hang`, name, "streamer");
+  const added = await page.request.post(`${control.webUrl}/api/channels/${name}/emotes`, {
+    data: { code: "Blink", image: blinking },
+  });
+  expect(added.status()).toBe(201);
+  await page.reload();
+
+  await type(page, "hi Blink Blink123");
+  const row = page.getByRole("listitem");
+  const emote = row.getByRole("img", { name: "Blink" });
+  await expect(emote).toHaveAttribute("title", "Blink");
+  await expect(emote).toHaveAttribute("src", /^\/api\/emotes\//);
+  await expect(row).toHaveText(/: hi {2}Blink123$/);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(row.locator("canvas.chat-emote")).toHaveCount(1);
+  // The first frame, red.
+  await expect
+    .poll(() =>
+      row
+        .locator("canvas")
+        .evaluate((canvas: HTMLCanvasElement) => [
+          ...(canvas.getContext("2d")?.getImageData(0, 0, 1, 1).data ?? []),
+        ]),
+    )
+    .toEqual([255, 0, 0, 255]);
+
+  // An image that does not load leaves its code.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/emotes/**", (route) => route.abort());
+  await page.reload();
+  await expect(row).toHaveText(/: hi Blink Blink123$/);
+  await expect(row.getByRole("img")).toHaveCount(0);
+
+  await page.context().close();
+});
+
 test("a draft survives a reload, and Up recalls sent messages", async ({ browser }) => {
   const run = unique();
   const broadcast = `drafts-${run}.hang`;

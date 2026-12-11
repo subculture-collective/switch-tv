@@ -21,6 +21,7 @@ import { ChatRoom, initialChat, type RoomRules } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
 import type { Held } from "../moderation.ts";
 import "../styles/chat.css";
+import { useEmotes } from "./ChatEmote.tsx";
 import { ChatRow } from "./ChatRow.tsx";
 
 interface Props {
@@ -45,6 +46,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     sendError,
     held,
   } = useSyncExternalStore(room?.subscribe ?? noUpdates, room?.getState ?? (() => initialChat));
+  const emotes = useEmotes(config.channel);
   const [text, setText] = useDraft(config.channel);
   // Where Up and Down have got to in the viewer's sent messages.
   const recall = useRef<Recall>(null);
@@ -94,7 +96,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
         }}
       >
         {lines.map((line) => (
-          <ChatRow key={line.id} line={line} viewer={viewer} />
+          <ChatRow key={line.id} line={line} viewer={viewer} emotes={emotes} />
         ))}
       </ul>
       <p id={id("dropped")} className="chat-dropped" hidden={dropped === 0}>
