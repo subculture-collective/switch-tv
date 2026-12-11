@@ -18,6 +18,7 @@ import { FollowNotice } from "./FollowNotice.tsx";
 import markDark from "./marks/mark-dark.svg";
 import markPrimary from "./marks/mark-primary.svg";
 import markViolet from "./marks/mark-violet.svg";
+import { NotificationBell } from "./NotificationBell.tsx";
 import { SearchBox } from "./SearchBox.tsx";
 import { SideBar } from "./SideBar.tsx";
 
@@ -105,6 +106,7 @@ export function Shell({
             </button>
           ))}
         </fieldset>
+        <NotificationBell />
         <AccountMenu />
       </header>
       {sidebar && !app ? (

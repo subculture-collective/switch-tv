@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createFollowStore, type Deps, pendingKey, undoMs } from "./follow-store.ts";
+import { createFollowStore, type Deps, pendingKey, readKey, undoMs } from "./follow-store.ts";
 import { type Followed, followedOf } from "./follows.ts";
 
 const alice = followedOf({ name: "Alice", broadcast: "alice.hang", live: true, viewers: 3 });
@@ -59,6 +59,7 @@ function setup(
   const store = createFollowStore(deps);
   return {
     store,
+    deps,
     calls,
     memory,
     left,
@@ -208,4 +209,30 @@ test("a kept click waits for its own page", async () => {
     false,
   );
   assert.equal(memory.has(pendingKey), true);
+});
+
+test("read notifications are kept for the next visit, and junk in storage is ignored", async () => {
+  const first = setup({ list: [alice] });
+  first.store.markRead(["alice.hang|2026-12-08T10:00:00Z"]);
+  first.store.markRead(["alice.hang|2026-12-08T10:00:00Z"]);
+  assert.deepEqual(first.store.getState().read, ["alice.hang|2026-12-08T10:00:00Z"]);
+  assert.equal(first.memory.get(readKey), '["alice.hang|2026-12-08T10:00:00Z"]');
+  const next = setup();
+  next.memory.set(readKey, '["a", 5, null]');
+  assert.deepEqual(createFollowStore({ ...next.deps }).getState().read, ["a"]);
+  next.memory.set(readKey, "not json");
+  assert.deepEqual(createFollowStore({ ...next.deps }).getState().read, []);
+});
+
+test("following a channel that is live counts as having seen it", async () => {
+  const live = followedOf({
+    name: "Bob",
+    broadcast: "bob.hang",
+    live: true,
+    started_at: "2026-12-08T10:00:00Z",
+  });
+  const { store } = setup({ list: [alice] });
+  await store.refresh();
+  await store.follow(live);
+  assert.deepEqual(store.getState().read, ["bob.hang|2026-12-08T10:00:00Z"]);
 });

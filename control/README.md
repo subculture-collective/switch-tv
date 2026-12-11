@@ -665,6 +665,12 @@ request per card. `/following.html` lists the channels: the live ones with their
 category and viewers, then the offline ones with `last_live_at`; signed out, it
 asks the viewer to sign in. The sidebar lists the same channels, live first, and
 shows the live channels from `GET /api/directory` when signed out.
+The bell in the top bar lists the live sessions of the followed channels, one
+notification for each channel and `started_at`, and counts those the viewer has not
+opened. The server stores no notifications: the web app derives them from this list
+and keeps which are read in the browser (`web/src/notifications.ts`), so read marks
+do not follow the viewer to another device, and a session that ended before the page
+was opened is not listed.
 
 | Method and path | Result |
 |---|---|
