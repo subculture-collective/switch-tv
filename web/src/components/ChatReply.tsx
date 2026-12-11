@@ -1,18 +1,13 @@
 // Replying in chat: a row's reply button and its quote of the message it answers, and the
 // line over the send box that says who is being answered.
-import { type MouseEvent, useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Reply } from "../../chat/replies.ts";
 import type { ChatLine } from "../../chat/room.ts";
 
 /** The message a row answers; a click scrolls to it if the log still has it. */
-export function ReplyQuote({ reply }: { reply: Reply }) {
-  function find(event: MouseEvent<HTMLButtonElement>) {
-    const parent = event.currentTarget.closest("ul")?.querySelector(`[data-id="${reply.id}"]`);
-    parent?.scrollIntoView({ block: "nearest" });
-    parent?.animate([{ background: "var(--rule)" }, { background: "transparent" }], 1500);
-  }
+export function ReplyQuote({ reply, onQuote }: { reply: Reply; onQuote: (id: string) => void }) {
   return (
-    <button type="button" className="chat-quote" onClick={find}>
+    <button type="button" className="chat-quote" onClick={() => onQuote(reply.id)}>
       <span aria-hidden="true">↩ </span>
       <b>{reply.user}</b>: {reply.text || <i>deleted</i>}
     </button>
