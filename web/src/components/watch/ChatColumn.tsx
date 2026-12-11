@@ -1,6 +1,7 @@
 // The chat column on the right of the watch page: a header with collapse and pop-out, the chat
 // panel, and a handle on its left edge that sets its width by dragging or with the arrow keys.
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
+import { ChatSettings } from "../ChatSettings.tsx";
 
 export const CHAT_MIN = 260;
 export const CHAT_MAX = 640;
@@ -78,6 +79,7 @@ export function ChatColumn({ width, setWidth, collapse, popOut, children }: Prop
           </svg>
         </button>
         <h2>Stream chat</h2>
+        <ChatSettings />
         <a
           className="icon-button"
           href={popOut}

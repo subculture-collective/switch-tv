@@ -2,6 +2,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatPanel } from "./components/ChatPanel.tsx";
+import { ChatSettings } from "./components/ChatSettings.tsx";
 import { chatConfig } from "./config.ts";
 
 const root = document.getElementById("root");
@@ -14,7 +15,10 @@ const config = chatConfig(import.meta.env, location.search);
 createRoot(root).render(
   <StrictMode>
     <main className="chat-page">
-      <h1>Zaal chat</h1>
+      <header className="chat-page-head">
+        <h1>Zaal chat</h1>
+        <ChatSettings />
+      </header>
       <ChatPanel config={config} />
     </main>
   </StrictMode>,

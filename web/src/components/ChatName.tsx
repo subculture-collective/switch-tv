@@ -1,4 +1,5 @@
 // The sender of a chat message: their role badges and their name in their colour.
+import type { CSSProperties } from "react";
 import { BADGES, type Identity } from "../../chat/identity.ts";
 
 export function ChatName({
@@ -7,7 +8,7 @@ export function ChatName({
   badges,
   onOpen,
 }: Identity & { user: string; onOpen?: () => void }) {
-  const style = { color: `var(--name-${color})` };
+  const style = { "--name": `var(--name-${color})` } as CSSProperties;
   return (
     <>
       {badges.map((badge) => (

@@ -517,3 +517,56 @@ test("a name or mention opens a card with the user's latest messages, for guests
   await card.getByRole("button", { name: "Close" }).click();
   await expect(card).toBeHidden();
 });
+
+test("the settings menu changes how the log looks, and highlight words work like mentions", async ({
+  browser,
+}) => {
+  const run = unique();
+  const broadcast = `settings_${run}.hang`;
+  const alice = await join(browser, broadcast, `alice_${run}`);
+  const bob = await join(browser, broadcast, `bob_${run}`);
+  await type(bob, "first banana");
+  await type(bob, "second");
+  const log = alice.locator("#log");
+  const rows = alice.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+
+  // Today's look, with colours: times shown, no highlight, names in their colour.
+  await expect(alice.locator(".chat-time").first()).toBeVisible();
+  await expect(log).toHaveClass(/size-medium/);
+  await expect(alice.locator("li.mentions-viewer")).toHaveCount(0);
+  const colored = await nameColor(alice);
+  expect(colored).not.toBe(await rows.first().evaluate((row) => getComputedStyle(row).color));
+
+  await alice.getByRole("button", { name: "Chat settings" }).click();
+  const menu = alice.getByRole("dialog", { name: "Chat settings" });
+  await menu.getByLabel("Text size").selectOption("large");
+  await menu.getByLabel("Show timestamps").uncheck();
+  await menu.getByLabel("Compact rows").check();
+  await menu.getByLabel("Alternate row backgrounds").check();
+  await menu.getByLabel("Name colours").uncheck();
+  await menu.getByLabel("Highlight words").fill("Banana, zzz");
+  await expect(log).toHaveClass(/size-large/);
+  await expect(alice.locator(".chat-time").first()).toBeHidden();
+  expect(await nameColor(alice)).toBe(
+    await rows.first().evaluate((r) => getComputedStyle(r).color),
+  );
+  await expect(alice.locator("li.mentions-viewer")).toHaveText([/first banana$/]);
+  // Alternate rows differ, and a highlighted one keeps its highlight.
+  const background = (index: number) =>
+    rows.nth(index).evaluate((row) => getComputedStyle(row).backgroundColor);
+  expect(await background(1)).not.toBe("rgba(0, 0, 0, 0)");
+
+  // Escape closes the menu and gives the focus back; the choices outlive a reload.
+  await alice.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(alice.getByRole("button", { name: "Chat settings" })).toBeFocused();
+  await alice.reload();
+  await expect(rows).toHaveCount(2);
+  await expect(log).toHaveClass(/size-large/);
+  await expect(log).toHaveClass(/compact/);
+  await expect(alice.locator("li.mentions-viewer")).toHaveText([/first banana$/]);
+  await alice.getByRole("button", { name: "Chat settings" }).click();
+  await expect(menu.getByLabel("Highlight words")).toHaveValue("Banana, zzz");
+  await expect(menu.getByText("No one is hidden.")).toBeVisible();
+});

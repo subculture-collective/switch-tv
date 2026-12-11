@@ -39,9 +39,22 @@ The page reads each message's `text` itself and renders it as text, never as HTM
 ([tokens.ts](tokens.ts)): `http` and `https` addresses become links, and `@name` is a
 mention when no letter, digit, `_` or `@` comes before it, so an email address is not
 one. `:fire:` and other known shortcodes become the emoji, and unknown ones stay as
-typed. A message that mentions the signed-in viewer by name, in any letter case, or
-replies to them is highlighted ([attention.ts](attention.ts)), live and beside a
-recording. Guests see no highlight, and the viewer's own messages get none.
+typed. A message that mentions the signed-in viewer by name, in any letter case, replies to
+them, or holds one of their [highlight words](#settings) is highlighted
+([attention.ts](attention.ts)), live and beside a recording. A guest has no mentions, only
+words, and the viewer's own messages get none.
+
+## Settings
+
+The settings button in the chat's header (on the watch page, and on `chat.html`) opens a panel
+([ChatSettings.tsx](../src/components/ChatSettings.tsx)) with the text size, timestamps, compact
+rows, alternating row backgrounds, name colours, highlight words and the list of hidden
+users. They are saved in `localStorage` under `zaal-chat-settings`, so they follow the viewer to
+every channel and every tab, and the log applies them as classes
+([settings.ts](settings.ts)). The defaults are the log as it was, with name colours on. A
+highlight word is a whole word or phrase, in any letter case, 30 at most. Alternating
+backgrounds follow the order lines came in, not their place on screen, so that the stripes do not
+move as rows leave the DOM.
 
 ## Channel emotes
 
