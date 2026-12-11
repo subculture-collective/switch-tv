@@ -73,6 +73,10 @@ func TestListsClips(t *testing.T) {
 		{"", []string{first, "b", "c", "d"}},
 		{"?channel=alice.hang", []string{first, "b"}},
 		{"?channel=bob.hang&sort=top", []string{"d", "c"}},
+		{"?channel=bob.hang&channel=alice.hang", []string{first, "b", "c", "d"}},
+		{"?channel=bob.hang&channel=carol.hang", []string{"c", "d"}},
+		{"?channel=&channel=alice.hang", []string{first, "b"}},
+		{"?channel=", []string{first, "b", "c", "d"}},
 		{"?category=chess&sort=top", []string{"b", "c", first}},
 		{"?category=CHESS&sort=top", []string{"b", "c", first}},
 		{"?category=nothing", []string{}},
@@ -88,7 +92,8 @@ func TestListsClips(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", tc.query, got, tc.want)
 		}
 	}
-	for _, query := range []string{"?window=1y", "?sort=best", "?channel=A..b", "?limit=0", "?limit=101", "?offset=-1", "?limit=x"} {
+	tooMany := "?channel=a.hang" + strings.Repeat("&channel=a.hang", maxClipChannels)
+	for _, query := range []string{"?window=1y", "?sort=best", "?channel=A..b", "?channel=a.hang&channel=A..b", tooMany, "?limit=0", "?limit=101", "?offset=-1", "?limit=x"} {
 		if w := ct.do(http.MethodGet, "/api/clips"+query, ""); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d", query, w.Code)
 		}

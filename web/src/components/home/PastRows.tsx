@@ -82,6 +82,17 @@ export function RecordingsRow() {
   );
 }
 
+export function ClipCard({ clip }: { clip: Clip }) {
+  return (
+    <li className="card">
+      <a className="card-title" href={clip.page}>
+        {clipTitle(clip)}
+      </a>
+      <Meta {...clip} />
+    </li>
+  );
+}
+
 export function ClipsRow() {
   const state = useLoaded<Clip>(async (signal) => {
     const query = new URLSearchParams({ sort: "top", window: "30d", limit: String(shown) });
@@ -97,16 +108,7 @@ export function ClipsRow() {
       empty="No clips in the last 30 days."
       failed="Cannot load the clips right now."
     >
-      {(clips) =>
-        clips.map((clip) => (
-          <li key={clip.id} className="card">
-            <a className="card-title" href={clip.page}>
-              {clipTitle(clip)}
-            </a>
-            <Meta {...clip} />
-          </li>
-        ))
-      }
+      {(clips) => clips.map((clip) => <ClipCard key={clip.id} clip={clip} />)}
     </Row>
   );
 }

@@ -60,6 +60,15 @@ export function isFollowing(channels: Followed[], broadcast: string): boolean {
   return channels.some((channel) => channel.broadcast === broadcast);
 }
 
+/** The live channels to recommend: those the viewer does not follow, without their own. */
+export function recommended<T extends { broadcast: string }>(
+  live: T[],
+  followed: Followed[],
+  own?: string,
+): T[] {
+  return live.filter(({ broadcast }) => broadcast !== own && !isFollowing(followed, broadcast));
+}
+
 /** The list with this channel in it, in order; a channel already there is kept as it is. */
 export function withFollow(channels: Followed[], channel: Followed): Followed[] {
   return isFollowing(channels, channel.broadcast) ? channels : sortFollowed([...channels, channel]);
