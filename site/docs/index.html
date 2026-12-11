@@ -100,6 +100,15 @@
       <li>Settings → Output → Output Mode <code>Advanced</code> → Streaming: an H.264 encoder, Keyframe Interval <code>1 s</code>, B-frames <code>0</code>.</li>
     </ul>
     <p>Set the keyframe interval to one second whatever you use. Viewers join at a keyframe, so a longer interval makes them wait for the picture.</p>
+    <h3 id="chat-overlay">Chat in your scene</h3>
+    <p>To show chat over your stream, add a Browser source in OBS with this address, using your own channel name:</p>
+<pre><code>https://zaal.subcult.tv/overlay.html?broadcast=<var>name</var>.hang&amp;size=28&amp;fade=30</code></pre>
+    <ul>
+      <li><code>broadcast</code> is your stream, such as <code>alice.hang</code>. Without it, or with a name that is not one, the source says so.</li>
+      <li><code>size</code> is the text size in pixels, from 12 to 120. The default is 24.</li>
+      <li><code>fade</code> is how many seconds a message stays before it fades out. Leave it out to keep messages until newer ones push them off.</li>
+    </ul>
+    <p>The background is transparent. Set the source's width and height to the space you want; the oldest messages leave at the top. The source reads chat as a guest, so it shows what viewers see and cannot send.</p>
     <p>For SRT from ffmpeg, as a test:</p>
 <pre><code>ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine \
   -c:v libx264 -preset veryfast -tune zerolatency -g 30 -bf 0 -c:a aac \

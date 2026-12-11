@@ -133,6 +133,47 @@ view and still loaded.
 [chatlog.spec.ts](../e2e/chatlog.spec.ts) feeds a page 5,000 lines of history and
 then 50 messages a second for 30 s, from a stand-in for the gateway.
 
+## Overlay for OBS
+
+`overlay.html?broadcast=<name>.hang` ([src/overlay.ts](../src/overlay.ts)) shows a stream's
+chat for an OBS browser source: a transparent page, no send box or controls, the newest
+message at the bottom. It reads as a guest and never asks for a token, so a streamer who is
+signed in to the same browser is not signed in to it. Names and badges look as in the panel,
+with emoji and the channel's emotes, in the dark theme's colours: the overlay sits on video,
+whatever theme the viewer has. Text and badges have a black outline so they read over any
+picture; links and mentions are plain text.
+
+| Parameter   | Meaning                                                              | Default | Limits      |
+| ----------- | -------------------------------------------------------------------- | ------- | ----------- |
+| `broadcast` | The stream, as on the watch page                                     | none    |             |
+| `size`      | Text size in pixels                                                  | 24      | 12 to 120   |
+| `fade`      | Seconds after a message shows until it fades out; 0 or none is never | none    | 1 to 3600 s |
+
+A value that is not a number is the default, and one out of range is moved to the nearest
+limit ([overlay.ts](overlay.ts)). With no `broadcast`, or one that is no stream name, the page
+says so, as the streamer sees it only in OBS. The chat service accepts any well-formed name, so
+a typo that is still one shows an empty chat.
+
+- Messages show as they arrive. There is no video to hold them for
+  ([the panel does](#in-step-with-the-video)).
+- A deleted message goes at once. A message held for review is its sender's alone, so the
+  overlay never has one. A reply shows as a plain message, without its quote.
+- The overlay keeps the messages that fit: when a new one needs room, the oldest leave at the
+  top, and do not come back if the source is made taller. With `fade`, a message fades after
+  that many seconds from when the overlay first showed it, so the history that shows when the
+  page opens fades too.
+
+**Size.** React and react-dom alone are about 67 KB gzipped, over the 60 KB budget before
+a line of the overlay, so the overlay is plain DOM on the same modules as the panel
+([room.ts](room.ts), [tokens.ts](tokens.ts), [identity.ts](identity.ts)). Text is only ever
+set as text, never as HTML. `make check-web` runs [`npm run budget`](../scripts/check-budget.mjs),
+which builds the pages and fails if the overlay's JavaScript at start is over 60 KB gzipped: the
+scripts the HTML names and what they import, each gzipped on its own (30 KB on 2026-12-11;
+the chat page's is 101 KB). The emoji catalogue (about 50 KB) is fetched only when a message
+holds a `:shortcode:`, so it is not counted.
+
+[overlay.spec.ts](../e2e/overlay.spec.ts) checks the page against the stack.
+
 ## Beside a recording
 
 The VOD page (`vod.html`, [src/vod.ts](../src/vod.ts)) plays a finished broadcast
