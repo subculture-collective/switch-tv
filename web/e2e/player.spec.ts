@@ -197,12 +197,12 @@ test("the watch page's controls drive the player", async ({ page }) => {
   await page.goto("/");
   const status = page.locator("#status");
   await expect(status).toHaveText(/^live · 720p · \d+\.\d\d s behind live$/, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(status).toHaveText("live · 720p · paused");
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(status).toHaveText(/behind live$/);
-  await page.getByRole("button", { name: "Unmute" }).click();
-  await expect(page.getByRole("button", { name: "Mute" })).toBeVisible();
+  await page.getByRole("button", { name: "Unmute", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
 });
 
 /** Adds a player to a page with nothing else on it and records its events. */

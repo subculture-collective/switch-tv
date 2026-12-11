@@ -11,6 +11,21 @@ a badge for a streamer, moderator or admin ([identity.ts](identity.ts),
 [ChatName.tsx](../src/components/ChatName.tsx)). The fields are described in
 [deploy/chat](../../deploy/chat/README.md#client-protocol).
 
+## User cards
+
+A click on a name, or on a `@mention`, opens the user's card
+([ChatCard.tsx](../src/components/ChatCard.tsx), [card.ts](card.ts)): a modal dialog with
+their name and badges and their latest messages in this channel, at most 20, newest first.
+Guests can open it, on the watch page, in the pop-out and beside a recording. Escape or ×
+closes it, Tab stays inside it, and the focus goes back to what had it.
+
+A name opens its card by account ID; a mention has only the name, which the chat service
+matches in any letter case. The messages come from
+[`chat:card`](../../deploy/chat/README.md#client-protocol) (not the moderators' `chat:user`),
+which reads the channel's replay log, so deleted and held messages are not in it, and does
+not look far back on a busy day. The panel holds the card, not the row, which may leave the
+DOM as the log scrolls.
+
 ## Replies
 
 A signed-in viewer's rows have a reply button; the send box then says who is being

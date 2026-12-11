@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"log"
@@ -27,12 +28,16 @@ type proxyError struct {
 type rpcRequest struct {
 	// User and Meta come from the connection token the gateway verified. Both
 	// are empty for a guest.
-	User   string             `json:"user"`
+	User string `json:"user"`
+	// Client is the connection, which tells guests apart.
+	Client string             `json:"client"`
 	Meta   chattoken.Identity `json:"meta"`
 	Method string             `json:"method"`
 	Data   struct {
 		moderation
 		Text string `json:"text"`
+		// Name asks chat:card for a user by name, as a mention gives it.
+		Name string `json:"name"`
 		// ReplyTo is the message chat:send answers.
 		ReplyTo string `json:"reply_to"`
 		// FromMS, ToMS and After ask chat:replay for a stretch of time.
@@ -111,6 +116,10 @@ func (s *Service) rpc(w http.ResponseWriter, r *http.Request) {
 	case "chat:delete", "chat:timeout", "chat:ban", "chat:unban", "chat:slow",
 		"chat:approve", "chat:reject", "chat:links":
 		data, err = s.moderate(r.Context(), strings.TrimPrefix(req.Method, channelPrefix), from, req.Data.moderation, receivedAt)
+	case "chat:card":
+		// A guest has no account, so their connection stands in.
+		key := cmp.Or(req.User, "client "+req.Client)
+		data, err = s.card(r.Context(), req.Data.Channel, key, req.Data.UserID, req.Data.Name, receivedAt)
 	case "chat:user":
 		data, err = s.userHistory(r.Context(), from, req.Data.UserID)
 	case "chat:pending":

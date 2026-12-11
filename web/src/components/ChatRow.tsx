@@ -2,6 +2,7 @@
 // mentions, emoji and emotes made from web/chat/tokens.ts. Text is only ever rendered as text.
 import { memo, useSyncExternalStore } from "react";
 import { mentionsViewer } from "../../chat/attention.ts";
+import type { CardTarget } from "../../chat/card.ts";
 import { emojiByShortcode, hasShortcode, subscribeEmoji } from "../../chat/emoji.ts";
 import type { ChatLine } from "../../chat/room.ts";
 import { tokenize } from "../../chat/tokens.ts";
@@ -20,12 +21,21 @@ export interface Props {
   onReply?: (line: ChatLine) => void;
   /** Finds the message a reply quotes, by its ID. */
   onQuote: (id: string) => void;
+  /** Opens a user's card from their name or a mention. */
+  onUser?: (target: CardTarget) => void;
 }
 
 /** For rows that need no catalogue, so that they do not fetch it. */
 const noEmoji = () => () => {};
 
-export const ChatRow = memo(function ChatRow({ line, viewer, emotes, onReply, onQuote }: Props) {
+export const ChatRow = memo(function ChatRow({
+  line,
+  viewer,
+  emotes,
+  onReply,
+  onQuote,
+  onUser,
+}: Props) {
   const emoji = useSyncExternalStore(
     hasShortcode(line.text) ? subscribeEmoji : noEmoji,
     emojiByShortcode,
@@ -39,7 +49,22 @@ export const ChatRow = memo(function ChatRow({ line, viewer, emotes, onReply, on
       <time className="chat-time" dateTime={new Date(line.receivedAtMs).toISOString()}>
         {new Date(line.receivedAtMs).toLocaleTimeString()}
       </time>{" "}
-      <ChatName user={line.user} color={line.color} badges={line.badges} />:{" "}
+      <ChatName
+        user={line.user}
+        color={line.color}
+        badges={line.badges}
+        onOpen={
+          onUser &&
+          (() =>
+            onUser({
+              name: line.user,
+              userId: line.userId,
+              color: line.color,
+              badges: line.badges,
+            }))
+        }
+      />
+      :{" "}
       <span className="chat-text">
         {tokenize(line.text, { emoji, emotes }).map((token, index) => {
           const key = `${index}`;
@@ -51,10 +76,23 @@ export const ChatRow = memo(function ChatRow({ line, viewer, emotes, onReply, on
             );
           }
           if (token.kind === "mention") {
+            if (!onUser) {
+              return (
+                <span key={key} className="chat-mention">
+                  {token.text}
+                </span>
+              );
+            }
             return (
-              <span key={key} className="chat-mention">
+              <button
+                key={key}
+                type="button"
+                className="chat-mention"
+                aria-haspopup="dialog"
+                onClick={() => onUser({ name: token.name })}
+              >
                 {token.text}
-              </span>
+              </button>
             );
           }
           if (token.kind === "emoji") {

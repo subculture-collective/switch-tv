@@ -8,6 +8,7 @@ import type { ChatLine } from "./room.ts";
 
 export interface ReplayMessage extends Identity {
   id: string;
+  user_id: string;
   user: string;
   text: string;
   /** When the chat service received the message, in Unix milliseconds. */
@@ -68,6 +69,7 @@ export function reached(messages: readonly ReplayMessage[], frameTime: number | 
 export function replayLine(message: ReplayMessage): ChatLine {
   return {
     id: message.id,
+    userId: message.user_id,
     user: message.user,
     text: message.text,
     color: message.color,

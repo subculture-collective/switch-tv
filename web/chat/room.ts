@@ -6,12 +6,14 @@ import type { Centrifuge, Subscription } from "centrifuge";
 import { guestSession, openSession } from "../src/chat-session.ts";
 import type { ChatConfig } from "../src/config.ts";
 import { type Held, QUEUE_POLL_MS } from "../src/moderation.ts";
+import { type Card, type CardTarget, lookupCard } from "./card.ts";
 import { Hold } from "./hold.ts";
 import type { Identity } from "./identity.ts";
 import { type Reply, unquote } from "./replies.ts";
 
 interface Message extends Identity {
   id: string;
+  user_id: string;
   user: string;
   text: string;
   received_at_ms: number;
@@ -23,6 +25,8 @@ interface Message extends Identity {
 /** A message on screen. */
 export interface ChatLine extends Identity {
   id: string;
+  /** The sender's account. */
+  userId: string;
   user: string;
   text: string;
   /** The server's receive time, in Unix milliseconds; lines are in this order. */
@@ -178,6 +182,13 @@ export class ChatRoom {
   }
 
   getState = (): ChatState => this.#state;
+
+  /** Reads a user's card: their latest messages in this channel. */
+  lookup = (target: CardTarget): Promise<Card> => {
+    const client = this.#client;
+    if (!client) return Promise.reject(new Error("not connected"));
+    return lookupCard((method, data) => client.rpc(method, data), this.config.channel, target);
+  };
 
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener);
@@ -381,6 +392,7 @@ export class ChatRoom {
   #show(message: Message): void {
     const line: ChatLine = {
       id: message.id,
+      userId: message.user_id,
       user: message.user,
       text: message.text,
       color: message.color,
