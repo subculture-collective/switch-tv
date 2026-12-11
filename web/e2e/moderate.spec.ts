@@ -17,8 +17,8 @@ async function join(page: Page, broadcast: string, name: string): Promise<void> 
 }
 
 async function send(page: Page, text: string): Promise<void> {
-  await page.getByLabel("Message").fill(text);
-  await page.getByLabel("Message").press("Enter");
+  await page.getByLabel("Message", { exact: true }).fill(text);
+  await page.getByLabel("Message", { exact: true }).press("Enter");
 }
 
 /** Makes a chat call as the account signed in on the page, and returns the error code if refused. */
@@ -94,7 +94,8 @@ test("moderators act from the console, and admins read the audit log", async ({ 
     .getByRole("button", { name: "Delete" })
     .click();
   await expect(messages).toHaveCount(2);
-  for (const page of [alice, bob]) await expect(page.getByRole("listitem")).toHaveCount(2);
+  // The deleted message stays on their screens as a placeholder.
+  for (const page of [alice, bob]) await expect(page.getByRole("listitem")).toHaveCount(3);
   await expect(theirs).toHaveText([new RegExp(`${channel}: hello`)]);
   await expect(actions).toHaveText([
     new RegExp(`${modName} deleted a message from ${aliceName} in ${channel}$`),
@@ -110,7 +111,7 @@ test("moderators act from the console, and admins read the audit log", async ({ 
   await mod.getByRole("button", { name: "Ban", exact: true }).click();
   await expect(actions.first()).toHaveText(new RegExp(`${modName} banned ${aliceName} in`));
   await expect(alice.locator("#blocked")).toHaveText("You are banned from this channel.");
-  await expect(alice.getByLabel("Message")).toBeDisabled();
+  await expect(alice.getByLabel("Message", { exact: true })).toBeDisabled();
 
   await mod.getByRole("button", { name: "Unban" }).click();
   await expect(actions.first()).toHaveText(new RegExp(`${modName} unbanned ${aliceName} in`));

@@ -5,7 +5,7 @@
 import type { Centrifuge, Subscription } from "centrifuge";
 import { guestSession, openSession } from "../src/chat-session.ts";
 import type { ChatConfig } from "../src/config.ts";
-import { type Held, QUEUE_POLL_MS } from "../src/moderation.ts";
+import { type Action, type Held, QUEUE_POLL_MS, type UserHistory } from "../src/moderation.ts";
 import { type Card, type CardTarget, lookupCard } from "./card.ts";
 import { Hold } from "./hold.ts";
 import type { Identity } from "./identity.ts";
@@ -37,6 +37,11 @@ export interface ChatLine extends Identity {
   pending: boolean;
   /** The message this one answers. */
   reply?: Reply;
+  /**
+   * A moderator deleted it while it was on screen. Moderators keep its text, to see what was
+   * deleted; for everyone else it is empty.
+   */
+  deleted?: boolean;
 }
 
 /** The room's rules as this viewer meets them. Deadlines are in local `Date.now()` time. */
@@ -219,7 +224,8 @@ export class ChatRoom {
     // A publication is a batch of messages or a moderator's action. A busy channel's batches
     // are samples; `dropped` counts what they left out.
     sub.on("publication", ({ data }) => {
-      if (data.type === "delete" || data.type === "reject") this.#remove(data.id);
+      if (data.type === "delete" || data.type === "reject")
+        this.#remove(data.id, data.type === "delete");
       if (data.type !== "batch") {
         this.#moderated(data);
         if (data.type === "approve" || data.type === "reject" || data.type === "delete") {
@@ -289,6 +295,32 @@ export class ChatRoom {
       this.#set({ sendError, room });
       throw error;
     }
+  }
+
+  /**
+   * Deletes a message, or times out, bans or unbans a user in this channel, for moderators; the
+   * service refuses anyone else. On failure the status line says why and the promise rejects.
+   */
+  async moderate(
+    method: "delete" | "timeout" | "ban" | "unban",
+    args: { id?: string; user_id?: string; seconds?: number },
+  ): Promise<void> {
+    const client = this.#client;
+    if (!client) throw new Error("not connected");
+    try {
+      await client.rpc(`chat:${method}`, { channel: this.config.channel, ...args });
+    } catch (error) {
+      this.#set({ status: `${method} failed: ${(error as { message: string }).message}` });
+      throw error;
+    }
+  }
+
+  /** The actions taken against a user, newest first, for moderators. */
+  async userActions(userId: string): Promise<Action[]> {
+    const client = this.#client;
+    if (!client) throw new Error("not connected");
+    const { data } = await client.rpc("chat:user", { user_id: userId });
+    return (data as UserHistory).actions;
   }
 
   /** Approves or rejects a held message, for moderators. */
@@ -376,11 +408,23 @@ export class ChatRoom {
     this.#held.add(message, performance.now());
   }
 
-  /** Removes a deleted or rejected message. */
-  #remove(id: string): void {
+  /**
+   * Removes a deleted or rejected message. A deleted one that is on screen, and was not just
+   * held for review, stays as a placeholder, so that the log does not shift under the viewer.
+   */
+  #remove(id: string, placeholder = false): void {
     this.#deleted.add(id);
     this.#pending.delete(id);
-    this.#drop(id);
+    const line = this.#state.lines.find((other) => other.id === id);
+    if (placeholder && line && !line.pending) {
+      const { moderator } = this.#state.room;
+      const gone: ChatLine = moderator
+        ? { ...line, deleted: true }
+        : { ...line, deleted: true, text: "", reply: undefined };
+      this.#set({ lines: this.#state.lines.map((other) => (other === line ? gone : other)) });
+    } else {
+      this.#drop(id);
+    }
     const lines = unquote(this.#state.lines, this.#deleted);
     if (lines !== this.#state.lines) this.#set({ lines });
   }

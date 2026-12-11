@@ -140,19 +140,19 @@ test("a busy log mounts only the rows in view, and pauses when scrolled up", asy
     expect(Number.parseInt((await jump.textContent()) ?? "", 10)).toBeGreaterThan(counted + RATE);
 
     // A moderator deletes lines above the view, mounted and not, and the held row itself.
+    // Each stays as a placeholder, and the held row stays where it is.
     const number = Number(held.id.slice(1));
     for (const gone of [number - 1, number - 2, number - 500]) {
       publish({ type: "delete", id: `m${gone}` });
     }
-    await expect(page.locator(`#log li[data-id="m${number - 1}"]`)).toHaveCount(0);
+    await expect(page.locator(`#log li[data-id="m${number - 1}"]`)).toHaveClass(/deleted/);
+    await expect(page.locator(`#log li[data-id="m${number - 1}"]`)).toContainText(
+      "message deleted",
+    );
     expect(await moved(page, held)).toBeLessThanOrEqual(1);
-    const next = await page.locator(`#log li[data-id="m${number + 1}"]`).evaluate((li) => {
-      const top = (li.parentElement as HTMLElement).getBoundingClientRect().top;
-      return { id: li.getAttribute("data-id") as string, y: li.getBoundingClientRect().top - top };
-    });
     publish({ type: "delete", id: held.id });
-    await expect(page.locator(`#log li[data-id="${held.id}"]`)).toHaveCount(0);
-    expect(await moved(page, next)).toBeLessThanOrEqual(1);
+    await expect(page.locator(`#log li[data-id="${held.id}"]`)).toHaveClass(/deleted/);
+    expect(await moved(page, held)).toBeLessThanOrEqual(1);
     expect(await rows.count()).toBeLessThan(300);
 
     await jump.click();

@@ -311,6 +311,10 @@ with Approve and Reject; the list is read every 3 seconds, because viewers are
 not told that a message was held. Admins also see the audit log, newest first,
 with an Older button.
 
+The chat column on the watch page and the pop-out chat gives moderators the same calls
+(delete on each message; time out, ban and unban in a user's card), see
+[web/chat](../../web/chat/README.md#moderating-from-the-chat-column).
+
 The page asks controld for the signed-in user's role and shows nothing to other
 roles. The chat service checks the role again on every call:
 

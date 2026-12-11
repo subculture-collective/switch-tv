@@ -111,8 +111,10 @@
   border: 0;
   cursor: pointer;
 }
-/* Over the row's top corner, shown while the row is pointed at or has the focus. */
-.chat-reply {
+/* Over the row's top corner, shown while the row is pointed at or has the focus. A moderator's
+   delete button sits beside the reply button, or in its place. */
+.chat-reply,
+.chat-delete {
   position: absolute;
   top: 2px;
   right: 0;
@@ -125,7 +127,11 @@
   cursor: pointer;
   opacity: 0;
 }
-.chat-reply svg {
+.chat-delete {
+  right: 30px;
+}
+.chat-reply svg,
+.chat-delete svg {
   width: 14px;
   height: 14px;
   fill: none;
@@ -133,15 +139,23 @@
   stroke-width: 1.5;
 }
 .chat-reply:focus-visible,
-.chat-log li:hover .chat-reply {
+.chat-delete:focus-visible,
+.chat-log li:hover :is(.chat-reply, .chat-delete) {
   opacity: 1;
+}
+.chat-log li:not(:has(.chat-reply)) .chat-delete {
+  right: 0;
 }
 /* Nothing to point with: always shown, beside the text. */
 @media (hover: none) {
-  .chat-log li:has(.chat-reply) {
+  .chat-log li:has(.chat-reply, .chat-delete) {
     padding-right: 30px;
   }
-  .chat-reply {
+  .chat-log li:has(.chat-reply):has(.chat-delete) {
+    padding-right: 60px;
+  }
+  .chat-reply,
+  .chat-delete {
     opacity: 1;
   }
 }
@@ -649,4 +663,76 @@ button.chat-mention:hover {
   margin-top: 12px;
   justify-content: center;
   font-size: 14px;
+}
+
+/* A deleted message: moderators see its text struck through, everyone else a placeholder. */
+.chat-log li.deleted {
+  color: var(--quiet);
+}
+.chat-log li.deleted .chat-text {
+  text-decoration: line-through;
+}
+.chat-note {
+  font-style: italic;
+}
+
+/* Moderation in the user card. */
+.chat-card-mod {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+}
+.chat-card-mod h4 {
+  margin: 8px 0 0;
+}
+.chat-card-mod .btn {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  justify-content: center;
+}
+.chat-card-mod .chat-card-note {
+  margin: 0;
+}
+.chat-card-times,
+.chat-card-confirm {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-card-confirm .chat-card-note {
+  flex-basis: 100%;
+}
+.chat-card-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+  font-size: 13px;
+}
+.chat-card-custom label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 90px;
+}
+.chat-card-custom :is(input, select) {
+  min-height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--felt);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.chat-card-custom input {
+  width: 100%;
 }

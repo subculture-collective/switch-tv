@@ -113,8 +113,11 @@ function start(log: HTMLElement, size: number, fade: number): void {
   };
 
   const render = () => {
-    // A held message is the sender's own, so a guest has none; a deleted one is gone from lines.
-    const lines = room.getState().lines.filter((line) => !line.pending && !gone.has(line.id));
+    // A held message is the sender's own, so a guest has none. The panel keeps a deleted one as a
+    // placeholder; here it goes.
+    const lines = room
+      .getState()
+      .lines.filter((line) => !line.pending && !line.deleted && !gone.has(line.id));
     const ids = new Set(lines.map((line) => line.id));
     for (const id of rows.keys()) if (!ids.has(id)) retire(id);
     lines.forEach((line, index) => {

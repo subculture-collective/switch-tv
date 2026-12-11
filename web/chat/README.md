@@ -36,6 +36,29 @@ each with a button that shows them again. A reply names the user it quotes, not 
 so replies are matched by that name. A hidden user's messages are still in the room's state, so
 showing them again brings back what was said meanwhile.
 
+## Moderating from the chat column
+
+A moderator or admin (`room.moderator` in `chat:history`'s reply) gets a delete button on each
+row, and in a user's card a Moderation section
+([ChatModerate.tsx](../src/components/ChatModerate.tsx)). They call the same
+[moderator calls](../../deploy/chat/README.md#moderation) as the
+[console](../../deploy/chat/README.md#moderator-console), so every action is in the audit log.
+The service checks the role on each call, so a viewer who found the buttons would get a 403.
+
+- **Delete** takes no confirmation. The message stays on every screen that had it as a
+  placeholder: moderators keep its text, struck through and marked "(deleted)"; everyone else
+  sees "message deleted". It does not come back after a reload, as history leaves deleted
+  messages out. A placeholder is a row that changes height, so a paused log does not move. Quotes
+  of it empty, as before. A message deleted while held for the picture never shows, and a
+  rejected or held message is removed, not marked.
+- **Time out** has presets of 1 minute, 10 minutes, 1 hour and 1 day, which act at once, and a
+  custom length of whole minutes, hours or days, up to the service's 14 days
+  ([moderation.ts](../src/moderation.ts)).
+- **Ban** asks "Ban X from this channel?" first. **Unban**, or **Lift time-out** when only a
+  time-out is on, lifts both.
+- The card reads the user's standing from `chat:user`'s actions for this channel, so it shows
+  what the audit log holds. There is nothing to do to yourself, as the service refuses it.
+
 ## Replies
 
 A signed-in viewer's rows have a reply button; the send box then says who is being
