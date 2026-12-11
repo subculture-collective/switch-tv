@@ -5,6 +5,7 @@
 //	controld                    serve
 //	controld set-role EMAIL ROLE  give an account a role, such as the first admin
 //	controld disable-two-factor EMAIL  turn off two-factor for an account that lost its codes
+//	controld qoe-report [-since 1h] [-every 10m] ...  print what players measured
 //
 // Configuration is read from the environment; see control/README.md.
 package main
@@ -81,8 +82,10 @@ func main() {
 			err = auth.SetRole(ctx, db, os.Args[2], auth.Role(os.Args[3]))
 		case len(os.Args) == 3 && os.Args[1] == "disable-two-factor":
 			err = auth.DisableTwoFactor(ctx, db, os.Args[2])
+		case os.Args[1] == "qoe-report":
+			err = qoeReport(ctx, db, os.Args[2:])
 		default:
-			log.Fatal("usage: controld [set-role EMAIL ROLE | disable-two-factor EMAIL]")
+			log.Fatal("usage: controld [set-role EMAIL ROLE | disable-two-factor EMAIL | qoe-report -h]")
 		}
 		if err != nil {
 			log.Fatal(err)
