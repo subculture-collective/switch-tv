@@ -11,10 +11,15 @@ export interface Session {
   name: string | null;
 }
 
+/** A guest's session, which asks for no token and so sends no login. */
+export function guestSession(gatewayUrl: string): Session {
+  return { client: new Centrifuge(gatewayUrl), name: null };
+}
+
 export async function openSession(gatewayUrl: string): Promise<Session> {
   const first = await requestToken().catch(() => null);
   // Signed out, or the control plane is not running.
-  if (!first?.ok) return { client: new Centrifuge(gatewayUrl), name: null };
+  if (!first?.ok) return guestSession(gatewayUrl);
   const { token, name } = await first.json();
   const client = new Centrifuge(gatewayUrl, {
     token,

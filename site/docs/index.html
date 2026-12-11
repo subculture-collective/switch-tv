@@ -106,6 +106,16 @@
   -f mpegts -pcr_period 20 \
   "srt://HOST:PORT?mode=caller&amp;latency=120000&amp;streamid=$STREAM_KEY"</code></pre>
 
+    <h3 id="chat-overlay">Chat in your scene</h3>
+    <p>To show chat over your stream, add a Browser source in OBS with this address, using your own channel name:</p>
+<pre><code>https://zaal.subcult.tv/overlay.html?broadcast=<var>name</var>.hang&amp;size=28&amp;fade=30</code></pre>
+    <ul>
+      <li><code>broadcast</code> is your stream, such as <code>alice.hang</code>. Without it, or with a name that is not one, the source says so.</li>
+      <li><code>size</code> is the text size in pixels, from 12 to 120. The default is 24.</li>
+      <li><code>fade</code> is how many seconds a message stays before it fades out. Leave it out to keep messages until newer ones push them off.</li>
+    </ul>
+    <p>The background is transparent. Set the source's width and height to the space you want; the oldest messages leave at the top. The source reads chat as a guest, so it shows what viewers see and cannot send.</p>
+
     <h2 id="stage">Stage and the front row</h2>
     <p>A streamer can invite guests into a Stage room to talk on camera. Invite links open the Stage page. While guests are on, the room's mix replaces the stream's picture for everyone watching.</p>
     <p>While a Stage room is live, a few viewers can take a front-row seat and watch the room directly, with the least delay: five per stream by default. Taking a seat needs no account. A seat frees itself when you leave, or 30 seconds after your tab closes. When the front row is full you stay on MoQ.</p>

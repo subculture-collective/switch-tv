@@ -8,6 +8,7 @@
   "scripts": {
     "format": "biome check --write .",
     "lint": "biome ci . && tsc --noEmit",
+    "budget": "node scripts/check-budget.mjs",
     "test": "node --test \"src/**/*.test.ts\" \"player/**/*.test.ts\" \"chat/**/*.test.ts\"",
     "e2e": "playwright test"
   },

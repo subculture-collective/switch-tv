@@ -89,6 +89,7 @@ check-mixer: $(web_deps)
 check-web: $(web_deps)
 	cd web && npm run lint
 	cd web && npm test
+	cd web && npm run budget
 
 check-load: $(web_deps)
 	cd web && npx --no-install biome ci ../tools/load ../deploy/probe

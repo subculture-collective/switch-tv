@@ -26,6 +26,7 @@ const pages = [
   "home",
   "following",
   "moderate",
+  "overlay",
   "search",
   "stage",
   "vod",

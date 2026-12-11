@@ -3,7 +3,7 @@
 // page render its state. The messages and calls are described in deploy/chat/README.md, and
 // holding them for the video in README.md.
 import type { Centrifuge, Subscription } from "centrifuge";
-import { openSession } from "../src/chat-session.ts";
+import { guestSession, openSession } from "../src/chat-session.ts";
 import type { ChatConfig } from "../src/config.ts";
 import { type Held, QUEUE_POLL_MS } from "../src/moderation.ts";
 import { Hold } from "./hold.ts";
@@ -164,10 +164,17 @@ export class ChatRoom {
 
   readonly config: ChatConfig;
   frameTime: () => number | undefined;
+  // A guest never asks for a token, even where a login cookie exists (the overlay).
+  readonly #guest: boolean;
 
-  constructor(config: ChatConfig, frameTime: () => number | undefined = () => undefined) {
+  constructor(
+    config: ChatConfig,
+    frameTime: () => number | undefined = () => undefined,
+    { guest = false } = {},
+  ) {
     this.config = config;
     this.frameTime = frameTime;
+    this.#guest = guest;
   }
 
   getState = (): ChatState => this.#state;
@@ -180,7 +187,7 @@ export class ChatRoom {
   /** Joins the channel. A signed-in account sends; a guest only reads. */
   async start(): Promise<void> {
     const { gatewayUrl, channel } = this.config;
-    const { client, name } = await openSession(gatewayUrl);
+    const { client, name } = this.#guest ? guestSession(gatewayUrl) : await openSession(gatewayUrl);
     if (this.#stopped) return;
     this.#client = client;
     const sub = client.newSubscription(channel);
