@@ -9,6 +9,7 @@ import {
   type TwoFactorSetup,
   type TwoFactorStatus,
 } from "../account-api.ts";
+import { secret } from "./secret.ts";
 import { FormError, useAttempt } from "./useAttempt.tsx";
 
 type Step =
@@ -101,10 +102,12 @@ export function TwoFactor({ onStatus }: { onStatus: (status: string) => void }) 
       {step.kind === "scan" && (
         <form onSubmit={confirm}>
           <p>Scan this code with your authenticator app, then enter the code it shows.</p>
-          <img className="qr" src={step.setup.qr} alt="QR code for your authenticator app" />
+          <img {...secret("qr")} src={step.setup.qr} alt="QR code for your authenticator app" />
           <p>
             Or enter this key by hand:{" "}
-            <code id="two-factor-secret">{groupSecret(step.setup.secret)}</code>
+            <code id="two-factor-secret" {...secret()}>
+              {groupSecret(step.setup.secret)}
+            </code>
           </p>
           <label>
             Code from the app{" "}
@@ -132,7 +135,7 @@ export function TwoFactor({ onStatus }: { onStatus: (status: string) => void }) 
             Your backup codes. Each works once, in place of a code from the app. Save them somewhere
             safe now: they are not shown again.
           </p>
-          <ul id="backup-codes" className="backup-codes">
+          <ul id="backup-codes" {...secret("backup-codes")}>
             {step.codes.map((code) => (
               <li key={code}>
                 <code>{code}</code>
