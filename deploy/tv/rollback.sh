@@ -23,10 +23,13 @@ systemctl daemon-reload
 ufw delete allow proto tcp from 10.0.0.200 to 10.0.0.50 port 4700 || true
 ufw delete allow proto udp from 10.0.0.0/24 to 10.0.0.50 port 4710,4720,4730,4740,4750 || true
 ufw delete allow proto tcp from 10.0.0.0/24 to 10.0.0.50 port 4712,4722,4732,4742,4752 || true
+ufw delete allow in on tailscale0 from "$dozor" to "$tailnet" port 9107 proto tcp || true
+# Dozor's Prometheus and Grafana, from installs before 2026-12-11.
 ufw delete allow in on tailscale0 from "$dozor" to "$tailnet" port 9101:9107 proto tcp || true
 ufw delete allow in on tailscale0 from "$dozor" to "$tailnet" port 5432 proto tcp || true
 
 rm -f /etc/postgresql/17/main/conf.d/switch-tv.conf
+# Grafana's login, from installs before 2026-12-11.
 sed -i '/^# switch-tv QoE dashboard on Dozor (deploy\/tv)$/d; /^host  switchtv  switchtv_grafana  /d' \
   /etc/postgresql/17/main/pg_hba.conf 2>/dev/null || true
 systemctl restart postgresql.service 2>/dev/null || true

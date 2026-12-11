@@ -1,6 +1,6 @@
-# Alerts on the probes (deploy/probe), for Dozor's Prometheus; README.md says how
-# to add them. Dozor's Alertmanager pushes severity="critical" to ntfy and puts
-# everything else in its daily digest. Every condition must hold for 5 minutes.
+# Alerts on the probes (deploy/probe), for local.sh's Prometheus. Production has
+# no Prometheus since 2026-12-11; Uptime Kuma watches the probe there (README.md).
+# Every condition must hold for 5 minutes.
 # switch-tv-alerts.test.yml tests these.
 groups:
   - name: switch-tv-probe

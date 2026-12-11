@@ -22,7 +22,7 @@ streamer on the LAN ── SRT or RTMP ── ingest on 10.0.0.50 ── relay
 |---|---|---|
 | `switch-tv-web` | `10.0.0.50:4700` | Caddy 2.11.9 (pinned by SHA-256 in `install.sh`): the pages from `web/dist` with the cross-origin isolation headers, and the routes above. Config `front.Caddyfile`, installed as `/etc/switch-tv/web/Caddyfile` |
 | `switch-tv-control` | `127.0.0.1:4701`, internal API `127.0.0.1:4702` | controld, as user `switchtv`. Viewer tokens for `https://relay.subcult.tv`, Stage tokens for `wss://stage.subcult.tv`, LL-HLS at `/hls/{broadcast}/index.m3u8`, past broadcasts from R2 |
-| `postgresql` | Unix socket, `127.0.0.1:5432`, `100.89.86.53:5432` | Debian's Postgres 17. Database `switchtv`, owned by role `switchtv` (peer authentication). Role `switchtv_grafana` may only read `qoe_events`, from Dozor |
+| `postgresql` | Unix socket, `127.0.0.1:5432` | Debian's Postgres 17. Database `switchtv`, owned by role `switchtv` (peer authentication) |
 | `switch-tv-nats` | `127.0.0.1:4704` | nats-server with JetStream, data in `/var/lib/private/switch-tv-nats` |
 | `switch-tv-chat` | `127.0.0.1:4706` | The chat service |
 | `switch-tv-chat-gateway` | `127.0.0.1:4705` | Centrifugo; accepts the origin `https://zaal.subcult.tv` only |
@@ -34,7 +34,7 @@ streamer on the LAN ── SRT or RTMP ── ingest on 10.0.0.50 ── relay
 | `switch-tv-backup.timer` | none | The nightly [backup](#backup) |
 | `switch-tv-probe`, `-probe-stream`, `-probe-packager` | `100.89.86.53:9107`, `10.0.0.50:4463` | The test stream `probe.hang` and Kvant's probe, from [deploy/probe](../probe/install.sh) ([monitoring](../monitoring/README.md#probes-and-alerts)) |
 
-Every service that signs relay tokens (controld, ingest, transcoder, packager, recorder) gets `/etc/switch-tv/relay-auth/signing.jwk` as a systemd credential; the key stays root-only. Metrics are on the tailnet address, as [deploy/monitoring](../monitoring/README.md#what-each-component-serves) lists: 9102 controld, 9103 ingest, 9104 MediaMTX, 9105 Centrifugo, 9106 chat, 9107 probe, and 9101 the relay.
+Every service that signs relay tokens (controld, ingest, transcoder, packager, recorder) gets `/etc/switch-tv/relay-auth/signing.jwk` as a systemd credential; the key stays root-only. Metrics are on the tailnet address, as [deploy/monitoring](../monitoring/README.md#what-each-component-serves) lists: 9102 controld, 9103 ingest, 9104 MediaMTX, 9105 Centrifugo, 9106 chat, 9107 probe, and 9101 the relay. Nothing scrapes them; the firewall lets Dozor reach the probe's only, for Uptime Kuma.
 
 ### Streamers and their ports
 
@@ -63,7 +63,6 @@ Made on the host by `install.sh`, root-only (600), never printed:
 | `/etc/switch-tv/chat/token-secret` | The chat token secret |
 | `/etc/switch-tv/chat/gateway.env` | The same secret, for Centrifugo |
 | `/etc/switch-tv/control/control.env` | The chat secret, the two-factor key, LiveKit's API secret (copied from `/etc/switch-tv/stage/keys.yaml`), and the relay URL the directory reads, with a token that may watch every broadcast for a year; each run signs a new one |
-| `/etc/switch-tv/control/grafana-db-password` | The password of `switchtv_grafana` |
 | `/etc/switch-tv/control/two-factor-key` | `TWO_FACTOR_KEY`, which seals two-factor secrets in the database. Keep it; the [backup](#backup) holds it apart from the database: a new key stops every enrolled authenticator app (backup codes still work) |
 | `/etc/switch-tv/probe-*.env` | The probe's relay tokens ([deploy/probe](../probe/install.sh)) |
 
@@ -80,8 +79,7 @@ controld reads past broadcasts with the recorder's R2 key. The control plane's R
 | TCP 4700 from `10.0.0.200` to `10.0.0.50` | Almaz Caddy reaches the web front |
 | UDP 4710,4720,4730,4740,4750 from `10.0.0.0/24` | SRT ingest |
 | TCP 4712,4722,4732,4742,4752 from `10.0.0.0/24` | RTMP ingest |
-| TCP 9101:9107 on `tailscale0` from Dozor `100.122.18.109` | Metrics |
-| TCP 5432 on `tailscale0` from Dozor | Grafana's QoE dashboard |
+| TCP 9107 on `tailscale0` from Dozor `100.122.18.109` | Uptime Kuma reads the probe's metrics |
 
 NATS and the chat service are on loopback without authentication. Centrifugo takes NATS credentials only in its broker URL, which it logs, so NATS has none: any process on Kvant could post chat messages or lift bans ([deploy/chat](../chat/README.md#before-this-leaves-a-development-machine)).
 
@@ -103,7 +101,7 @@ Then, on Almaz:
 
 Until 2026-12-07 the app was at `tv.subcult.tv` (Almaz `sites/tv.Caddyfile`). That name was retired when the app moved here; passkeys made there do not work on the new origin, so those users sign in with their password and add a passkey again.
 
-On Dozor, the dashboards and scrape jobs in [deploy/monitoring](../monitoring/README.md#apply-on-dozor-and-kvant): the Postgres data source uses `100.89.86.53:5432`, database `switchtv`, user `switchtv_grafana` and the password in `/etc/switch-tv/control/grafana-db-password` (copy it file to file into Grafana's secret store).
+On Dozor, add the Uptime Kuma monitors for the probe ([deploy/monitoring](../monitoring/README.md#watch-the-probe-in-uptime-kuma)). Until 2026-12-11 this step set up Prometheus and Grafana there; an install from before then leaves a Grafana login and firewall rules that the [rollback](#roll-back) removes.
 
 Record the units, ports, firewall rules and rollback in Machinum's Kvant briefing (`10-inventory/Host Briefings/kvant.md`), with the date and the checks below.
 

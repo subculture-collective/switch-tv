@@ -32,6 +32,6 @@ listen = "10.0.0.50:4460"
 url = "http://127.0.0.1:4440/"
 
 # Metrics, /sessions and /nodes, without authentication. On Kvant's tailnet
-# address; ufw admits Dozor's Prometheus only (deploy/monitoring).
+# address, which ufw keeps closed (deploy/monitoring).
 [internal]
 listen = "100.89.86.53:9101"

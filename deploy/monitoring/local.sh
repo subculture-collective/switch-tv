@@ -48,7 +48,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
-# The same jobs as prometheus-scrape.yml, with local targets.
+# The scrape jobs: switch-tv for the components, switch-tv-probe for probes.
 components=()
 probes=()
 for target in "$@"; do
