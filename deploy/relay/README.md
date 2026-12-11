@@ -21,7 +21,7 @@ own broadcast.
 | Auth server | `switch-tv-relay-auth.service` on `127.0.0.1:4440`; tokens only, nothing anonymous |
 | Certificate | `switch-tv-relay-cert.timer` runs lego 5.7.0 twice a day. HTTP-01 challenges arrive through the tunnel at `10.0.0.50:4461`. Files in `/var/lib/switch-tv/acme/certificates/`; the relay reloads them by itself |
 | Signing key | `/etc/switch-tv/relay-auth/signing.jwk` (root, 600) and `public.jwk` |
-| Metrics | `100.89.86.53:9101` (`/metrics`, `/health`), Kvant's tailnet address; the firewall lets only Dozor in ([deploy/monitoring](../monitoring/README.md)) |
+| Metrics | `100.89.86.53:9101` (`/metrics`, `/health`), Kvant's tailnet address, which the firewall keeps closed ([deploy/monitoring](../monitoring/README.md)) |
 | Caddy on Almaz | `relay.Caddyfile`, installed as `/srv/apps/management/config/caddy/sites/relay.Caddyfile` and imported at the end of the Caddyfile |
 | Firewall on Kvant | UDP and TCP 443 from `10.0.0.0/24`; TCP 4460 and 4461 from `10.0.0.200` |
 

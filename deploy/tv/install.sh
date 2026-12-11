@@ -137,8 +137,7 @@ if [[ ! -x "$bin/caddy" || "$("$bin/caddy" version)" != "v$caddy_version"* ]]; t
   install -m 755 "$tmp/caddy" "$bin/caddy"
 fi
 
-# --- Postgres 17 from Debian, on the Unix socket and, for Grafana on Dozor, the
-# tailnet address.
+# --- Postgres 17 from Debian, on the Unix socket and localhost.
 if ! dpkg -s postgresql-17 >/dev/null 2>&1; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-17
 fi
@@ -146,11 +145,6 @@ pg_conf=/etc/postgresql/17/main
 pg_changed=0
 if ! cmp -s "$here/postgresql.conf" "$pg_conf/conf.d/switch-tv.conf"; then
   install -m 644 "$here/postgresql.conf" "$pg_conf/conf.d/switch-tv.conf"
-  pg_changed=1
-fi
-hba_line="host  switchtv  switchtv_grafana  $dozor/32  scram-sha-256"
-if ! grep -qxF "$hba_line" "$pg_conf/pg_hba.conf"; then
-  printf '# switch-tv QoE dashboard on Dozor (deploy/tv)\n%s\n' "$hba_line" >>"$pg_conf/pg_hba.conf"
   pg_changed=1
 fi
 systemctl enable --now postgresql.service
@@ -177,7 +171,6 @@ env_file() {
 install -d -m 700 "$etc/control"
 install -d -m 755 "$etc/chat"
 secret "$etc/chat/token-secret"
-secret "$etc/control/grafana-db-password"
 # Seals two-factor secrets. Made once and kept: a new key stops enrolled authenticator apps.
 secret "$etc/control/two-factor-key"
 chat_secret="$(<"$etc/chat/token-secret")"
@@ -218,31 +211,16 @@ for unit in "${units[@]}"; do
   fi
 done
 
-# --- Grafana's read-only login to the QoE events, once controld made the table.
-psql_db() { psql_admin -d switchtv "$@"; }
-if [[ "$(psql_db -c "SELECT 1 FROM pg_roles WHERE rolname = 'switchtv_grafana'")" != 1 ]]; then
-  psql_db -c 'CREATE ROLE switchtv_grafana LOGIN'
-fi
-psql_db <<EOF
-GRANT CONNECT ON DATABASE switchtv TO switchtv_grafana;
-GRANT USAGE ON SCHEMA public TO switchtv_grafana;
-GRANT SELECT ON qoe_events TO switchtv_grafana;
-ALTER ROLE switchtv_grafana SET default_transaction_read_only = on;
-ALTER ROLE switchtv_grafana SET statement_timeout = '30s';
-ALTER ROLE switchtv_grafana PASSWORD '$(<"$etc/control/grafana-db-password")';
-EOF
-
 # --- The probe's test stream, its LL-HLS and Kvant's probe (deploy/monitoring).
 NODE="$node" "$root/deploy/probe/install.sh" stream
 NODE="$node" LISTEN="$tailnet:9107" "$root/deploy/probe/install.sh" probe
 
 # --- Firewall: Almaz Caddy reaches the web front; streamers on the LAN reach SRT
-# and RTMP; Dozor scrapes metrics and reads the QoE events over the tailnet.
+# and RTMP; Uptime Kuma on Dozor reads the probe's metrics over the tailnet.
 ufw allow proto tcp from 10.0.0.200 to 10.0.0.50 port 4700 comment 'switch-tv web via Almaz Caddy'
 ufw allow proto udp from 10.0.0.0/24 to 10.0.0.50 port 4710,4720,4730,4740,4750 comment 'switch-tv SRT ingest (LAN)'
 ufw allow proto tcp from 10.0.0.0/24 to 10.0.0.50 port 4712,4722,4732,4742,4752 comment 'switch-tv RTMP ingest (LAN)'
-ufw allow in on tailscale0 from "$dozor" to "$tailnet" port 9101:9107 proto tcp comment 'switch-tv metrics from Dozor'
-ufw allow in on tailscale0 from "$dozor" to "$tailnet" port 5432 proto tcp comment 'switch-tv QoE from Dozor'
+ufw allow in on tailscale0 from "$dozor" to "$tailnet" port 9107 proto tcp comment 'switch-tv probe metrics from Dozor'
 
 systemctl --no-pager --lines=0 status "${units[@]}" | grep -E '^●|Active:'
 echo "install.sh: web front on http://10.0.0.50:4700; install deploy/tv/zaal.Caddyfile on Almaz (README.md)"

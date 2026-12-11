@@ -1,14 +1,25 @@
 # Monitoring
 
-Issues #28, #65 and #69. Every switch-tv component serves Prometheus metrics,
-players' QoE events are stored in Postgres, and probes play a test stream all
-day. The homelab's Prometheus, Alertmanager and Grafana run on Dozor; this
-directory holds what they need:
+Issues #28, #65, #69 and #341. Every switch-tv component serves Prometheus
+metrics, players' QoE events are stored in Postgres, and a probe plays a test
+stream all day.
+
+Since 2026-12-11 the homelab runs no Prometheus, Alertmanager or Grafana. In
+production:
+
+- Beszel on Dozor watches Kvant's CPU, memory, disks and containers.
+- Uptime Kuma on Dozor watches the services, and can watch the probe
+  ([below](#watch-the-probe-in-uptime-kuma)).
+- Rybbit on NUC records the pages ([deploy/tv](../tv/README.md#analytics)).
+- `controld qoe-report` sums up the stored QoE events
+  ([control](../../control/README.md#qoe-report)).
+
+The Prometheus and Grafana files here now run on a developer's machine only,
+through [local.sh](local.sh):
 
 | File | What |
 |---|---|
-| [prometheus-scrape.yml](prometheus-scrape.yml) | The scrape jobs, to add to Dozor's Prometheus |
-| [switch-tv-alerts.yml](switch-tv-alerts.yml) | The alerts on the [probes](#probes-and-alerts), for Dozor's Prometheus |
+| [switch-tv-alerts.yml](switch-tv-alerts.yml) | The alerts on the [probes](#probes-and-alerts) |
 | [switch-tv-alerts.test.yml](switch-tv-alerts.test.yml) | `promtool` tests of those rules |
 | [switch-tv-dashboard.json](switch-tv-dashboard.json) | The Grafana dashboard from Prometheus: player QoE, then server health |
 | [qoe-dashboard.json](qoe-dashboard.json) | The Grafana dashboard from Postgres: QoE per stream and tier |
@@ -21,8 +32,9 @@ directory holds what they need:
 ## What each component serves
 
 Each metrics listener is off until its address is set. Production addresses
-are on Kvant's tailnet address, so only the tailnet reaches them, and the
-firewall lets only Dozor in.
+are on Kvant's tailnet address, so only the tailnet reaches them. The firewall
+lets Dozor reach the probe's (9107) and keeps the rest closed: nothing scrapes
+them since 2026-12-11, so read them on Kvant with `curl`.
 
 | Component | Setting | Production address | Metrics |
 |---|---|---|---|
@@ -37,89 +49,27 @@ firewall lets only Dozor in.
 The Go services also serve Go runtime and process metrics. The `moq import`
 listeners behind the ingest gateway and `moq transcode` serve no metrics of their
 own; the gateway counts what passes through it, and `transcode.sh` writes a file
-per stream for node-exporter's textfile collector, which Dozor already scrapes on
-Kvant (`:19100`).
+per stream for node-exporter's textfile collector. node-exporter left Kvant on
+2026-12-11, so on Kvant those files are read by hand.
 
 The relay's internal listener also serves `/sessions`, `/nodes` and
 `/sessions/revalidate` without authentication. moq-relay allows it on loopback
-or a private overlay such as the tailnet; the firewall rule below keeps it to
-Dozor. MediaMTX lets any address read its metrics (`services/packager/mediamtx.yml`),
+or a private overlay such as the tailnet, and the firewall keeps it closed.
+MediaMTX lets any address read its metrics (`services/packager/mediamtx.yml`),
 so its listener's address and the firewall decide who can.
 
-## Apply on Dozor and Kvant
+## In production
 
-Nothing here changes a live host by itself. On Kvant, [deploy/tv](../tv/README.md)
-starts every component on the addresses below, installs the probe, adds the
-firewall rules of steps 3 and 5 and makes the Grafana login of step 4;
-[deploy/relay](../relay/README.md) does step 1. Both sides were applied on
-2026-12-06. On Dozor, Grafana loads the dashboards and the PostgreSQL data source
-from its provisioning directory instead of an import, and the NUC probe target is
-left out until the probe runs there.
+On Kvant, [deploy/tv](../tv/README.md) starts every component on the addresses
+above, installs the probe and lets Dozor reach the probe's metrics, for Uptime
+Kuma. [deploy/relay](../relay/README.md) sets the relay's address.
 
-On Kvant:
+From 2026-12-06 to 2026-12-11, Prometheus on Dozor scraped every listener and
+Grafana read the QoE events from Postgres through a read-only login. #341
+removed that setup: the login, Postgres's tailnet address and the firewall rules
+for them.
 
-1. Move the relay's internal listener to the tailnet: in
-   `/etc/switch-tv/relay.toml` (and `deploy/relay/relay.toml`), set
-   `[internal] listen = "100.89.86.53:9101"`, then
-   `sudo systemctl restart switch-tv-relay`.
-2. Start each other component with its production address from the table, such
-   as `METRICS_ADDR=100.89.86.53:9102` for controld, and
-   `TRANSCODE_METRICS_DIR=/var/lib/node-exporter-textfile` for the transcoder. The
-   user that runs `transcode.sh` must be able to write that directory.
-3. Let Dozor scrape them, and nothing else:
-
-   ```sh
-   sudo ufw allow in on tailscale0 from 100.122.18.109 to 100.89.86.53 port 9101:9106 proto tcp comment 'switch-tv metrics from Dozor'
-   ```
-
-   Rollback: `sudo ufw delete allow in on tailscale0 from 100.122.18.109 to 100.89.86.53 port 9101:9106 proto tcp`.
-4. For the per-stream dashboard, give Grafana a login that can only read the QoE
-   events, once controld has created the table. Run this as the database's
-   superuser, with controld's `DATABASE_URL`:
-
-   ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-   CREATE ROLE switchtv_grafana LOGIN;
-   GRANT SELECT ON qoe_events TO switchtv_grafana;
-   ALTER ROLE switchtv_grafana SET default_transaction_read_only = on;
-   ALTER ROLE switchtv_grafana SET statement_timeout = '30s';
-   SQL
-   psql "$DATABASE_URL" -c '\password switchtv_grafana'
-   ```
-
-   Keep the password in the homelab's secret store.
-5. Let Dozor reach that Postgres. The steps assume it listens on port 5432 and
-   `DATABASE_URL` names the database `switchtv`; use the real ones. Add
-   `100.89.86.53` to `listen_addresses` in `postgresql.conf`, add this line to
-   `pg_hba.conf`, and restart Postgres:
-
-   ```
-   host  switchtv  switchtv_grafana  100.122.18.109/32  scram-sha-256
-   ```
-
-   ```sh
-   sudo ufw allow in on tailscale0 from 100.122.18.109 to 100.89.86.53 port 5432 proto tcp comment 'switch-tv QoE from Dozor'
-   ```
-
-   Rollback: delete the firewall rule (`sudo ufw delete allow in on tailscale0
-   from 100.122.18.109 to 100.89.86.53 port 5432 proto tcp`), remove the
-   `pg_hba.conf` line and the listen address, restart Postgres, then
-   `REVOKE SELECT ON qoe_events FROM switchtv_grafana; DROP ROLE switchtv_grafana;`.
-
-On Dozor:
-
-1. Add the job in `prometheus-scrape.yml` under `scrape_configs` and reload
-   Prometheus. Check that `up{job="switch-tv"}` is 1 for each component that runs.
-2. Import `switch-tv-dashboard.json` into Grafana and choose the Prometheus
-   data source when asked. Its UID is `switch-tv`.
-3. Add a PostgreSQL data source: host `100.89.86.53:5432`, database `switchtv`,
-   user `switchtv_grafana` and its password, TLS off (the tailnet encrypts).
-4. Import `qoe-dashboard.json` and pick that source in its **QoE database**
-   drop-down. Its UID is `switch-tv-qoe`.
-
-Record both changes with their date in the Kvant and Dozor host notes in Machinum.
-
-## The dashboards
+## The dashboards, locally
 
 QoE has two sources, and no ClickHouse (section 4.10 of the
 [architecture plan](../../docs/architecture-plan.md) suggested it). Prometheus
@@ -136,8 +86,8 @@ Player QoE, from the control plane's metrics:
 - **p95 latency per tier**, over time and over the selected range, with the
   targets as lines: 1 s on live (MoQ), 4 s on fallback (LL-HLS). It is read from
   histogram buckets, so it is only as exact as the bucket edges (0.1 s steps up to
-  0.6 s, coarser above). The exact figure is in Postgres; the SQL is in
-  [control/README.md](../../control/README.md#player-qoe).
+  0.6 s, coarser above). The exact figure is in Postgres:
+  [`controld qoe-report`](../../control/README.md#qoe-report) gives it.
 - **Tier share**: the share of viewing time on each tier, from the latency
   readings that playing players send every 5 s.
 - **Fallback reasons and rate**: moves to LL-HLS by reason (`unsupported`,
@@ -168,6 +118,8 @@ playing, taking each 5 s latency reading as 5 s played. Anyone can post QoE
 events, so the broadcast list shows whatever names players sent.
 `make check` runs every query of this dashboard against Postgres
 ([control/qoe/dashboard_test.go](../../control/qoe/dashboard_test.go)).
+[`controld qoe-report`](../../control/README.md#qoe-report) prints the same
+figures as text, without Grafana.
 
 ## Probes and alerts
 
@@ -186,15 +138,17 @@ without media. The probe serves, per tier:
 | `switchtv_probe_errors_total` | Failed sessions and requests |
 | `switchtv_probe_sessions_total` | Viewer sessions started |
 
-Two hosts run one: Kvant, beside the relay, and NUC, across the LAN. The test
-stream and its LL-HLS run on Kvant. Both probes reach the relay and the packager
-over the LAN, so they say nothing about the path through Cloudflare, which
-carries only the relay's WebSocket fallback.
+Kvant runs one, beside the relay, with the test stream and its LL-HLS. NUC
+can run a second across the LAN (below); it is not installed. A probe reaches
+the relay and the packager over the LAN, so it says nothing about the path
+through Cloudflare, which carries only the relay's WebSocket fallback.
 
 ### The alerts
 
-Each must hold for 5 minutes. Dozor's Alertmanager pushes `severity="critical"`
-to ntfy at once and puts everything else in the daily digest.
+In production, [Uptime Kuma](#watch-the-probe-in-uptime-kuma) alerts when a
+tier stops playing, and on nothing else. The Prometheus rules in
+[switch-tv-alerts.yml](switch-tv-alerts.yml) cover the four cases below, and run
+only under [local.sh](#try-it-locally). Each must hold for 5 minutes.
 
 | Alert | Condition, per host and tier | Severity |
 |---|---|---|
@@ -214,8 +168,9 @@ clock and Kvant's agreeing, as NTP keeps them.
 
 ### Install the probes
 
-These are owner steps; nothing here has been installed. The relay on Kvant must
-already run ([deploy/relay](../relay/README.md)).
+[deploy/tv](../tv/README.md) installs Kvant's probe and test stream; these
+are the same steps by hand. The relay on Kvant must already run
+([deploy/relay](../relay/README.md)).
 
 On Kvant, from a checkout of main (needs `ffmpeg`, Rust and Node 26):
 
@@ -265,7 +220,7 @@ On NUC:
    sudo NODE="$(mise which node)" deploy/probe/install.sh probe
    ```
 
-2. If ufw is on, let Dozor scrape it:
+2. If ufw is on, let Dozor read it:
 
    ```sh
    sudo ufw allow in on tailscale0 from 100.122.18.109 to 100.93.201.83 port 9107 proto tcp comment 'switch-tv probe metrics from Dozor'
@@ -273,27 +228,22 @@ On NUC:
 
 3. Check as on Kvant, at `http://100.93.201.83:9107/metrics`.
 
-On Dozor, in `/srv/apps/monitoring`:
+### Watch the probe in Uptime Kuma
 
-1. Copy [switch-tv-alerts.yml](switch-tv-alerts.yml) to
-   `config/prometheus/alerts/switch-tv.yml`.
-2. Back up `config/prometheus/prometheus.yml`. Add
-   `- /etc/prometheus/alerts/switch-tv.yml` under `rule_files`, and the
-   `switch-tv-probe` job from [prometheus-scrape.yml](prometheus-scrape.yml)
-   under `scrape_configs`. Edit the file in place (`sudoedit` does): the
-   container mounts that one file.
-3. Check and reload:
+This needs the Uptime Kuma admin sign-in. In Uptime Kuma on Dozor, add one
+monitor per tier and host:
 
-   ```sh
-   docker exec prometheus promtool check config /etc/prometheus/prometheus.yml
-   docker kill -s HUP prometheus
-   ```
+| Setting | Value |
+|---|---|
+| Type | HTTP(s) - Keyword |
+| URL | `http://100.89.86.53:9107/metrics` (NUC: `http://100.93.201.83:9107/metrics`) |
+| Keyword | `switchtv_probe_up{tier="live"} 1`, and in the second monitor `switchtv_probe_up{tier="fallback"} 1` |
+| Interval and retries | 60 s and 3, so it alerts after about 4 minutes without media |
+| Notification | The homelab's ntfy |
 
-4. Check that `up{job="switch-tv-probe"}` is 1 for both hosts. Then prove the
-   push once: on Kvant, `sudo systemctl stop switch-tv-probe-stream`, wait for
-   the ntfy message from `alerts-critical` (about 7 minutes), and start it again.
-
-Record the changes with their date in the Kvant, NUC and Dozor host notes in
+Then prove it once: on Kvant, `sudo systemctl stop switch-tv-probe-stream`,
+wait for both monitors to go down and for the ntfy message, and start it again.
+Record the monitors with their date in the Kvant and Dozor host notes in
 Machinum.
 
 To upgrade, repeat the build, the install and, for NUC, the copy. Running
@@ -303,8 +253,7 @@ and pages.
 
 ### Remove the probes
 
-On Dozor, take the rule file, its `rule_files` line and the scrape job out, and
-send `HUP` again. On NUC and Kvant:
+In Uptime Kuma, delete the probe's monitors. On NUC and Kvant:
 
 ```sh
 sudo systemctl disable --now switch-tv-probe.service
