@@ -230,6 +230,8 @@ export function PlayerFrame({
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
+      // A control has handled the key, such as an arrow in the chat's picker.
+      if (event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
       const action: Record<string, () => void> = {
         k: togglePlay,
