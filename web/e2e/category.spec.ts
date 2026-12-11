@@ -59,7 +59,7 @@ test("the live tab is the default, with the category's channels and their viewer
   await expect(names).toHaveText(["Bob", "Alice"]);
   await page.reload();
   await expect(names).toHaveText(["Bob", "Alice"]);
-  await expect(page.getByRole("button", { name: "Follow" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Follow", exact: true })).toBeDisabled();
 });
 
 test("the videos tab lists past broadcasts of the category", async ({ page }) => {

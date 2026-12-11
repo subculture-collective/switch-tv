@@ -6,6 +6,7 @@ import { categoryPage } from "../../category.ts";
 import { channelPage } from "../../channel.ts";
 import { type ChannelInfo, languageName } from "../../channel-info.ts";
 import { formatDuration, type Recording } from "../../past.ts";
+import { FollowButton } from "../FollowButton.tsx";
 import { ShareControl } from "../ShareControl.tsx";
 import { viewers } from "./ChannelRail.tsx";
 import { ReportMenu } from "./ReportMenu.tsx";
@@ -58,6 +59,19 @@ export function ChannelBar({
       </div>
       <div className="channel-side">
         <div className="channel-actions">
+          <FollowButton
+            channel={{
+              name,
+              broadcast: stream,
+              viewers: viewerCount,
+              title: info?.title,
+              category: info?.category,
+              tags: info?.tags,
+              language: info?.language,
+              mature: info?.mature,
+            }}
+            live={live}
+          />
           {actions}
           <ShareControl url={shareUrl} label="Share" title={`${name} on Zaal`} />
           <ReportMenu target={{ type: "channel", id: name }} subject={name} />

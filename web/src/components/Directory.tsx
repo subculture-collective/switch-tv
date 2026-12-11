@@ -18,6 +18,7 @@ import { channelPage } from "../channel.ts";
 import { getMature, listable } from "../preferences.ts";
 import "../styles/directory.css";
 import { BrowseFilters } from "./BrowseFilters.tsx";
+import { FollowButton } from "./FollowButton.tsx";
 import { Shell } from "./Shell.tsx";
 
 export interface Channel {
@@ -144,7 +145,7 @@ function LoadMore({ onMore }: { onMore: () => void }) {
 
 export function Card({
   // The tags are missing from an older control plane.
-  channel: { name, broadcast, viewers, title, category, tags = [] },
+  channel: { name, broadcast, viewers, title, category, started_at, tags = [] },
 }: {
   channel: Channel;
 }) {
@@ -179,6 +180,10 @@ export function Card({
           {viewers} {viewers === 1 ? "viewer" : "viewers"}
         </span>
       </p>
+      <FollowButton
+        channel={{ name, broadcast, viewers, title, category, started_at, tags }}
+        live
+      />
     </li>
   );
 }

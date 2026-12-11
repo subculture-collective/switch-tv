@@ -1,0 +1,50 @@
+/* The Follow button and its menu, the notice with Undo, and the following page's offline rows. */
+.follow-menu {
+  position: relative;
+  display: inline-block;
+  align-self: flex-start;
+}
+.follow-menu .account-menu {
+  left: 0;
+  right: auto;
+}
+.follow-button {
+  min-height: 36px;
+  padding: 0 14px;
+}
+.follow-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.follow-notice {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(28rem, 100% - 32px);
+}
+.follow-notice p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 8px 8px 8px 14px;
+  color: var(--ink);
+  background: var(--board);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.follow-notice .btn {
+  min-height: 34px;
+  padding: 0 12px;
+}
+.follow-button:focus-visible,
+.follow-notice .btn:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}

@@ -2,6 +2,9 @@
 // the watch page and the directory, and a phone width with no sideways scroll. The directory,
 // recordings and clips are answered by the test, so no stream is needed.
 import { expect, type Page, test } from "@playwright/test";
+import { signUp, unique } from "./accounts.ts";
+import { followed, signedInFollows } from "./follows.ts";
+import { control } from "./stack.ts";
 
 const page0 = "/channel.html?name=alice";
 
@@ -343,4 +346,53 @@ test("a channel with no bio says so, and only its owner is offered the edit", as
     "href",
     "/account.html",
   );
+});
+
+// Follow (#239). The click survives the sign-in round trip, on the real control plane.
+test("Follow signs a visitor in first and follows after, and the follow stays", async ({
+  page,
+}) => {
+  const channel = `fch_${unique()}`;
+  const viewer = `fvw_${unique()}`;
+  await signUp(page, channel, "streamer");
+  // Each link signs the browser in, so it starts again from nothing before the next account;
+  // a link that differs only in its fragment would not reload the page.
+  await page.context().clearCookies();
+  await page.goto("about:blank");
+  await signUp(page, viewer);
+  await page.context().clearCookies();
+
+  const here = `${control.webUrl}/channel.html?name=${channel}`;
+  await page.goto(here);
+  await page.getByRole("button", { name: `Follow ${channel}` }).click();
+  await expect(page).toHaveURL(control.accountUrl);
+  const form = page.getByRole("form", { name: "Sign in" });
+  await form.getByLabel("Email or username").fill(`${viewer}@example.com`);
+  await form.getByLabel("Password").fill("correct horse battery");
+  await form.getByRole("button", { name: "Sign in", exact: true }).click();
+
+  // Back where the viewer came from, and following.
+  await expect(page).toHaveURL(here);
+  await expect(page.getByRole("button", { name: `Following ${channel}` })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: `Following ${channel}` })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Sidebar" }).getByRole("link", { name: channel }),
+  ).toBeVisible();
+
+  // Unfollowing sticks too.
+  await page.getByRole("button", { name: `Following ${channel}` }).click();
+  await page.getByRole("menuitem", { name: "Unfollow" }).click();
+  await expect(page.getByRole("button", { name: `Follow ${channel}` })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: `Follow ${channel}` })).toBeVisible();
+});
+
+test("the channel header has Follow, and it shows Following for a followed channel", async ({
+  page,
+}) => {
+  await answer(page, true);
+  await signedInFollows(page, [followed("Alice", { live: true, viewers: 3 })]);
+  await page.goto(page0);
+  await expect(page.getByRole("button", { name: "Following Alice" })).toBeVisible();
 });

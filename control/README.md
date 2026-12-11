@@ -659,8 +659,9 @@ anything that acts on `mature`.
 ## Follows
 
 The channels a signed-in viewer follows, in `control/follow` (Postgres table
-`follows`, one row per viewer and channel). The web app has no button for it yet
-(#239).
+`follows`, one row per viewer and channel). The web app asks `GET /api/follows`
+once for every Follow button on a page (`web/src/follow-store.ts`), never one
+request per card.
 
 | Method and path | Result |
 |---|---|
