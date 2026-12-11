@@ -40,7 +40,7 @@ test("viewers report a channel and a past broadcast, and moderators read the rep
   await guest.goto(`${control.webUrl}/?broadcast=${stream}`);
   await guest.getByRole("button", { name: `More about ${streamer}` }).click();
   await guest.getByRole("menuitem", { name: "Report" }).click();
-  await expect(guest.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(guest.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
 
   // The channel.
   await alice.goto(`${control.webUrl}/?broadcast=${stream}`);
