@@ -1,6 +1,8 @@
 // The control bar over the picture (#163): labelled buttons, clicking the picture, the
 // keyboard, the bar fading while the pointer rests, picture in picture and full screen.
 import { expect, test } from "@playwright/test";
+import { signUp, unique } from "./accounts.ts";
+import { control } from "./stack.ts";
 
 test("the bar's controls, the picture and the keyboard drive the player", async ({ page }) => {
   await page.goto("/");
@@ -110,4 +112,20 @@ test("full screen and picture in picture", async ({ page }) => {
   expect(await page.evaluate(() => document.pictureInPictureElement?.tagName)).toBe("VIDEO");
   await page.keyboard.press("i");
   await expect(bar.getByRole("button", { name: "Picture in picture" })).toBeVisible();
+});
+
+test("the arrow keys in the chat's picker leave the volume alone", async ({ page }) => {
+  await signUp(page, `viewer_${unique()}`);
+  await page.goto(`${control.webUrl}/`);
+  await expect(page.locator("#status")).toHaveText(/behind live$/, { timeout: 30_000 });
+  await page.keyboard.press("m");
+  const bar = page.getByRole("toolbar", { name: "Player controls" });
+  const volume = bar.getByRole("slider", { name: "Volume" });
+  await expect(volume).toHaveValue("1");
+  await page.getByRole("button", { name: "Emoji and emotes" }).click();
+  const picker = page.getByRole("dialog", { name: "Emoji and emotes" });
+  await expect(picker.locator(".chat-pick").first()).toBeVisible();
+  for (let n = 0; n < 3; n++) await page.keyboard.press("ArrowDown");
+  await expect(picker.locator(".chat-pick:focus")).toHaveCount(1);
+  await expect(volume).toHaveValue("1");
 });
