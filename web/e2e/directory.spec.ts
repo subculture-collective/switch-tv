@@ -190,3 +190,121 @@ test("a viewer who hides mature streams has no mature filter, and none is shown"
   await page.goto("/directory.html");
   await expect(page.locator(".cards .card .channel")).toHaveText(["Ann"]);
 });
+
+// The home page (#241): the live channels, then recordings and clips, each answered by the test.
+const recent = [
+  {
+    broadcast: "chan00.hang",
+    id: "20261210T100000Z",
+    started_at: "2026-12-10T10:00:00Z",
+    duration_ms: 3_725_000,
+    playlist: "/api/vods/chan00.hang/20261210T100000Z/index.m3u8",
+    views: 5,
+    title: "Last night's run",
+    category: "Speedrunning",
+  },
+];
+const top = [
+  {
+    id: "c1",
+    broadcast: "chan00.hang",
+    recording: "20261210T100000Z",
+    by: "Zed",
+    started_at: null,
+    duration_ms: 30_000,
+    created_at: "2026-12-10T11:00:00Z",
+    playlist: "/api/clips/c1/index.m3u8",
+    page: "/clip.html?id=c1",
+    views: 9,
+  },
+];
+
+async function answerHome(
+  page: Page,
+  { live = 2, vods = 200, clips = 200 }: { live?: number; vods?: number; clips?: number } = {},
+): Promise<void> {
+  await answer(page, live);
+  await page.route("**/api/vods", (route) =>
+    vods === 200
+      ? route.fulfill({ json: { recordings: recent } })
+      : route.fulfill({ status: vods, json: {} }),
+  );
+  await page.route("**/api/clips?*", (route) =>
+    clips === 200 ? route.fulfill({ json: { clips: top } }) : route.fulfill({ status: clips }),
+  );
+}
+
+test("home lists live channels, then recordings and clips, and no featured stream", async ({
+  page,
+}) => {
+  await answerHome(page);
+  await page.goto("/home.html");
+  const main = page.getByRole("main");
+  const headings = main.getByRole("heading", { level: 2 });
+  await expect(headings).toHaveText(["Live channels", "Recent recordings", "Top clips"]);
+  await expect(main.locator("video")).toHaveCount(0);
+
+  const live = main.getByRole("region", { name: "Live channels" });
+  await expect(live.getByRole("link", { name: "Any% tonight" })).toHaveAttribute(
+    "href",
+    "/?broadcast=chan00.hang",
+  );
+  const recording = main.getByRole("region", { name: "Recent recordings" });
+  await expect(recording.getByRole("link", { name: "Last night's run" })).toHaveAttribute(
+    "href",
+    "/?broadcast=chan00.hang&recording=20261210T100000Z",
+  );
+  await expect(recording).toContainText("1:02:05");
+  const clip = main.getByRole("region", { name: "Top clips" });
+  await expect(clip.getByRole("link", { name: "Clip by Zed" })).toHaveAttribute(
+    "href",
+    "/clip.html?id=c1",
+  );
+
+  // Home is the current page in the sidebar, and the sidebar's Browse goes to the grid.
+  const side = page.getByRole("navigation", { name: "Sidebar" });
+  await expect(side.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await expect(side.getByRole("link", { name: "Browse" })).toHaveAttribute(
+    "href",
+    "/directory.html",
+  );
+});
+
+test("with no one live, home says so in one line and the other rows move up", async ({ page }) => {
+  await answerHome(page, { live: 0 });
+  await page.goto("/home.html");
+  const live = page.getByRole("region", { name: "Live channels" });
+  await expect(live.getByText("No one is live right now.")).toBeVisible();
+  await expect(live.locator(".cards > li")).toHaveCount(0);
+  const [liveBox, recordingsBox] = await Promise.all([
+    live.boundingBox(),
+    page.getByRole("region", { name: "Recent recordings" }).boundingBox(),
+  ]);
+  expect(liveBox?.height ?? 999).toBeLessThan(110);
+  expect(recordingsBox?.y ?? 0).toBeLessThan((liveBox?.y ?? 0) + 140);
+  await expect(page.getByRole("region", { name: "Top clips" }).locator(".cards > li")).toHaveCount(
+    1,
+  );
+});
+
+test("a row that fails says so and the other rows still show", async ({ page }) => {
+  await answerHome(page, { vods: 500 });
+  await page.goto("/home.html");
+  await expect(page.getByText("Cannot load the recordings right now.")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Live channels" }).locator(".cards > li"),
+  ).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Top clips" }).locator(".cards > li")).toHaveCount(
+    1,
+  );
+});
+
+test("a viewer who hides mature streams does not see them on home", async ({ page }) => {
+  await answerHome(page);
+  await page.route("**/api/directory", (route) => route.fulfill({ json: { channels: mixed } }));
+  await page.goto("/home.html");
+  await page.evaluate(() => localStorage.setItem("zaal-mature", '"hide"'));
+  await page.goto("/home.html");
+  const live = page.getByRole("region", { name: "Live channels" });
+  await expect(live.locator(".card .channel")).toHaveText(["Ann"]);
+});

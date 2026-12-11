@@ -28,7 +28,7 @@ const labels: Record<ThemeChoice, string> = {
   violet: "Violet",
 };
 
-export type Section = "directory" | "account";
+export type Section = "home" | "directory" | "account";
 
 export function Shell({
   current,
@@ -105,7 +105,7 @@ export function Shell({
       </header>
       {sidebar && !app ? (
         <div className="shell-body">
-          <SideBar current={current === "directory" ? current : undefined} />
+          <SideBar current={current === "account" ? undefined : current} />
           <main id="main" className="shell-main">
             {children}
           </main>

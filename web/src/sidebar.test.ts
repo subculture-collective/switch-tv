@@ -20,3 +20,13 @@ test("marks Browse as the current page on the directory, and Home never", () => 
     false,
   );
 });
+
+test("Home goes to the home page and is current there, Browse stays the directory", () => {
+  const home = sideLinks("home");
+  assert.deepEqual(
+    home.filter((link) => link.current).map((link) => link.label),
+    ["Home"],
+  );
+  assert.equal(home[0].href, "/home.html");
+  assert.equal(home[1].href, "/directory.html");
+});

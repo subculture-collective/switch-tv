@@ -7,7 +7,7 @@ import { viewers } from "./watch/ChannelRail.tsx";
 import { useStored } from "./watch/stored.ts";
 import { initial, useLiveChannels } from "./watch/useLiveChannels.ts";
 
-export function SideBar({ current }: { current?: "directory" }) {
+export function SideBar({ current }: { current?: "home" | "directory" }) {
   const [open, setOpen] = useStored("zaal-sidebar-open", true);
   const channels = useLiveChannels();
   return (

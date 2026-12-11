@@ -1,0 +1,18 @@
+/* Home: rows of cards, each under its own heading. */
+.home-row {
+  margin: 0 0 28px;
+}
+.home-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+.home-row-head h2 {
+  margin: 0;
+}
+.home-row > p {
+  margin: 0;
+}

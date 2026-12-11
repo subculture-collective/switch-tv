@@ -1,4 +1,5 @@
-// The left sidebar's links. Browse is the directory page (#237), sorted by viewers or recency.
+// The left sidebar's links. Home is the home page (#241); Browse is the directory page (#237),
+// sorted by viewers or recency.
 
 export interface SideLink {
   label: string;
@@ -8,13 +9,13 @@ export interface SideLink {
   current: boolean;
 }
 
-export function sideLinks(current: "directory" | undefined): SideLink[] {
+export function sideLinks(current: "home" | "directory" | undefined): SideLink[] {
   return [
     {
       label: "Home",
-      href: "/directory.html",
+      href: "/home.html",
       icon: "M4 11 12 4l8 7M6 10v9h4v-5h4v5h4v-9",
-      current: false,
+      current: current === "home",
     },
     {
       label: "Browse",
