@@ -14,6 +14,7 @@ import { ChatRoom, initialChat, type RoomRules } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
 import type { Held } from "../moderation.ts";
 import "../styles/chat.css";
+import { useCard } from "./ChatCard.tsx";
 import { useEmotes } from "./ChatEmote.tsx";
 import { ChatLog } from "./ChatLog.tsx";
 import { ReplyingTo, useReply } from "./ChatReply.tsx";
@@ -41,6 +42,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     held,
   } = useSyncExternalStore(room?.subscribe ?? noUpdates, room?.getState ?? (() => initialChat));
   const emotes = useEmotes(config.channel);
+  const card = useCard(room?.lookup);
   const [text, setText] = useDraft(config.channel);
   const { replyTo, setReplyTo, box } = useReply(config.channel);
   // Where Up and Down have got to in the viewer's sent messages.
@@ -81,7 +83,9 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
         viewer={viewer}
         emotes={emotes}
         onReply={canSend && !rules.banned ? setReplyTo : undefined}
+        onUser={card.open}
       />
+      {card.dialog}
       <p id={id("dropped")} className="chat-dropped" hidden={dropped === 0}>
         {dropped} messages not shown while chat was busy
       </p>

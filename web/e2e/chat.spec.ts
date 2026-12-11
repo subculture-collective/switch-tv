@@ -306,3 +306,36 @@ test("a draft survives a reload, and Up recalls sent messages", async ({ browser
 
   await page.context().close();
 });
+
+test("a name or mention opens a card with the user's latest messages, for guests too", async ({
+  browser,
+}) => {
+  const run = unique();
+  const broadcast = `card_${run}.hang`;
+  const name = `alice_${run}`;
+  const alice = await join(browser, broadcast, name);
+  for (const text of ["one", "two", "three"]) await type(alice, text);
+  const bob = await join(browser, broadcast, `bob_${run}`);
+  await type(bob, `hello @${name.toUpperCase()}`);
+
+  const guest = await watch(browser, broadcast);
+  await expect(guest.getByRole("listitem")).toHaveCount(4);
+  await guest.getByRole("button", { name }).first().click();
+  const card = guest.getByRole("dialog", { name });
+  await expect(card.getByRole("listitem")).toHaveText([/three$/, /two$/, /one$/]);
+
+  // Focus cannot leave it, and Escape closes it and gives the focus back.
+  for (let i = 0; i < 6; i++) {
+    await guest.keyboard.press("Tab");
+    expect(await card.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+  }
+  await guest.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  await expect(guest.getByRole("button", { name }).first()).toBeFocused();
+
+  // A mention finds the account by name, in any letter case.
+  await guest.getByRole("button", { name: `@${name.toUpperCase()}` }).click();
+  await expect(card.getByRole("listitem")).toHaveText([/three$/, /two$/, /one$/]);
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toBeHidden();
+});

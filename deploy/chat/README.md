@@ -115,6 +115,16 @@ against `ws://<gateway>/connection/websocket`.
    messages received in that time, in the order they were logged, without
    deleted ones. While `next` is there, call again with `"after": N` for the rest.
    See [Replay](#replay).
+6. To show a user's card, call `chat:card` with `{"channel": "chat:test.hang",
+   "user_id": …}`, or with `"name"` instead for a mention, which matches in any
+   letter case. Anyone may call it. The reply is `{"user_id", "messages"}`: the
+   user's latest 20 messages in the channel, newest first, and the account they
+   came from, empty if none was found. It looks only through the replay log's
+   latest 2,000 messages (of all channels), so it does not reach far back on a
+   busy day, and it leaves out deleted and held messages. It has the same rate
+   limit as sending, counted apart: per account, and for a guest per
+   connection. Over it, the call gets 429. `chat:user` is for moderators and
+   stays as it is.
 
 A publication on the channel has a `type`: `batch`, or a
 [moderator's action](#moderation). A batch:

@@ -1,7 +1,13 @@
 // The sender of a chat message: their role badges and their name in their colour.
 import { BADGES, type Identity } from "../../chat/identity.ts";
 
-export function ChatName({ user, color, badges }: Identity & { user: string }) {
+export function ChatName({
+  user,
+  color,
+  badges,
+  onOpen,
+}: Identity & { user: string; onOpen?: () => void }) {
+  const style = { color: `var(--name-${color})` };
   return (
     <>
       {badges.map((badge) => (
@@ -17,9 +23,21 @@ export function ChatName({ user, color, badges }: Identity & { user: string }) {
           </svg>
         </span>
       ))}
-      <span className="chat-user" style={{ color: `var(--name-${color})` }}>
-        {user}
-      </span>
+      {onOpen ? (
+        <button
+          type="button"
+          className="chat-user"
+          style={style}
+          aria-haspopup="dialog"
+          onClick={onOpen}
+        >
+          {user}
+        </button>
+      ) : (
+        <span className="chat-user" style={style}>
+          {user}
+        </span>
+      )}
     </>
   );
 }

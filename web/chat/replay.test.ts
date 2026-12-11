@@ -4,6 +4,7 @@ import { loadReplay, type ReplayMessage, reached } from "./replay.ts";
 
 const message = (id: string, at: number): ReplayMessage => ({
   id,
+  user_id: "u-alice",
   user: "alice",
   text: id,
   color: "teal",

@@ -12,7 +12,7 @@ var calls = promauto.NewCounterVec(prometheus.CounterOpts{
 	Help: "Calls clients made through the gateway, by method and result: ok, error, or the refusal code (400-429).",
 }, []string{"method", "result"})
 
-var methods = []string{"chat:send", "chat:history", "chat:delete", "chat:timeout", "chat:ban", "chat:unban", "chat:slow",
+var methods = []string{"chat:send", "chat:history", "chat:card", "chat:delete", "chat:timeout", "chat:ban", "chat:unban", "chat:slow",
 	"chat:pending", "chat:approve", "chat:reject", "chat:links"}
 
 var classified = promauto.NewCounterVec(prometheus.CounterOpts{
