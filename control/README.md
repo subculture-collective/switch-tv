@@ -660,8 +660,10 @@ anything that acts on `mature`.
 
 The channels a signed-in viewer follows, in `control/follow` (Postgres table
 `follows`, one row per viewer and channel). The web app asks `GET /api/follows`
-once for every Follow button on a page (`web/src/follow-store.ts`), never one
-request per card.
+once for all the Follow buttons on a page (`web/src/follow-store.ts`), never one
+request per card. `/following.html` lists the channels: the live ones with their
+category and viewers, then the offline ones with `last_live_at`; signed out, it
+asks the viewer to sign in.
 
 | Method and path | Result |
 |---|---|

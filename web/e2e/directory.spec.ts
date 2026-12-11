@@ -255,3 +255,73 @@ test("a follow the server refuses is taken back with a message", async ({ page }
   await expect(page.getByRole("button", { name: "Follow Chan00" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Following Chan00" })).toHaveCount(0);
 });
+
+test("the following page lists live channels with category and viewers, then offline ones", async ({
+  page,
+}) => {
+  await answer(page, 0);
+  await signedInFollows(page, [
+    followed("Alice", {
+      live: true,
+      viewers: 3,
+      started_at: "2026-12-08T10:00:00Z",
+      title: "Any% tonight",
+      category: "Speedrunning",
+    }),
+    followed("Bob", { last_live_at: new Date(Date.now() - 3 * 86_400_000).toISOString() }),
+    followed("Cleo"),
+  ]);
+  await page.goto("/following.html");
+  await expect(page.getByRole("heading", { level: 1, name: "Following" })).toBeVisible();
+  const live = page.getByRole("list", { name: "Followed channels that are live" });
+  await expect(live).toContainText("Alice");
+  await expect(live).toContainText("Speedrunning");
+  await expect(live).toContainText("3 viewers");
+  const offline = page.getByRole("list", { name: "Followed channels that are offline" });
+  await expect(offline.getByRole("listitem")).toHaveCount(2);
+  await expect(offline.getByRole("listitem").filter({ hasText: "Bob" })).toContainText(
+    "Last live 3 days ago",
+  );
+  await expect(offline.getByRole("link", { name: "Bob" })).toHaveAttribute(
+    "href",
+    "/channel.html?name=bob",
+  );
+  // Unfollowing from here works like everywhere else.
+  await offline.getByRole("button", { name: "Following Bob" }).click();
+  await page.getByRole("menuitem", { name: "Unfollow" }).click();
+  await expect(offline.getByRole("listitem")).toHaveCount(1);
+});
+
+test("the following page reaches a phone with no sideways scroll", async ({ page }) => {
+  await answer(page, 0);
+  await signedInFollows(page, [
+    followed("Alice", {
+      live: true,
+      viewers: 3,
+      title: "A long title ".repeat(8),
+      category: "Chess",
+    }),
+    followed("Bob_the_channel_with_a_long_name", { last_live_at: "2026-12-01T10:00:00Z" }),
+  ]);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/following.html");
+  await expect(page.getByRole("heading", { level: 2, name: "Offline" })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("signed out, the following page asks to sign in, and the top bar links to it", async ({
+  page,
+}) => {
+  await answer(page, 0);
+  await page.goto("/directory.html");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Following" })
+    .click();
+  await expect(page).toHaveURL("/following.html");
+  await expect(page.getByRole("link", { name: "Log in or sign up" })).toBeVisible();
+  await expect(page.getByRole("list", { name: /Followed channels/ })).toHaveCount(0);
+});

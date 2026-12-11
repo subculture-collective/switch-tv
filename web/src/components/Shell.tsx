@@ -29,7 +29,7 @@ const labels: Record<ThemeChoice, string> = {
   violet: "Violet",
 };
 
-export type Section = "directory" | "account";
+export type Section = "directory" | "following" | "account";
 
 export function Shell({
   current,
@@ -70,6 +70,9 @@ export function Shell({
         <nav className="shell-nav" aria-label="Main">
           <a href="/directory.html" aria-current={current === "directory" ? "page" : undefined}>
             Live channels
+          </a>
+          <a href="/following.html" aria-current={current === "following" ? "page" : undefined}>
+            Following
           </a>
           <a href="/account.html" aria-current={current === "account" ? "page" : undefined}>
             Account

@@ -23,6 +23,7 @@ const pages = [
   "clip",
   "compositor",
   "directory",
+  "following",
   "moderate",
   "search",
   "stage",
