@@ -28,6 +28,8 @@ EnvironmentFile=/etc/switch-tv/control/control.env
 # The bucket of past broadcasts. TODO for the owner: a read-only R2 token (README.md).
 EnvironmentFile=/etc/switch-tv/recorder/r2.env
 EnvironmentFile=-/etc/switch-tv/control/mail.env
+# The emote bucket, EMOTE_S3_* (control/README.md#emotes).
+EnvironmentFile=-/etc/switch-tv/control/emote.env
 ExecStart=/usr/local/lib/switch-tv/bin/controld
 Restart=always
 RestartSec=2
