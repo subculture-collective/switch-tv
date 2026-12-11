@@ -24,6 +24,7 @@ const pages = [
   "compositor",
   "directory",
   "home",
+  "following",
   "moderate",
   "search",
   "stage",

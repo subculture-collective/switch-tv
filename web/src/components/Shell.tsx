@@ -29,7 +29,7 @@ const labels: Record<ThemeChoice, string> = {
   violet: "Violet",
 };
 
-export type Section = "home" | "directory" | "account";
+export type Section = "home" | "directory" | "following" | "account";
 
 export function Shell({
   current,
@@ -71,6 +71,9 @@ export function Shell({
           <a href="/directory.html" aria-current={current === "directory" ? "page" : undefined}>
             Live channels
           </a>
+          <a href="/following.html" aria-current={current === "following" ? "page" : undefined}>
+            Following
+          </a>
           <a href="/account.html" aria-current={current === "account" ? "page" : undefined}>
             Account
           </a>
@@ -106,7 +109,7 @@ export function Shell({
       </header>
       {sidebar && !app ? (
         <div className="shell-body">
-          <SideBar current={current === "account" ? undefined : current} />
+          <SideBar current={current === "home" || current === "directory" ? current : undefined} />
           <main id="main" className="shell-main">
             {children}
           </main>

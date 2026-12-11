@@ -4,6 +4,7 @@ import {
   type Followed,
   followedOf,
   isFollowing,
+  lastLiveText,
   parsePending,
   pendingMs,
   sameOriginPath,
@@ -70,6 +71,16 @@ test("a seed with unknown fields keeps the defaults", () => {
   const entry = followedOf({ name: "A", broadcast: "a.hang", category: undefined, viewers: 4 });
   assert.equal(entry.category, "");
   assert.equal(entry.viewers, 4);
+});
+
+test("an offline channel says when it was last live", () => {
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  assert.equal(lastLiveText("2026-12-07T12:00:00Z", now), "Last live 3 days ago");
+  assert.equal(lastLiveText("2026-12-09T12:00:00Z", now), "Last live yesterday");
+  assert.equal(lastLiveText("2026-12-10T09:00:00Z", now), "Last live 3 hours ago");
+  assert.equal(lastLiveText("2026-12-10T11:30:00Z", now), "Last live 30 minutes ago");
+  assert.equal(lastLiveText("2026-12-10T11:59:50Z", now), "Last live just now");
+  assert.equal(lastLiveText(null, now), "No past broadcast known");
 });
 
 const origin = "https://zaal.example";
