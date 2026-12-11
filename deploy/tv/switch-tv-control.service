@@ -1,7 +1,7 @@
 [Unit]
 Description=switch-tv control plane (controld): API on 127.0.0.1:4701, internal API on 127.0.0.1:4702
 Wants=network-online.target postgresql.service
-After=network-online.target postgresql.service tailscaled.service
+After=network-online.target postgresql.service
 
 [Service]
 # Also its Postgres role, by peer authentication on the socket.
@@ -12,7 +12,7 @@ Environment=CONTROL_ADDR=127.0.0.1:4701
 Environment=INTERNAL_ADDR=127.0.0.1:4702
 Environment=PUBLIC_URL=https://zaal.subcult.tv
 Environment=TRUST_PROXY=true
-Environment=METRICS_ADDR=100.89.86.53:9102
+Environment=METRICS_ADDR=127.0.0.1:9102
 Environment=RELAY_URL=https://relay.subcult.tv
 Environment=RELAY_SIGNING_KEY=%d/signing.jwk
 Environment=HLS_URL=/hls/{broadcast}/index.m3u8

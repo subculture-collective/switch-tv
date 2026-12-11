@@ -31,7 +31,7 @@ listen = "10.0.0.50:4460"
 [auth]
 url = "http://127.0.0.1:4440/"
 
-# Metrics, /sessions and /nodes, without authentication. On Kvant's tailnet
-# address, which ufw keeps closed (deploy/monitoring).
+# Metrics, /sessions and /nodes, without authentication, so on loopback only
+# (deploy/monitoring).
 [internal]
-listen = "100.89.86.53:9101"
+listen = "127.0.0.1:9101"
