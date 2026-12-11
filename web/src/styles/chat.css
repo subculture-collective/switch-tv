@@ -36,6 +36,27 @@
 .chat-user {
   font-weight: 700;
 }
+.chat-badge {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 4px;
+  vertical-align: -0.15em;
+  color: var(--quiet);
+  fill: currentColor;
+}
+.chat-badge.streamer {
+  color: var(--live);
+}
+.chat-badge.moderator {
+  color: var(--mint-text);
+}
+.chat-badge.admin {
+  color: var(--ink);
+}
+.chat-badge svg {
+  display: block;
+}
 .chat-text a {
   color: var(--mint-text);
   text-decoration: underline;

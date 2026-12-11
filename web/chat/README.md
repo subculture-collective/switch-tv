@@ -4,6 +4,13 @@ The chat panel of the watch page (beside the video) and of the chat page
 (`chat.html`, no video). The protocol it speaks is in
 [deploy/chat](../../deploy/chat/README.md#client-protocol).
 
+## Names
+
+Each row shows the sender's name in the colour chatd stamped on the message, after
+a badge for a streamer, moderator or admin ([identity.ts](identity.ts),
+[ChatName.tsx](../src/components/ChatName.tsx)). The fields are described in
+[deploy/chat](../../deploy/chat/README.md#client-protocol).
+
 ## In step with the video
 
 Every message carries `received_at_ms`, when the chat service received it. The

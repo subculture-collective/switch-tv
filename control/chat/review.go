@@ -202,6 +202,7 @@ func (s *Service) pendingFor(ctx context.Context, stream, userID string) ([]Mess
 		return nil, err
 	}
 	for _, e := range entries {
+		e.complete()
 		pending = append(pending, e.Message)
 	}
 	return pending, nil
@@ -255,6 +256,7 @@ func (s *Service) decide(ctx context.Context, stream string, args moderation, do
 	done.UserID, done.User = e.UserID, e.User
 	msg := e.Message
 	msg.Pending = false
+	msg.complete()
 	if done.Type == "approve" {
 		if err := s.fanOut(ctx, stream, msg); err != nil {
 			return err

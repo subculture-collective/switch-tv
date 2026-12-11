@@ -72,6 +72,12 @@ async function accountId(page: Page): Promise<string> {
   return JSON.parse(Buffer.from(payload, "base64").toString()).sub;
 }
 
+/** The colour of the first name in the log. */
+function nameColor(page: Page): Promise<string> {
+  const name = page.locator(".chat-user").first();
+  return name.evaluate((element) => getComputedStyle(element).color);
+}
+
 /** Types a message and presses Send. */
 async function type(page: Page, text: string): Promise<void> {
   await page.getByLabel("Message").fill(text);
@@ -108,6 +114,19 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   for (const page of [alice, bob, guest, moderator, late]) {
     await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
+
+  // Roles show as badges, and a name has one colour on every page and after a reload.
+  await type(moderator, "from the mod");
+  await expect(items).toHaveText([/: hello alice$/, /: from the mod$/]);
+  await expect(items.first().getByRole("img")).toHaveCount(0);
+  await expect(items.last().getByRole("img", { name: "Moderator" })).toBeVisible();
+  const seen = await nameColor(guest);
+  // Not the text's own colour, so the token resolved.
+  expect(seen).not.toBe(await items.first().evaluate((row) => getComputedStyle(row).color));
+  expect(await nameColor(bob)).toBe(seen);
+  await guest.reload();
+  await expect(items).toHaveCount(2);
+  expect(await nameColor(guest)).toBe(seen);
 
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });

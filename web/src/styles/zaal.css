@@ -1,7 +1,8 @@
 /* Zaal brand for the app: tokens from studio/brands/zaal/tokens.css, the same as the product
    site (site/style.css). Light by default, dark from the system setting, Violet when the viewer
    picks it. The video surround (--player) stays dark in every theme. Fonts are bundled, so the
-   page stays cross-origin isolated. */
+   page stays cross-origin isolated. The --name-* colours are chat names (control/chat/identity.go),
+   each at least 4.5:1 on --felt and --board. */
 @font-face {
   font-family: "Gabarito";
   src: url("./fonts/gabarito-400.woff2") format("woff2");
@@ -39,6 +40,16 @@
   --on-mint: #0e1f19;
   --player: #1e1b25;
   --live: #c22d4b;
+  --name-red: #b3261e;
+  --name-orange: #964700;
+  --name-gold: #735600;
+  --name-green: #2f6b1f;
+  --name-teal: #00695c;
+  --name-cyan: #005f73;
+  --name-blue: #1c55b8;
+  --name-indigo: #4b45b5;
+  --name-purple: #7f2e9e;
+  --name-pink: #a8216b;
   --display: "Gabarito", system-ui, sans-serif;
   --mono: "Sometype Mono", ui-monospace, monospace;
   --radius: 10px;
@@ -55,6 +66,16 @@
     --mint-text: #6adbb8;
     --player: #0c0b12;
     --live: #ff7a93;
+    --name-red: #ffaaa0;
+    --name-orange: #ffb86b;
+    --name-gold: #e8cc52;
+    --name-green: #98d77a;
+    --name-teal: #5fdcc2;
+    --name-cyan: #6fd6f2;
+    --name-blue: #a3c8ff;
+    --name-indigo: #c4c1ff;
+    --name-purple: #e6b8f8;
+    --name-pink: #ffadd4;
   }
 }
 :root[data-theme="dark"] {
@@ -68,6 +89,16 @@
   --mint-text: #6adbb8;
   --player: #0c0b12;
   --live: #ff7a93;
+  --name-red: #ffaaa0;
+  --name-orange: #ffb86b;
+  --name-gold: #e8cc52;
+  --name-green: #98d77a;
+  --name-teal: #5fdcc2;
+  --name-cyan: #6fd6f2;
+  --name-blue: #a3c8ff;
+  --name-indigo: #c4c1ff;
+  --name-purple: #e6b8f8;
+  --name-pink: #ffadd4;
 }
 :root[data-theme="violet"] {
   color-scheme: dark;
@@ -80,6 +111,16 @@
   --mint-text: #6adbb8;
   --player: #0c0b12;
   --live: #ffa3b5;
+  --name-red: #ffaaa0;
+  --name-orange: #ffb86b;
+  --name-gold: #e8cc52;
+  --name-green: #98d77a;
+  --name-teal: #5fdcc2;
+  --name-cyan: #6fd6f2;
+  --name-blue: #a3c8ff;
+  --name-indigo: #c4c1ff;
+  --name-purple: #e6b8f8;
+  --name-pink: #ffadd4;
 }
 
 * {

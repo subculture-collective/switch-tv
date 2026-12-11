@@ -3,6 +3,7 @@ package chat_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -26,7 +27,7 @@ func TestHoldForReview(t *testing.T) {
 	// Off by default: links flow.
 	first := alice.send(ctx, t, "see https://example.com/a")
 	for _, m := range []*member{alice, bob, mod} {
-		if got := m.next(ctx, t).msg; first.Pending || got != first {
+		if got := m.next(ctx, t).msg; first.Pending || !reflect.DeepEqual(got, first) {
 			t.Fatalf("with no link rule, %s got %+v, want %+v", m.name, got, first)
 		}
 	}
@@ -58,20 +59,23 @@ func TestHoldForReview(t *testing.T) {
 	time.Sleep(10 * time.Millisecond) // So the next message has a later time.
 	plain := alice.send(ctx, t, "no link here, e.g. this")
 	for _, m := range []*member{alice, bob, mod} {
-		if got := m.next(ctx, t).msg; got != plain {
+		if got := m.next(ctx, t).msg; !reflect.DeepEqual(got, plain) {
 			t.Fatalf("%s got %+v, want only %+v", m.name, got, plain)
 		}
 	}
 	// Moderators are not held.
 	modLink := mod.send(ctx, t, "rules at example.org")
-	if modLink.Pending || bob.next(ctx, t).msg != modLink {
+	if modLink.Pending || !reflect.DeepEqual(bob.next(ctx, t).msg, modLink) {
 		t.Fatalf("moderator's link %+v was held", modLink)
+	}
+	if want := []string{"moderator"}; !slices.Equal(modLink.Badges, want) {
+		t.Fatalf("moderator's badges = %v, want %v", modLink.Badges, want)
 	}
 	alice.next(ctx, t)
 	mod.next(ctx, t)
 
 	history := alice.history(ctx, t)
-	if want := []chat.Message{held}; !slices.Equal(history.Pending, want) {
+	if want := []chat.Message{held}; !reflect.DeepEqual(history.Pending, want) {
 		t.Fatalf("alice's pending = %+v, want %+v", history.Pending, want)
 	}
 	if slices.ContainsFunc(history.Messages, func(m chat.Message) bool { return m.ID == held.ID }) {
@@ -81,7 +85,7 @@ func TestHoldForReview(t *testing.T) {
 		t.Fatalf("bob's pending = %+v, want none", got)
 	}
 	mod.rpc(ctx, t, "chat:pending", nil, &queue)
-	if len(queue.Messages) != 1 || queue.Messages[0].Message != held || queue.Messages[0].Reason != "link" || !queue.HoldLinks {
+	if len(queue.Messages) != 1 || !reflect.DeepEqual(queue.Messages[0].Message, held) || queue.Messages[0].Reason != "link" || !queue.HoldLinks {
 		t.Fatalf("queue = %+v, want %+v held for its link", queue, held)
 	}
 	// Another channel's queue is its own.
@@ -102,7 +106,7 @@ func TestHoldForReview(t *testing.T) {
 	approved.Pending = false
 	for _, m := range []*member{alice, bob, mod} {
 		got := m.next(ctx, t).msg
-		if got != approved {
+		if !reflect.DeepEqual(got, approved) {
 			t.Fatalf("%s got %+v, want %+v", m.name, got, approved)
 		}
 		if got.ReceivedAtMS >= plain.ReceivedAtMS {
@@ -113,7 +117,7 @@ func TestHoldForReview(t *testing.T) {
 		}
 	}
 	history = bob.history(ctx, t)
-	if !slices.Contains(history.Messages, approved) {
+	if !slices.ContainsFunc(history.Messages, func(m chat.Message) bool { return reflect.DeepEqual(m, approved) }) {
 		t.Fatalf("history = %+v, want it to hold %+v", history.Messages, approved)
 	}
 	if got := alice.history(ctx, t).Pending; len(got) != 0 {
@@ -136,7 +140,7 @@ func TestHoldForReview(t *testing.T) {
 	}
 	after := bob.send(ctx, t, "after")
 	for _, m := range []*member{alice, bob} {
-		if got := m.next(ctx, t).msg; got != after {
+		if got := m.next(ctx, t).msg; !reflect.DeepEqual(got, after) {
 			t.Fatalf("%s got %+v, want only %+v", m.name, got, after)
 		}
 	}
@@ -169,7 +173,7 @@ func TestHoldForReview(t *testing.T) {
 	s.restart()
 	mod.rpc(ctx, t, "chat:links", map[string]any{"hold": false}, nil)
 	free := alice.send(ctx, t, "now example.net goes out")
-	if free.Pending || bob.next(ctx, t).msg != free {
+	if free.Pending || !reflect.DeepEqual(bob.next(ctx, t).msg, free) {
 		t.Fatalf("with the rule off, %+v did not reach bob", free)
 	}
 	mod.rpc(ctx, t, "chat:pending", nil, &queue)
@@ -218,7 +222,7 @@ func TestDeleteHeld(t *testing.T) {
 		t.Fatalf("queue = %+v, want only %s", queue, kept.ID)
 	}
 	history := alice.history(ctx, t)
-	if !slices.Equal(history.Pending, []chat.Message{kept}) || !slices.Contains(history.Deleted, held.ID) {
+	if !reflect.DeepEqual(history.Pending, []chat.Message{kept}) || !slices.Contains(history.Deleted, held.ID) {
 		t.Fatalf("history = %+v, want %s pending and %s deleted", history, kept.ID, held.ID)
 	}
 	mod.refused(ctx, t, "chat:approve", map[string]any{"id": held.ID}, 404, "no such message")
@@ -277,7 +281,7 @@ func TestClassifier(t *testing.T) {
 		start := time.Now()
 		sent := alice.send(ctx, t, text)
 		got := bob.next(ctx, t)
-		if sent.Pending || got.msg != sent {
+		if sent.Pending || !reflect.DeepEqual(got.msg, sent) {
 			t.Fatalf("%q: sent %+v, bob got %+v", text, sent, got.msg)
 		}
 		if took := got.at.Sub(start); took > config.ClassifyTimeout+maxDelivery {

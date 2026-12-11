@@ -3,6 +3,7 @@ package chat_test
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -53,7 +54,7 @@ func TestReplay(t *testing.T) {
 	}
 
 	got, pages := guest.replayAll(ctx, t, from, to)
-	if !slices.Equal(got, during) || pages != 2 {
+	if !reflect.DeepEqual(got, during) || pages != 2 {
 		t.Fatalf("replay = %d messages in %d pages, want the %d sent in 2", len(got), pages, len(during))
 	}
 
@@ -67,7 +68,7 @@ func TestReplay(t *testing.T) {
 			want = append(want, m)
 		}
 	}
-	if !slices.Equal(got, want) {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("replay after a deletion = %d messages, want %d", len(got), len(want))
 	}
 

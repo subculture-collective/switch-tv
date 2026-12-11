@@ -2,9 +2,10 @@
 // once the picture reaches the time the chat service received it. No DOM, so it runs under
 // `node --test`. See README.md.
 
+import type { Identity } from "./identity.ts";
 import type { ChatLine } from "./room.ts";
 
-export interface ReplayMessage {
+export interface ReplayMessage extends Identity {
   id: string;
   user: string;
   text: string;
@@ -67,6 +68,8 @@ export function replayLine(message: ReplayMessage): ChatLine {
     id: message.id,
     user: message.user,
     text: message.text,
+    color: message.color,
+    badges: message.badges,
     receivedAtMs: message.received_at_ms,
     pending: false,
   };
