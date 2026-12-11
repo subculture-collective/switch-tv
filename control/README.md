@@ -106,6 +106,7 @@ Each user has one role: `viewer` (the default), `streamer`, `moderator` or
 | `POST` and `DELETE /api/channels/{channel}/emotes…` | the channel's streamer, any admin; see [Emotes](#emotes) |
 | `PUT /api/channels/{channel}/info` | the channel's streamer, any admin; see [Channel info](#channel-info) |
 | `POST /api/reports` | any signed-in user; see [Reports](#reports) |
+| `GET /api/preview` | any signed-in user; see [Link previews](#link-previews) |
 | `GET /api/reports` | moderator, admin |
 | `/api/moderation/…` | moderator, admin |
 | `/api/admin/…` | admin |
@@ -742,6 +743,46 @@ reason, the note and when.
 - **Limit:** 5 reports at once and then one every 2 minutes per user, in memory.
 - **Migration:** `report/migrations/00001_reports.sql` (clip reports need no new one; `clips.hidden_at` is from `vod/migrations/00002_clip_lists.sql`), run by controld at start
   with its own version table (`report_db_version`), after the account tables.
+
+## Link previews
+
+When a signed-in viewer hovers a link in chat, the web app asks for a preview of the
+page. `control/preview` fetches the page and answers with what it says about itself.
+The viewer's browser contacts only controld, so a link cannot collect the addresses of
+the people who hover it.
+
+| Method and path | Result |
+|---|---|
+| `GET /api/preview?url=` | 200 `site` (the host, after redirects) and, when the page has them, `title`, `description` and `image` (a JPEG of at most 480 pixels a side, as a data URL); 400 for an address that is not `http` or `https`, 401, 404 when there is no preview, 429 |
+
+**What it may reach.** Viewers choose the address, so it must not become a way into the
+network controld runs in (SSRF). `newClient` is the only thing that fetches, and it
+checks each connection as the socket connects, with the IP address the name resolved
+to. A redirect, or a name that resolves to something else the second time, is therefore
+checked like any other. It allows:
+
+- IPv4 only. An IPv6 address may carry a private IPv4 one, or be a LAN machine's own
+  global one.
+- Public addresses only: nothing in IANA's special-purpose ranges (loopback, private,
+  link-local and the rest), where 100.64.0.0/10 is also the tailnet.
+- Ports 80 and 443 only, and at most 5 redirects. No proxy, cookies or credentials.
+
+The 404 never says why, so the endpoint cannot be used to probe what controld can reach.
+Two things it does not prevent:
+
+- A site that a viewer links to sees the server's outgoing IP address.
+- A public address that leads back to this network, such as the router's own, counts as
+  public. Anything the router answers there on port 80 or 443 could be read.
+
+**Limits.** Each response is cut off at 1 MB, after decompression, and a page and its
+image get 5 seconds together, with 16 fetches at once. An image is decoded and drawn
+again, so nothing the site sent reaches a browser; one over 12 megapixels is left out,
+and one image is decoded at a time. Each user gets 30 previews at once, then one every
+2 seconds. Up to 500 previews are kept in memory for an hour, and a link without one is
+not tried again for 5 minutes.
+
+The title, description and image come from the page's Open Graph tags, or else from its
+Twitter tags, `<title>` and `<meta name="description">`.
 
 ## Configuration
 

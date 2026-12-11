@@ -77,6 +77,15 @@ them, or holds one of their [highlight words](#settings) is highlighted
 ([attention.ts](attention.ts)), live and beside a recording. A guest has no mentions, only
 words, and the viewer's own messages get none.
 
+## Link previews
+
+Resting the pointer on a link, reaching it with the keyboard, or holding a finger on it,
+opens a card with the page's title, description and image
+([ChatPreview.tsx](../src/components/ChatPreview.tsx), [preview.ts](preview.ts)). Escape,
+moving away or a press elsewhere closes it. Nothing is loaded before that, each link is
+asked for once, and [controld fetches it](../../control/README.md#link-previews), so this
+browser contacts no site the viewer has not opened. A guest gets no previews.
+
 ## Settings
 
 The settings button in the chat's header (on the watch page, and on `chat.html`) opens a panel

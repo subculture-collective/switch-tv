@@ -92,6 +92,43 @@
 .chat-text a {
   color: var(--mint-text);
   text-decoration: underline;
+  /* A long press opens the preview below, not the phone's own menu. */
+  -webkit-touch-callout: none;
+}
+/* What a link leads to: a popover that ChatPreview places beside it. */
+.chat-preview {
+  position: fixed;
+  inset: auto;
+  width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: 0 0 10px;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.chat-preview img {
+  display: block;
+  width: 100%;
+  max-height: 170px;
+  object-fit: cover;
+}
+.chat-preview p {
+  display: -webkit-box;
+  margin: 8px 12px 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.chat-preview-site {
+  color: var(--quiet);
+}
+.chat-preview-title {
+  font-size: 15px;
+  font-weight: 700;
 }
 .chat-mention {
   font-weight: 700;

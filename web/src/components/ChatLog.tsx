@@ -17,6 +17,7 @@ import { withoutHidden } from "../../chat/hidden.ts";
 import type { ChatLine } from "../../chat/room.ts";
 import { getSettings, subscribeSettings } from "../../chat/settings.ts";
 import { LogView } from "../../chat/virtual.ts";
+import { useLinkPreview } from "./ChatPreview.tsx";
 import { ChatRow, type Props as RowProps } from "./ChatRow.tsx";
 
 interface Props extends Omit<RowProps, "line" | "onQuote" | "words"> {
@@ -36,6 +37,8 @@ export function ChatLog({ id, lines: all, ...row }: Props) {
   view.update(lines);
   const { start, end, above, below } = view.slice();
   const { paused, unseen } = view;
+  // controld gives link previews to accounts only.
+  const preview = useLinkPreview(row.viewer !== null);
 
   // Rows mounted on the way back to the end are old news, so announcing starts a frame later.
   const [live, setLive] = useState(true);
@@ -128,11 +131,13 @@ export function ChatLog({ id, lines: all, ...row }: Props) {
         onScroll={(event) => {
           if (read(event.currentTarget)) redraw();
         }}
+        {...preview.handlers}
       >
         {lines.slice(start, end).map((line) => (
           <ChatRow key={line.id} line={line} onQuote={find} words={settings.words} {...row} />
         ))}
       </ul>
+      {preview.card}
       {paused && (
         <button
           type="button"
