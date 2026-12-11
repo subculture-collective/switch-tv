@@ -42,6 +42,36 @@ test("finds mentions but not email addresses", () => {
   ]);
 });
 
+test("turns known shortcodes into emoji and leaves the rest", () => {
+  const emoji = new Map([
+    ["fire", "🔥"],
+    ["+1", "👍"],
+  ]);
+  assert.deepEqual(tokenize("so :Fire:!", { emoji }), [
+    { kind: "text", text: "so " },
+    { kind: "emoji", text: ":Fire:", emoji: "🔥" },
+    { kind: "text", text: "!" },
+  ]);
+  const kinds = (text: string) => tokenize(text, { emoji }).map((token) => token.kind);
+  assert.deepEqual(kinds(":fire::+1:"), ["emoji", "emoji"]);
+  // The colon between them is used up by the first.
+  assert.deepEqual(kinds(":fire:fire:"), ["emoji", "text"]);
+  assert.deepEqual(kinds(":nope:fire:"), ["text", "emoji"]);
+  for (const text of [":nope:", "12:30:45", ":fire", ": fire :"]) {
+    assert.deepEqual(tokenize(text, { emoji }), [{ kind: "text", text }]);
+  }
+  // Without the catalogue a shortcode is text.
+  assert.deepEqual(tokenize(":fire:"), [{ kind: "text", text: ":fire:" }]);
+});
+
+test("colons around a word do not hide a link", () => {
+  const link = "https://a.example/:fire:";
+  assert.equal(
+    tokenize(`re:${link}`, { emoji: new Map([["fire", "🔥"]]) })[1].text,
+    link.slice(0, -1),
+  );
+});
+
 test("markup stays text", () => {
   const text = '<img src=x onerror="alert(1)">';
   assert.deepEqual(tokenize(text), [{ kind: "text", text }]);
