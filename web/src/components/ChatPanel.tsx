@@ -42,7 +42,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     held,
   } = useSyncExternalStore(room?.subscribe ?? noUpdates, room?.getState ?? (() => initialChat));
   const emotes = useEmotes(config.channel);
-  const card = useCard(room?.lookup);
+  const card = useCard(room?.lookup, viewer);
   const [text, setText] = useDraft(config.channel);
   const { replyTo, setReplyTo, box } = useReply(config.channel);
   // Where Up and Down have got to in the viewer's sent messages.

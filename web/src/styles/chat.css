@@ -503,3 +503,10 @@ button.chat-mention:hover {
   font-size: 13px;
   color: var(--quiet);
 }
+.chat-card .chat-card-hide {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 12px;
+  justify-content: center;
+  font-size: 14px;
+}

@@ -1,8 +1,8 @@
 // The user card: a modal dialog opened from a name or mention in the log, with the user's
 // name and badges and their latest messages in the channel. It is a modal `dialog`, which the
 // browser closes on Escape; Tab wraps inside it, as the browser would otherwise move on to its
-// own controls. It is held by the panel, not by a row,
-// as the row it came from may leave the DOM. The data is in web/chat/card.ts.
+// own controls. It is held by the panel, not by a row, as the row it came from may leave the DOM.
+// The data is in web/chat/card.ts, and hiding a user in web/chat/hidden.ts.
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -11,17 +11,23 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { type Card, type CardTarget, cardIdentity, type Lookup } from "../../chat/card.ts";
+import { toggleHidden } from "../../chat/hidden.ts";
+import { getSettings, subscribeSettings, updateSettings } from "../../chat/settings.ts";
 import { ChatName } from "./ChatName.tsx";
 
 interface Props {
   target: CardTarget;
   lookup: Lookup;
+  /** The signed-in account's name; null for a guest. */
+  viewer: string | null;
   close: () => void;
 }
 
-export function ChatCard({ target, lookup, close }: Props) {
+export function ChatCard({ target, lookup, viewer, close }: Props) {
+  const { hidden } = useSyncExternalStore(subscribeSettings, getSettings);
   const dialog = useRef<HTMLDialogElement>(null);
   const [card, setCard] = useState<Card | null>(null);
   const [error, setError] = useState("");
@@ -51,6 +57,10 @@ export function ChatCard({ target, lookup, close }: Props) {
 
   const who = cardIdentity(target, card);
   const heading = useId();
+  const user = { id: who.userId, name: target.name };
+  const isHidden = hidden.some((other) => other.id === user.id);
+  // Hiding yourself would leave nothing to read, and the service must know the account.
+  const canHide = user.id && viewer?.toLowerCase() !== target.name.toLowerCase();
   return (
     <dialog
       ref={dialog}
@@ -67,6 +77,15 @@ export function ChatCard({ target, lookup, close }: Props) {
           ×
         </button>
       </header>
+      {canHide && (
+        <button
+          type="button"
+          className="btn chat-card-hide"
+          onClick={() => updateSettings({ hidden: toggleHidden(hidden, user) })}
+        >
+          {isHidden ? "Show messages" : "Hide messages"}
+        </button>
+      )}
       {error && (
         <p className="chat-card-note" role="alert">
           Could not read their messages: {error}
@@ -116,7 +135,10 @@ function trapFocus(event: KeyboardEvent<HTMLDialogElement>): void {
 }
 
 /** Which user's card is open, and a way to open one. `open` is stable, for the memoized rows. */
-export function useCard(lookup: Lookup | undefined): {
+export function useCard(
+  lookup: Lookup | undefined,
+  viewer: string | null,
+): {
   open: (target: CardTarget) => void;
   dialog: ReactNode;
 } {
@@ -125,6 +147,8 @@ export function useCard(lookup: Lookup | undefined): {
   const close = useCallback(() => setTarget(null), []);
   return {
     open,
-    dialog: target && lookup && <ChatCard target={target} lookup={lookup} close={close} />,
+    dialog: target && lookup && (
+      <ChatCard target={target} lookup={lookup} viewer={viewer} close={close} />
+    ),
   };
 }

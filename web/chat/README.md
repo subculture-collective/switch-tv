@@ -26,6 +26,16 @@ which reads the channel's replay log, so deleted and held messages are not in it
 not look far back on a busy day. The panel holds the card, not the row, which may leave the
 DOM as the log scrolls.
 
+## Hiding a user
+
+The card has Hide messages, which takes the user's messages, and replies that quote them, out
+of this viewer's log, live and beside a recording ([hidden.ts](hidden.ts)). Nobody else is
+affected, and the user is not told. The list is by account and kept with the
+[settings](#settings), so it holds in every channel; the settings panel lists the hidden users,
+each with a button that shows them again. A reply names the user it quotes, not their account,
+so replies are matched by that name. A hidden user's messages are still in the room's state, so
+showing them again brings back what was said meanwhile.
+
 ## Replies
 
 A signed-in viewer's rows have a reply button; the send box then says who is being
