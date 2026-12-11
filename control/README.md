@@ -663,7 +663,8 @@ The channels a signed-in viewer follows, in `control/follow` (Postgres table
 once for all the Follow buttons on a page (`web/src/follow-store.ts`), never one
 request per card. `/following.html` lists the channels: the live ones with their
 category and viewers, then the offline ones with `last_live_at`; signed out, it
-asks the viewer to sign in.
+asks the viewer to sign in. The sidebar lists the same channels, live first, and
+shows the live channels from `GET /api/directory` when signed out.
 
 | Method and path | Result |
 |---|---|
