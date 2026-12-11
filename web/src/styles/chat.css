@@ -260,6 +260,8 @@
   font-size: 14px;
 }
 .chat-send {
+  /* The picker and the suggestions open upward from here, over the log. */
+  position: relative;
   display: flex;
   gap: 8px;
 }
@@ -273,6 +275,107 @@
   background: var(--board);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
+}
+.chat-picker-toggle {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  line-height: 0;
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.chat-picker-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.chat-picker-toggle[aria-expanded="true"] {
+  border-color: var(--mint);
+}
+/* Over the log, from the send box up, as wide as the box. */
+.chat-picker-panel {
+  position: absolute;
+  inset: auto 0 calc(100% + 6px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(340px, 55dvh);
+  padding: 8px;
+  background: var(--felt);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.chat-picker-search {
+  flex: none;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.chat-picker-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chat-picker-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--quiet);
+  background: var(--felt);
+}
+.chat-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 2px;
+}
+.chat-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.chat-pick:hover {
+  background: var(--board);
+}
+.chat-pick .chat-emote {
+  height: 26px;
+  max-width: 100%;
+}
+.chat-picker-note {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.chat-picker-note:empty {
+  display: none;
 }
 .chat-send :disabled {
   opacity: 0.6;

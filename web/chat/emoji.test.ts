@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emojiByShortcode, hasShortcode, subscribeEmoji } from "./emoji.ts";
+import { emojiByShortcode, emojiGroups, hasShortcode, subscribeEmoji } from "./emoji.ts";
 import { groups } from "./emoji-data.ts";
 
 test("subscribing fetches the catalogue and then tells the subscriber", async () => {
   assert.equal(emojiByShortcode(), undefined);
+  assert.equal(emojiGroups(), undefined);
   await new Promise<void>((resolve) => subscribeEmoji(resolve));
   const emoji = emojiByShortcode();
   assert.equal(emoji?.get("fire"), "🔥");
   assert.equal(emoji?.get("+1"), "👍");
   assert.equal(emoji?.get("face_with_tears_of_joy"), "😂");
+  assert.equal(emojiGroups()?.[0].name, "Smileys & Emotion");
 });
 
 test("every emoji has a name and a shortcode of its own", () => {

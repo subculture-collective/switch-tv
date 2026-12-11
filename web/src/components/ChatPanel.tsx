@@ -1,6 +1,13 @@
 // The chat panel: a stream's messages, each held until the picture reaches it, and a box to
 // send. Used on its own by the pop-out chat page and beside the video on the watch page.
-import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type FormEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { countChars, MAX_CHARS, roomRules, sendBlock } from "../../chat/composer.ts";
 import {
   loadDraft,
@@ -10,12 +17,14 @@ import {
   saveDraft,
   step,
 } from "../../chat/drafts.ts";
+import { insertAt, type Spacing } from "../../chat/insert.ts";
 import { ChatRoom, initialChat, type RoomRules } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
 import type { Held } from "../moderation.ts";
 import "../styles/chat.css";
 import { useEmotes } from "./ChatEmote.tsx";
 import { ChatLog } from "./ChatLog.tsx";
+import { ChatPicker } from "./ChatPicker.tsx";
 import { ReplyingTo, useReply } from "./ChatReply.tsx";
 
 interface Props {
@@ -49,6 +58,22 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
   const block = canSend ? sendBlock(rules, now) : null;
   const chars = countChars(text);
   const tooLong = chars > MAX_CHARS;
+  const caret = useRef<number | null>(null);
+  // Where the cursor goes once the box shows the text put into it.
+  useLayoutEffect(() => {
+    if (caret.current !== null) box.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+
+  /** Replaces the box's text from `start` to `end`; false if the result would be too long. */
+  function put(start: number, end: number, piece: string, spacing: Spacing): boolean {
+    const next = insertAt(text, start, end, piece, spacing);
+    if (!next) return false;
+    setText(next.text);
+    caret.current = next.caret;
+    recall.current = null;
+    return true;
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -127,6 +152,20 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
             recall.current = place.at;
             setText(place.text);
           }}
+        />
+        <ChatPicker
+          idPrefix={idPrefix}
+          emotes={emotes}
+          disabled={!canSend || Boolean(rules.banned)}
+          box={box}
+          insert={(piece, spacing) =>
+            put(
+              box.current?.selectionStart ?? text.length,
+              box.current?.selectionEnd ?? text.length,
+              piece,
+              spacing,
+            )
+          }
         />
         <button className="btn fill" type="submit" disabled={!canSend || Boolean(block) || tooLong}>
           Send
