@@ -143,6 +143,53 @@ test("names keep their colour across pages, and roles show as badges", async ({ 
   for (const page of [alice, moderator, guest]) await page.context().close();
 });
 
+test("a reply quotes its parent, and one to a deleted message is kept back", async ({
+  browser,
+}) => {
+  const run = unique();
+  const broadcast = `replies-${run}.hang`;
+  const channel = `chat:${broadcast}`;
+  const alice = await join(browser, broadcast, `alice_${run}`);
+  const bob = await join(browser, broadcast, `bob_${run}`);
+  const moderator = await join(browser, broadcast, `mod_${run}`, "moderator");
+
+  await type(alice, "who is here?");
+  await bob.getByRole("button", { name: `Reply to alice_${run}` }).click();
+  await expect(bob.locator(".chat-replying")).toContainText("who is here?");
+  await expect(bob.getByLabel("Message")).toBeFocused();
+  await type(bob, "me");
+  await expect(bob.locator(".chat-replying")).toHaveCount(0);
+
+  const guest = await watch(browser, broadcast);
+  const quote = guest.locator(".chat-quote");
+  await expect(quote).toHaveText(`↩ alice_${run}: who is here?`);
+  await expect(guest.getByRole("button", { name: /^Reply to/ })).toHaveCount(0);
+
+  // A click on the quote finds the parent and flashes it.
+  await quote.click();
+  const parent = guest.getByRole("listitem").first();
+  expect(await parent.evaluate((row) => row.getAnimations().length)).toBe(1);
+
+  // Deleting the parent empties the quote, live and after a reload.
+  await bob.getByRole("button", { name: `Reply to alice_${run}` }).click();
+  const id = await bob.getByRole("listitem").first().getAttribute("data-id");
+  await rpcAs(moderator, "chat:delete", { channel, id });
+  await expect(quote).toHaveText(`↩ alice_${run}: deleted`);
+  await type(bob, "too late");
+  await expect(bob.getByRole("alert")).toHaveText(
+    "Not sent: the message you are replying to is gone",
+  );
+  await expect(bob.getByLabel("Message")).toHaveValue("too late");
+  await expect(bob.locator(".chat-replying")).toBeVisible();
+  await bob.getByRole("button", { name: "Cancel reply" }).click();
+  await bob.getByRole("button", { name: "Send" }).click();
+  await expect(guest.getByRole("listitem")).toHaveText([/: me$/, /: too late$/]);
+  await guest.reload();
+  await expect(quote).toHaveText(`↩ alice_${run}: deleted`);
+
+  for (const page of [alice, bob, moderator, guest]) await page.context().close();
+});
+
 test("the send box says why a message cannot go out, and keeps it", async ({ browser }) => {
   const run = unique();
   const broadcast = `rules-${run}.hang`;

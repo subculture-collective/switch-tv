@@ -3,6 +3,7 @@
 // `node --test`. See README.md.
 
 import type { Identity } from "./identity.ts";
+import type { Reply } from "./replies.ts";
 import type { ChatLine } from "./room.ts";
 
 export interface ReplayMessage extends Identity {
@@ -11,6 +12,7 @@ export interface ReplayMessage extends Identity {
   text: string;
   /** When the chat service received the message, in Unix milliseconds. */
   received_at_ms: number;
+  reply?: Reply;
 }
 
 interface Page {
@@ -72,5 +74,8 @@ export function replayLine(message: ReplayMessage): ChatLine {
     badges: message.badges,
     receivedAtMs: message.received_at_ms,
     pending: false,
+    reply: message.reply,
+    // A replay is read as a guest.
+    repliesToViewer: false,
   };
 }

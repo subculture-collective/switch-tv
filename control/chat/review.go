@@ -258,6 +258,10 @@ func (s *Service) decide(ctx context.Context, stream string, args moderation, do
 	msg.Pending = false
 	msg.complete()
 	if done.Type == "approve" {
+		// The message it answers may have been deleted while it waited.
+		if err := s.unquoteDeleted(ctx, stream, []Message{msg}); err != nil {
+			return err
+		}
 		if err := s.fanOut(ctx, stream, msg); err != nil {
 			return err
 		}

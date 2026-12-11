@@ -33,6 +33,8 @@ type rpcRequest struct {
 	Data   struct {
 		moderation
 		Text string `json:"text"`
+		// ReplyTo is the message chat:send answers.
+		ReplyTo string `json:"reply_to"`
 		// FromMS, ToMS and After ask chat:replay for a stretch of time.
 		FromMS int64  `json:"from_ms"`
 		ToMS   int64  `json:"to_ms"`
@@ -101,7 +103,7 @@ func (s *Service) rpc(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch req.Method {
 	case "chat:send":
-		data, err = s.send(r.Context(), req.Data.Channel, from, req.Data.Text, receivedAt)
+		data, err = s.send(r.Context(), req.Data.Channel, from, req.Data.Text, req.Data.ReplyTo, receivedAt)
 	case "chat:history":
 		data, err = s.recent(r.Context(), req.Data.Channel, from)
 	case "chat:replay":
