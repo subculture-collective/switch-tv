@@ -271,24 +271,8 @@ latency, tier, rung and errors. It needs no session, in `control/qoe`:
 
 Each event is a row in `qoe_events`: the receive time, the viewer's own time
 (`sent_at`), the session, broadcast, type and tier, and the fields of its type.
-The [per-stream dashboard](../deploy/monitoring/README.md#switch-tv-qoe-per-stream)
-reads them; [Retention and storage](#retention-and-storage) says for how long. The
-exact p95 latency of a run, per tier:
-
-```sql
-SELECT tier, count(*), percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) AS p95_ms
-FROM qoe_events
-WHERE type = 'latency' AND received_at > now() - interval '1 hour'
-GROUP BY tier;
-```
-
-And why players fell back:
-
-```sql
-SELECT reason, count(DISTINCT session) FROM qoe_events
-WHERE type = 'tier' AND tier = 'fallback' AND received_at > now() - interval '1 hour'
-GROUP BY reason;
-```
+`controld qoe-report` ([below](#qoe-report)) sums them up for a window;
+[Retention and storage](#retention-and-storage) says how long they are kept.
 
 With `METRICS_ADDR` set, controld serves these at `/metrics`, for the dashboard
 in [deploy/monitoring](../deploy/monitoring/README.md). Their labels are tier,
@@ -308,6 +292,29 @@ so they are in Postgres only.
 |---|---|---|
 | `POST /api/qoe` | `session` (32 hex digits), `broadcast`, `events` | 204; 400, 413, 415 or 429 |
 
+### QoE report
+
+`controld qoe-report` prints what players measured, from `qoe_events`, as plain
+text: the tier each viewer ended on and why viewers fell back to LL-HLS, then
+startup, latency and rebuffering per broadcast and tier. It reads the same
+`DATABASE_URL` as the server and, like the other commands, runs the migrations first.
+
+| Flag | Meaning | Default |
+|---|---|---|
+| `-since` | The window, up to `-to` | `1h` |
+| `-from`, `-to` | The window's start and end, RFC 3339 such as `2026-12-11T19:00:00Z` | `-to` now |
+| `-broadcast` | One broadcast, such as `alice.hang` | all |
+| `-every` | Add a table over time, a row per tier for each interval this long, such as `10m` | none |
+
+A viewer is a player session. A latency reading stands for 5 s of playing, so the
+rebuffer ratio is the time spent rebuffering over that time plus the rebuffering.
+On Kvant, for the last two hours in 10-minute steps:
+
+```sh
+sudo -u switchtv env DATABASE_URL='postgres://switchtv@/switchtv?host=/run/postgresql' \
+  /usr/local/lib/switch-tv/bin/controld qoe-report -since 2h -every 10m
+```
+
 ### Retention and storage
 
 Rows older than `QOE_RETENTION` (14 days by default) are deleted every hour. A
@@ -324,8 +331,9 @@ Size grows with the average number of concurrent viewers and with the days kept:
 1,000 viewers around the clock would hold about 40 GB. This leaves out the
 write-ahead log and backups. Postgres reuses the space of deleted rows but does
 not give it back to the disk, so a shorter retention does not shrink the files by
-itself. Each of the dashboard's queries took at most 0.1 s over the last hour of
-that day and 1.9 s over all of it. The metrics above are kept for as long as
+itself. Each of the Grafana dashboard's queries, which the
+[report](#qoe-report) now runs, took at most 0.1 s over the last hour of that
+day and 1.9 s over all of it. The metrics above are kept for as long as
 Prometheus keeps them, whatever `QOE_RETENTION` is.
 
 ## Relay sessions

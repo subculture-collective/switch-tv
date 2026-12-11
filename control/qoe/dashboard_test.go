@@ -78,47 +78,7 @@ func TestDashboardQueries(t *testing.T) {
 		t.Fatal(err)
 	}
 	pool := testPool(t)
-	db := NewDB(pool)
-	ms := func(n int64) *int64 { return &n }
-	tier := func(tier, reason string) Event { return Event{Type: "tier", Tier: tier, Reason: reason} }
-	timed := func(kind, tier string, n int64) Event { return Event{Type: kind, Tier: tier, Ms: ms(n)} }
-	fatal := true
-	// Five players: one stays on MoQ, one times out to LL-HLS, one cannot play
-	// MoQ, one stalls, falls back and returns, and one takes a front-row seat.
-	for i, player := range []struct {
-		broadcast string
-		events    []Event
-	}{
-		{"a.hang", []Event{
-			tier("live", "start"), timed("startup", "live", 800),
-			timed("latency", "live", 300), timed("latency", "live", 400),
-		}},
-		{"a.hang", []Event{
-			tier("live", "start"), tier("fallback", "timeout"),
-			timed("startup", "fallback", 2000), timed("latency", "fallback", 3000),
-		}},
-		{"b.hang", []Event{
-			tier("fallback", "unsupported"), timed("startup", "fallback", 1000),
-			timed("latency", "fallback", 2000), timed("rebuffer", "fallback", 5000),
-			{Type: "error", Tier: "fallback", Code: "connection", Fatal: &fatal},
-		}},
-		{"b.hang", []Event{
-			tier("live", "start"), timed("rebuffer", "live", 2000),
-			tier("fallback", "stalls"), tier("live", "retry"),
-		}},
-		{"a.hang", []Event{
-			tier("live", "start"), timed("startup", "live", 600),
-			tier("stage", "seat"), timed("latency", "stage", 200),
-		}},
-	} {
-		for j := range player.events {
-			player.events[j].T = time.Now().UnixMilli() + int64(j)
-		}
-		batch := Batch{Session: fmt.Sprintf("%032d", i), Broadcast: player.broadcast, Events: player.events}
-		if err := db.Save(context.Background(), batch); err != nil {
-			t.Fatal(err)
-		}
-	}
+	savePlayers(t, NewDB(pool))
 
 	var all string
 	for _, v := range d.Templating.List {
