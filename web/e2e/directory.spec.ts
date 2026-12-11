@@ -443,3 +443,80 @@ test("signed out, the following page asks to sign in, and the top bar links to i
   await expect(page.getByRole("link", { name: "Log in or sign up" })).toBeVisible();
   await expect(page.getByRole("list", { name: /Followed channels/ })).toHaveCount(0);
 });
+
+// The bell (#244): one notification for each live session of a followed channel.
+const sessionOne = "2026-12-08T10:00:00Z";
+const alice = followed("Alice", {
+  live: true,
+  viewers: 3,
+  category: "Chess",
+  started_at: sessionOne,
+});
+const bob = followed("Bob", { live: true, viewers: 1, started_at: "2026-12-08T09:00:00Z" });
+
+test("the bell counts unread live sessions, and opening one goes to the watch page and reads it", async ({
+  page,
+}) => {
+  await answer(page, 0);
+  const follows = await signedInFollows(page, [alice, bob, followed("Cleo")]);
+  await page.goto("/directory.html");
+  const bell = page.getByRole("button", { name: "Notifications, 2 unread" });
+  await expect(bell).toBeVisible();
+  await bell.click();
+  const menu = page.getByRole("menu", { name: "Notifications" });
+  // The newest session first; the offline channel is not in it.
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    /Alice is live.*Chess · 3 viewers/,
+    /Bob is live/,
+    "Mark all as read",
+  ]);
+  await expect(menu).not.toContainText("Cleo");
+
+  await menu.getByRole("menuitem", { name: /Alice is live/ }).click();
+  await expect(page).toHaveURL("/?broadcast=alice.hang");
+  await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
+
+  // The same session stays read after a reload; a new session of the channel is unread again.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
+  follows.list = [
+    followed("Alice", { live: true, viewers: 2, started_at: "2026-12-08T20:00:00Z" }),
+    bob,
+  ];
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Notifications, 2 unread" })).toBeVisible();
+});
+
+test("Mark all as read clears the count, and Escape closes the menu", async ({ page }) => {
+  await answer(page, 0);
+  await signedInFollows(page, [alice, bob]);
+  await page.goto("/directory.html");
+  const bell = page.getByRole("button", { name: "Notifications, 2 unread" });
+  await bell.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Mark all as read" }).click();
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Alice is live/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeFocused();
+});
+
+test("the bell is for signed-in viewers only, and fits a phone", async ({ page }) => {
+  await answer(page, 0);
+  await page.goto("/directory.html");
+  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Notifications/ })).toHaveCount(0);
+
+  await signedInFollows(page, [alice, bob]);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.reload();
+  await page.getByRole("button", { name: "Notifications, 2 unread" }).click();
+  const box = await page.getByRole("menu", { name: "Notifications" }).boundingBox();
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

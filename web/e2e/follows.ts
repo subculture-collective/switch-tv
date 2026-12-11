@@ -47,6 +47,9 @@ export interface Follows {
 /** Answers the follow endpoints as a signed-in viewer's. */
 export async function signedInFollows(page: Page, list: FollowedChannel[]): Promise<Follows> {
   const follows: Follows = { list, calls: [] };
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ json: { email: "viewer@example.com", name: "Viewer", role: "viewer" } }),
+  );
   await page.route("**/api/follows", (route) =>
     route.fulfill({ json: { channels: follows.list } }),
   );
