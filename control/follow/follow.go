@@ -3,15 +3,18 @@
 package follow
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"math"
+	"mime"
 	"net/http"
 	"regexp"
 	"slices"
@@ -78,6 +81,8 @@ type Channel struct {
 	// LastLiveAt is when the newest recording known of an offline channel began;
 	// nil when it is live or none is known. See lastLive.
 	LastLiveAt *time.Time `json:"last_live_at"`
+	// Notify is whether the viewer wants the bell to announce this channel going live.
+	Notify bool `json:"notify"`
 	channel.Stream
 }
 
@@ -169,16 +174,45 @@ func (h *Handler) follow(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	if err := h.add(r.Context(), u.ID, r.PathValue("channel")); err != nil {
+	notify, err := notifyOf(w, r)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.add(r.Context(), u.ID, r.PathValue("channel"), notify); err != nil {
 		h.fail(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// notifyOf reads the optional body {"notify": bool}; nil when there is none or it leaves notify out.
+func notifyOf(w http.ResponseWriter, r *http.Request) (*bool, error) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+	if err != nil {
+		return nil, &httpError{http.StatusBadRequest, "the request body is too large or unreadable"}
+	}
+	if len(body) == 0 {
+		return nil, nil
+	}
+	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType != "application/json" {
+		return nil, &httpError{http.StatusUnsupportedMediaType, "send application/json"}
+	}
+	var in struct {
+		Notify *bool `json:"notify"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&in); err != nil {
+		return nil, &httpError{http.StatusBadRequest, `the body is {"notify": true or false}`}
+	}
+	return in.Notify, nil
+}
+
 // add makes follower follow the channel of the streamer or admin whose display
-// name is name in lower case. A follow that exists is left as it is.
-func (h *Handler) add(ctx context.Context, follower, name string) error {
+// name is name in lower case. A follow that exists is left as it is, except that a notify that is
+// not nil sets it, whether the follow is new or not; a new follow with none notifies.
+func (h *Handler) add(ctx context.Context, follower, name string, notify *bool) error {
 	noChannel := &httpError{http.StatusNotFound, "no such channel"}
 	if !channelPattern.MatchString(name) {
 		return noChannel
@@ -206,13 +240,21 @@ func (h *Handler) add(ctx context.Context, follower, name string) error {
 	err = tx.QueryRow(ctx,
 		"SELECT count(*), coalesce(bool_or(channel_id = $2), false) FROM follows WHERE follower_id = $1",
 		follower, id).Scan(&count, &followed)
-	if err != nil || followed {
+	if err != nil {
 		return err
+	}
+	if followed {
+		if notify != nil {
+			if _, err := tx.Exec(ctx, "UPDATE follows SET notify = $3 WHERE follower_id = $1 AND channel_id = $2", follower, id, *notify); err != nil {
+				return err
+			}
+		}
+		return tx.Commit(ctx)
 	}
 	if count >= MaxFollows {
 		return &httpError{http.StatusConflict, fmt.Sprintf("you can follow at most %d channels", MaxFollows)}
 	}
-	if _, err := tx.Exec(ctx, "INSERT INTO follows (follower_id, channel_id) VALUES ($1, $2)", follower, id); err != nil {
+	if _, err := tx.Exec(ctx, "INSERT INTO follows (follower_id, channel_id, notify) VALUES ($1, $2, coalesce($3, true))", follower, id, notify); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -240,7 +282,7 @@ func (h *Handler) unfollow(w http.ResponseWriter, r *http.Request) {
 // when they began, and have a row there once a list or a play saw them, which
 // the watch page does for a live stream. Reading the bucket instead would cost
 // a request per channel.
-const lastLive = `SELECT u.name,
+const lastLive = `SELECT u.name, f.notify,
 		(SELECT max(s.recording) FROM recording_stats s WHERE s.broadcast = lower(u.name) || '.hang')
 	FROM follows f JOIN users u ON u.id = f.channel_id
 	WHERE f.follower_id = $1 AND u.role IN ('streamer', 'admin')`
@@ -269,12 +311,13 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	channels := []Channel{}
 	for rows.Next() {
 		var name string
+		var notify bool
 		var recording *string
-		if err := rows.Scan(&name, &recording); err != nil {
+		if err := rows.Scan(&name, &notify, &recording); err != nil {
 			h.fail(w, err)
 			return
 		}
-		c := Channel{Name: name, Broadcast: auth.Broadcast(name), Stream: channel.Stream{Tags: []string{}}}
+		c := Channel{Name: name, Broadcast: auth.Broadcast(name), Notify: notify, Stream: channel.Stream{Tags: []string{}}}
 		if now, ok := liveNow[c.Broadcast]; ok {
 			c.Live, c.Viewers, c.StartedAt, c.Stream = true, now.Viewers, &now.StartedAt, now.Stream
 		} else if recording != nil {

@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -159,6 +160,95 @@ func TestFollowAndUnfollowAreIdempotent(t *testing.T) {
 	ft.change("DELETE", "viewer_5", "nobody", http.StatusNoContent)
 	if got := names(ft.list("viewer_5")); got != "[]" {
 		t.Fatalf("after unfollowing: %s", got)
+	}
+}
+
+// put follows with a JSON body and returns the status.
+func (ft *followTest) put(user, name, body string, header ...string) int {
+	ft.t.Helper()
+	req := httptest.NewRequest("PUT", "/api/channels/"+name+"/follow", strings.NewReader(body))
+	req.Header.Set("X-Test-User", ft.users[user])
+	req.Header.Set("Content-Type", "application/json")
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
+	w := httptest.NewRecorder()
+	ft.mux.ServeHTTP(w, req)
+	return w.Code
+}
+
+func notifies(channels []Channel) string {
+	var got []string
+	for _, c := range channels {
+		got = append(got, fmt.Sprintf("%s=%t", c.Name, c.Notify))
+	}
+	return fmt.Sprint(got)
+}
+
+func TestNotifyIsPerChannelAndKept(t *testing.T) {
+	ft := newFollowTest(t)
+	// A follow with no body notifies, and following again leaves the choice alone.
+	ft.change("PUT", "viewer_5", "alice_1", http.StatusNoContent)
+	if got := notifies(ft.list("viewer_5")); got != "[Alice_1=true]" {
+		t.Fatalf("default: %s", got)
+	}
+	if code := ft.put("viewer_5", "alice_1", `{"notify": false}`); code != http.StatusNoContent {
+		t.Fatalf("turn off: %d", code)
+	}
+	ft.change("PUT", "viewer_5", "alice_1", http.StatusNoContent)
+	if got := notifies(ft.list("viewer_5")); got != "[Alice_1=false]" {
+		t.Fatalf("off, then follow again: %s", got)
+	}
+	// A new follow can start with it off, and the choices are per channel and per viewer.
+	if code := ft.put("viewer_5", "bob_2", `{"notify": false}`); code != http.StatusNoContent {
+		t.Fatalf("follow with notify off: %d", code)
+	}
+	ft.change("PUT", "other_6", "alice_1", http.StatusNoContent)
+	if got := notifies(ft.list("viewer_5")); got != "[Alice_1=false bob_2=false]" {
+		t.Fatalf("two channels: %s", got)
+	}
+	if got := notifies(ft.list("other_6")); got != "[Alice_1=true]" {
+		t.Fatalf("another viewer: %s", got)
+	}
+	if code := ft.put("viewer_5", "bob_2", `{"notify": true}`); code != http.StatusNoContent {
+		t.Fatalf("turn on: %d", code)
+	}
+	if got := notifies(ft.list("viewer_5")); got != "[Alice_1=false bob_2=true]" {
+		t.Fatalf("on again: %s", got)
+	}
+	// Unfollowing forgets it: a new follow notifies.
+	ft.change("DELETE", "viewer_5", "alice_1", http.StatusNoContent)
+	ft.change("PUT", "viewer_5", "alice_1", http.StatusNoContent)
+	if got := notifies(ft.list("viewer_5")); got != "[Alice_1=true bob_2=true]" {
+		t.Fatalf("after unfollowing: %s", got)
+	}
+}
+
+func TestNotifyBodyIsChecked(t *testing.T) {
+	ft := newFollowTest(t)
+	for body, want := range map[string]int{
+		`{}`:                       http.StatusNoContent,
+		`{"notify": null}`:         http.StatusNoContent,
+		`{"notify": "no"}`:         http.StatusBadRequest,
+		`{"notify": true, "x": 1}`: http.StatusBadRequest,
+		`not json`:                 http.StatusBadRequest,
+		`{"notify": false}` + strings.Repeat(" ", 2000): http.StatusBadRequest,
+	} {
+		if code := ft.put("viewer_5", "alice_1", body); code != want {
+			t.Errorf("body %.30q: %d, want %d", body, code, want)
+		}
+	}
+	// A body that is not marked as JSON, such as a form, is refused.
+	if code := ft.put("viewer_5", "alice_1", `{"notify": false}`, "Content-Type", "text/plain"); code != http.StatusUnsupportedMediaType {
+		t.Errorf("text/plain: %d", code)
+	}
+	// A refused body changes nothing.
+	if got := notifies(ft.list("viewer_5")); got != "[Alice_1=true]" {
+		t.Errorf("after refusals: %s", got)
+	}
+	// An unknown channel is still 404, with a body.
+	if code := ft.put("viewer_5", "nobody", `{"notify": false}`); code != http.StatusNotFound {
+		t.Errorf("no channel: %d", code)
 	}
 }
 

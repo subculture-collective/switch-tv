@@ -1,8 +1,16 @@
 /* The Follow button and its menu, the notice with Undo, and the following page's offline rows. */
+.follow-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+}
 .follow-menu {
   position: relative;
   display: inline-block;
-  align-self: flex-start;
+}
+.follow-bell {
+  padding: 0 10px;
 }
 .follow-menu .account-menu {
   left: 0;

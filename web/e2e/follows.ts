@@ -13,6 +13,7 @@ export interface FollowedChannel {
   tags: string[];
   language: string;
   mature: boolean;
+  notify: boolean;
 }
 
 /** A followed channel; live when it has viewers. */
@@ -29,6 +30,7 @@ export function followed(name: string, rest: Partial<FollowedChannel> = {}): Fol
     tags: [],
     language: "",
     mature: false,
+    notify: true,
     ...rest,
   };
 }
@@ -36,7 +38,7 @@ export function followed(name: string, rest: Partial<FollowedChannel> = {}): Fol
 export interface Follows {
   /** What GET /api/follows answers; PUT and DELETE change it. */
   list: FollowedChannel[];
-  /** Each change received, such as "PUT alice". */
+  /** Each change received, such as "PUT alice" or `PUT alice {"notify":false}`. */
   calls: string[];
   /** Set to make PUT and DELETE wait for it, then answer. */
   hold?: Promise<void>;
@@ -56,7 +58,8 @@ export async function signedInFollows(page: Page, list: FollowedChannel[]): Prom
   await page.route("**/api/channels/*/follow", async (route) => {
     const request = route.request();
     const channel = new URL(request.url()).pathname.split("/")[3] ?? "";
-    follows.calls.push(`${request.method()} ${channel}`);
+    const body = request.postDataJSON() as { notify?: boolean } | null;
+    follows.calls.push(`${request.method()} ${channel}${body ? ` ${JSON.stringify(body)}` : ""}`);
     await follows.hold;
     if (follows.refuse && request.method() === "PUT") {
       await route.fulfill({
@@ -65,10 +68,16 @@ export async function signedInFollows(page: Page, list: FollowedChannel[]): Prom
       });
       return;
     }
-    follows.list =
-      request.method() === "PUT"
-        ? [...follows.list, followed(channel)]
-        : follows.list.filter((c) => c.broadcast !== `${channel}.hang`);
+    const broadcast = `${channel}.hang`;
+    if (request.method() === "DELETE") {
+      follows.list = follows.list.filter((c) => c.broadcast !== broadcast);
+    } else if (follows.list.some((c) => c.broadcast === broadcast)) {
+      follows.list = follows.list.map((c) =>
+        c.broadcast === broadcast && body?.notify !== undefined ? { ...c, notify: body.notify } : c,
+      );
+    } else {
+      follows.list = [...follows.list, followed(channel, { notify: body?.notify ?? true })];
+    }
     await route.fulfill({ status: 204 });
   });
   return follows;

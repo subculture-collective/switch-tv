@@ -13,6 +13,7 @@ const bob = followedOf({
 interface Call {
   method: string;
   url: string;
+  body?: string;
 }
 
 /** A control plane that follows `list`, and refuses the paths in `refuse`, with a status. */
@@ -30,9 +31,9 @@ function setup(
   const left: string[] = [];
   let now = 1_000_000;
   const deps: Deps = {
-    fetch: (async (url: string, init?: { method?: string }) => {
+    fetch: (async (url: string, init?: { method?: string; body?: string }) => {
       const method = init?.method ?? "GET";
-      calls.push({ method, url });
+      calls.push({ method, url, body: init?.body });
       const json = (status: number, body: unknown = {}) =>
         new Response(status === 204 ? null : JSON.stringify(body), { status });
       if (options.signedIn === false) return json(401, { error: "sign in first" });
@@ -235,4 +236,36 @@ test("following a channel that is live counts as having seen it", async () => {
   await store.refresh();
   await store.follow(live);
   assert.deepEqual(store.getState().read, ["bob.hang|2026-12-08T10:00:00Z"]);
+});
+
+test("notifications are chosen at once, sent with the choice, and put back if refused", async () => {
+  const { store, calls } = setup({ list: [alice] });
+  await store.refresh();
+  const done = store.setNotify("alice.hang", false);
+  assert.equal(store.getState().channels[0]?.notify, false);
+  await done;
+  const put = calls.find((c) => c.method === "PUT");
+  assert.equal(put?.url, "/api/channels/alice/follow");
+  assert.equal(put?.body, '{"notify":false}');
+
+  const refused = setup({ list: [alice], refuse: { "PUT /api/channels/alice/follow": 429 } });
+  await refused.store.refresh();
+  await refused.store.setNotify("alice.hang", false);
+  assert.equal(refused.store.getState().channels[0]?.notify, true);
+  assert.match(refused.store.getState().message, /Could not change notifications for Alice/);
+});
+
+test("Undo brings back a silenced channel silenced, and an ordinary one without a body", async () => {
+  const silenced = { ...alice, notify: false };
+  const first = setup({ list: [silenced] });
+  await first.store.refresh();
+  await first.store.unfollow("alice.hang");
+  await first.store.undo();
+  assert.equal(first.calls.filter((c) => c.method === "PUT").at(-1)?.body, '{"notify":false}');
+
+  const second = setup({ list: [alice] });
+  await second.store.refresh();
+  await second.store.unfollow("alice.hang");
+  await second.store.undo();
+  assert.equal(second.calls.filter((c) => c.method === "PUT").at(-1)?.body, undefined);
 });

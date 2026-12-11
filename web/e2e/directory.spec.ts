@@ -402,3 +402,45 @@ test("the bell is for signed-in viewers only, and fits a phone", async ({ page }
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+// Notifications per channel (#253).
+test("a channel with notifications off has no bell entry, and the choice goes to the server", async ({
+  page,
+}) => {
+  await answer(page, 1);
+  const follows = await signedInFollows(page, [
+    followed("Chan00", { live: true, viewers: 1, started_at: sessionOne }),
+    followed("Bob", { live: true, viewers: 2, started_at: "2026-12-08T09:00:00Z", notify: false }),
+  ]);
+  await page.goto("/directory.html");
+  // Bob is live but silenced: one notification, not two.
+  await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
+
+  const choice = page.getByRole("button", { name: "Notifications for Chan00: all" });
+  await choice.click();
+  await expect(page.getByRole("menuitemradio", { name: "All notifications" })).toBeChecked();
+  await page.getByRole("menuitemradio", { name: "Off" }).click();
+  await expect(page.getByRole("button", { name: "Notifications for Chan00: off" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
+  await expect.poll(() => follows.calls).toEqual(['PUT chan00 {"notify":false}']);
+
+  // Turning it on again brings the entry back.
+  await page.getByRole("button", { name: "Notifications for Chan00: off" }).click();
+  await page.getByRole("menuitemradio", { name: "All notifications" }).click();
+  await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
+});
+
+test("a notification setting the server refuses is put back with a message", async ({ page }) => {
+  await answer(page, 1);
+  const follows = await signedInFollows(page, [
+    followed("Chan00", { live: true, viewers: 1, started_at: sessionOne }),
+  ]);
+  follows.refuse = { status: 429, error: "too many changes; wait 2 s" };
+  await page.goto("/directory.html");
+  await page.getByRole("button", { name: "Notifications for Chan00: all" }).click();
+  await page.getByRole("menuitemradio", { name: "Off" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not change notifications for Chan00: too many changes; wait 2 s",
+  );
+  await expect(page.getByRole("button", { name: "Notifications for Chan00: all" })).toBeVisible();
+});

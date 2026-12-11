@@ -675,14 +675,16 @@ was opened is not listed.
 | Method and path | Result |
 |---|---|
 | `GET /api/follows` | 200 `channels`, the viewer's followed channels; 401 |
-| `PUT /api/channels/{channel}/follow` | 204, also when already followed; 401, 403 from another site, 404 for a channel that does not exist, 409 at the limit, 429 |
+| `PUT /api/channels/{channel}/follow` | optional body `{"notify": true or false}`; 204, also when already followed; 400 for another body, 401, 403 from another site, 404 for a channel that does not exist, 409 at the limit, 415 for a body that is not JSON, 429 |
 | `DELETE /api/channels/{channel}/follow` | 204, also when not followed; 401, 403 from another site, 429 |
 
-`{channel}` is as for [emotes](#emotes): `alice` for `alice.hang`. Neither change
-takes a body.
+`{channel}` is as for [emotes](#emotes): `alice` for `alice.hang`. Unfollowing
+takes no body. Following takes none to follow with notifications on; `{"notify": false}`
+follows with them off, and sets `notify` on a follow that exists (so `PUT` is also how
+the viewer chooses). A `PUT` with no `notify` leaves a follow's choice as it is.
 
 Each of `channels` has `name`, `broadcast`, `live`, `viewers`, `started_at`,
-`last_live_at` and the stream's `title`, `category`, `tags`, `language` and
+`last_live_at`, `notify` and the stream's `title`, `category`, `tags`, `language` and
 `mature`. Live channels come first, the most watched first, then offline ones,
 the most recently live first. The list is the whole of it, so a page learns which
 of many channels the viewer follows from this one request.
@@ -697,6 +699,10 @@ of many channels the viewer follows from this one request.
   [Past broadcasts](#past-broadcasts)). So it is null for a channel with no
   recorder, and can be older than the last stream if nobody has watched or listed
   that one.
+- **`notify`** is the viewer's choice, per channel, whether the bell announces
+  this channel going live: on for a new follow, kept until unfollowed. The web app
+  leaves a channel with `notify` off out of the bell altogether. There is no
+  "personalized only" choice (#229).
 - **Limits:** 500 follows per account; 30 follows or unfollows at once, then one
   every 2 s, per user, in memory.
 - A follow is deleted with either account. A channel that loses the streamer or

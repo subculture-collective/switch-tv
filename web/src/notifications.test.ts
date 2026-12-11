@@ -21,6 +21,14 @@ test("each live session of a followed channel is one notification, the newest fi
   assert.equal(list[0]?.key, "new.hang|2026-12-08T11:00:00Z");
 });
 
+test("a channel with notifications off has no notification", () => {
+  const silenced = { ...live("Quiet", "2026-12-08T10:00:00Z"), notify: false };
+  assert.deepEqual(
+    notificationsOf([silenced, live("Loud", "2026-12-08T10:00:00Z")]).map((n) => n.channel.name),
+    ["Loud"],
+  );
+});
+
 test("unread are those not marked read, and a new session of the same channel is unread", () => {
   const first = live("Alice", "2026-12-08T10:00:00Z");
   const read = [sessionKey(first)];

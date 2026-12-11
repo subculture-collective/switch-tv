@@ -76,10 +76,21 @@ export function createFollowStore(deps: Deps) {
     set({ channels: to(state.channels) });
   };
 
-  async function send(method: "PUT" | "DELETE", broadcast: string): Promise<void> {
+  /** PUT follows, or sets `notify` when given; DELETE unfollows. */
+  async function send(
+    method: "PUT" | "DELETE",
+    broadcast: string,
+    notify?: boolean,
+  ): Promise<void> {
     const channel = broadcast.replace(/\.hang$/, "");
     const response = await deps.fetch(`/api/channels/${encodeURIComponent(channel)}/follow`, {
       method,
+      ...(notify === undefined
+        ? {}
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ notify }),
+          }),
     });
     if (response.ok) return;
     if (response.status === 401) set({ status: "signedOut", channels: [] });
@@ -208,7 +219,8 @@ export function createFollowStore(deps: Deps) {
     set({ message: "", undo: undefined });
     return run(async () => {
       try {
-        await send("PUT", entry.broadcast);
+        // Undo brings back a channel the viewer had silenced as it was.
+        await send("PUT", entry.broadcast, entry.notify ? undefined : false);
       } catch (error) {
         change((channels) => withoutFollow(channels, entry.broadcast));
         set({ message: `Could not follow ${entry.name}: ${reasonOf(error)}` });
@@ -232,6 +244,26 @@ export function createFollowStore(deps: Deps) {
     });
   }
 
+  /** Chooses whether the bell announces the channel: at once, and back with a message if refused. */
+  function setNotify(broadcast: string, notify: boolean): Promise<void> {
+    const entry = state.channels.find((channel) => channel.broadcast === broadcast);
+    if (state.status !== "ready" || !entry || entry.notify === notify) return Promise.resolve();
+    const to = (value: boolean) => (channels: Followed[]) =>
+      channels.map((channel) =>
+        channel.broadcast === broadcast ? { ...channel, notify: value } : channel,
+      );
+    change(to(notify));
+    set({ message: "" });
+    return run(async () => {
+      try {
+        await send("PUT", broadcast, notify);
+      } catch (error) {
+        change(to(entry.notify));
+        set({ message: `Could not change notifications for ${entry.name}: ${reasonOf(error)}` });
+      }
+    });
+  }
+
   /** Follows the channel just unfollowed, if Undo has not run out. */
   function undo(): Promise<void> {
     const last = state.undo;
@@ -248,6 +280,7 @@ export function createFollowStore(deps: Deps) {
     follow,
     unfollow,
     undo,
+    setNotify,
     markRead,
     pendingPath,
     /** Clears the message and Undo, which have been seen. */

@@ -56,7 +56,8 @@ test("shows LIVE and the viewer count while the channel is live", async ({ page 
     "/?broadcast=alice.hang",
   );
   await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Notifications/ })).toBeDisabled();
+  // The notifications bell appears beside Following, for a channel the viewer follows.
+  await expect(page.getByRole("button", { name: /Notifications/ })).toHaveCount(0);
 });
 
 test("shows Offline when the channel is not live", async ({ page }) => {
@@ -378,6 +379,17 @@ test("Follow signs a visitor in first and follows after, and the follow stays", 
   await expect(page.getByRole("button", { name: `Following ${channel}` })).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Sidebar" }).getByRole("link", { name: channel }),
+  ).toBeVisible();
+
+  // The bell beside it chooses notifications for this channel, and the choice is kept.
+  await page.getByRole("button", { name: `Notifications for ${channel}: all` }).click();
+  await page.getByRole("menuitemradio", { name: "Off" }).click();
+  await expect(
+    page.getByRole("button", { name: `Notifications for ${channel}: off` }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: `Notifications for ${channel}: off` }),
   ).toBeVisible();
 
   // Unfollowing sticks too.
