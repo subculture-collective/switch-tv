@@ -188,6 +188,16 @@ test("a message that mentions the viewer is highlighted for them alone", async (
   for (const page of [alice, bob, guest]) await page.context().close();
 });
 
+test("shortcodes show as emoji, and unknown ones as text", async ({ browser }) => {
+  const run = unique();
+  const page = await join(browser, `emoji-${run}.hang`, `emoji_${run}`);
+
+  await type(page, "so :fire: and :no_such_emoji:");
+  await expect(page.getByRole("listitem")).toHaveText([/: so 🔥 and :no_such_emoji:$/]);
+
+  await page.context().close();
+});
+
 test("a draft survives a reload, and Up recalls sent messages", async ({ browser }) => {
   const run = unique();
   const broadcast = `drafts-${run}.hang`;
