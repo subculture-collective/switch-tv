@@ -84,6 +84,49 @@ async function type(page: Page, text: string): Promise<void> {
   await page.getByRole("button", { name: "Send" }).click();
 }
 
+/**
+ * Replies, in a channel whose log has two messages: the quote, a click on it, and the parent's
+ * deletion.
+ */
+async function checkReplies(
+  broadcast: string,
+  { alice, bob, moderator, guest }: Record<"alice" | "bob" | "moderator" | "guest", Page>,
+  parentName: string,
+): Promise<void> {
+  const items = guest.getByRole("listitem");
+  const answer = bob.getByRole("button", { name: `Reply to ${parentName}` });
+  await type(alice, "who is here?");
+  await answer.click();
+  await expect(bob.locator(".chat-replying")).toContainText("who is here?");
+  await expect(bob.getByLabel("Message")).toBeFocused();
+  await type(bob, "me");
+  await expect(bob.locator(".chat-replying")).toHaveCount(0);
+  const quote = guest.locator(".chat-quote");
+  await expect(quote).toHaveText(`↩ ${parentName}: who is here?`);
+  await expect(guest.getByRole("button", { name: /^Reply to/ })).toHaveCount(0);
+
+  // A click on the quote finds the parent and flashes it.
+  await quote.click();
+  expect(await items.nth(2).evaluate((row) => row.getAnimations().length)).toBe(1);
+
+  // Deleting the parent empties the quote, live and after a reload, and keeps a reply back.
+  await answer.click();
+  const id = await items.nth(2).getAttribute("data-id");
+  await rpcAs(moderator, "chat:delete", { channel: `chat:${broadcast}`, id });
+  await expect(quote).toHaveText(`↩ ${parentName}: deleted`);
+  await type(bob, "too late");
+  await expect(bob.getByRole("alert")).toHaveText(
+    "Not sent: the message you are replying to is gone",
+  );
+  await expect(bob.getByLabel("Message")).toHaveValue("too late");
+  await expect(bob.locator(".chat-replying")).toBeVisible();
+  await bob.getByRole("button", { name: "Cancel reply" }).click();
+  await bob.getByRole("button", { name: "Send" }).click();
+  await expect(items).toHaveText([/: hello alice$/, /: from the mod$/, /: me$/, /: too late$/]);
+  await guest.reload();
+  await expect(quote).toHaveText(`↩ ${parentName}: deleted`);
+}
+
 test("accounts chat in a stream's channel, guests read it, and moderators delete", async ({
   browser,
 }) => {
@@ -127,6 +170,8 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   await guest.reload();
   await expect(items).toHaveCount(2);
   expect(await nameColor(guest)).toBe(seen);
+
+  await checkReplies(broadcast, { alice, bob, moderator, guest }, `alice_${run}`);
 
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });
