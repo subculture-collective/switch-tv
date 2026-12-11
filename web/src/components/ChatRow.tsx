@@ -1,10 +1,12 @@
 // One chat message as a row of the log: the local time, the sender and the text, with links,
-// mentions and emoji made from web/chat/tokens.ts. Text is only ever rendered as text.
+// mentions, emoji and emotes made from web/chat/tokens.ts. Text is only ever rendered as text.
 import { memo, useSyncExternalStore } from "react";
 import { mentionsViewer } from "../../chat/attention.ts";
 import { emojiByShortcode, hasShortcode, subscribeEmoji } from "../../chat/emoji.ts";
 import type { ChatLine } from "../../chat/room.ts";
 import { tokenize } from "../../chat/tokens.ts";
+import type { Emote } from "../emotes.ts";
+import { ChatEmote } from "./ChatEmote.tsx";
 import { ChatName } from "./ChatName.tsx";
 import { ReplyButton, ReplyQuote } from "./ChatReply.tsx";
 
@@ -12,6 +14,8 @@ interface Props {
   line: ChatLine;
   /** The signed-in account's name; null for a guest. */
   viewer: string | null;
+  /** The channel's emotes by code, once read. */
+  emotes: ReadonlyMap<string, Emote> | undefined;
   /** Gives the row a reply button. */
   onReply?: (line: ChatLine) => void;
 }
@@ -19,7 +23,7 @@ interface Props {
 /** For rows that need no catalogue, so that they do not fetch it. */
 const noEmoji = () => () => {};
 
-export const ChatRow = memo(function ChatRow({ line, viewer, onReply }: Props) {
+export const ChatRow = memo(function ChatRow({ line, viewer, emotes, onReply }: Props) {
   const emoji = useSyncExternalStore(
     hasShortcode(line.text) ? subscribeEmoji : noEmoji,
     emojiByShortcode,
@@ -35,7 +39,7 @@ export const ChatRow = memo(function ChatRow({ line, viewer, onReply }: Props) {
       </time>{" "}
       <ChatName user={line.user} color={line.color} badges={line.badges} />:{" "}
       <span className="chat-text">
-        {tokenize(line.text, { emoji }).map((token, index) => {
+        {tokenize(line.text, { emoji, emotes }).map((token, index) => {
           const key = `${index}`;
           if (token.kind === "link") {
             return (
@@ -58,6 +62,7 @@ export const ChatRow = memo(function ChatRow({ line, viewer, onReply }: Props) {
               </span>
             );
           }
+          if (token.kind === "emote") return <ChatEmote key={key} emote={token.emote} />;
           return token.text;
         })}
       </span>

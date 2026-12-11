@@ -3,6 +3,10 @@ import { Centrifuge } from "centrifuge";
 import { signUp, unique } from "./accounts.ts";
 import { chat, control } from "./stack.ts";
 
+// One pixel that is red, then blue, for ever.
+const blinking =
+  "R0lGODlhAQABAIAAAP8AAAAA/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAQABAAACAkQBACH5BAAKAAAALAAAAAABAAEAAAICTAEAOw==";
+
 async function open(browser: Browser): Promise<Page> {
   return (await browser.newContext()).newPage();
 }
@@ -132,8 +136,13 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
 }) => {
   // A channel and accounts of its own, so earlier runs' history does not show up.
   const run = unique();
-  const broadcast = `chat-${run}.hang`;
-  const alice = await join(browser, broadcast, `alice_${run}`);
+  // Alice's own channel, so that its chat has her emote.
+  const broadcast = `alice_${run}.hang`;
+  const alice = await join(browser, broadcast, `alice_${run}`, "streamer");
+  const added = await alice.request.post(`${control.webUrl}/api/channels/alice_${run}/emotes`, {
+    data: { code: "Blink", image: blinking },
+  });
+  expect(added.status()).toBe(201);
   const bob = await join(browser, broadcast, `bob_${run}`);
 
   const there = await deliveryTime(alice, bob, "hello bob");
@@ -174,15 +183,37 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   await checkReplies(broadcast, { alice, bob, moderator, guest }, `alice_${run}`);
 
   // A message that names a viewer is highlighted for them, and not for its sender or a guest.
-  // Known shortcodes show as emoji.
-  await type(alice, `@BOB_${run} meet @alice_${run} :fire: :no_such_emoji:`);
+  // Known shortcodes show as emoji, and the channel's codes as its emotes.
+  await type(alice, `@BOB_${run} meet @alice_${run} :fire: :no_such_emoji: Blink Blink123`);
   await expect(bob.locator("li.mentions-viewer")).toHaveCount(1);
   // Besides Bob's reply to her.
   await expect(alice.getByRole("listitem")).toHaveCount(5);
   await expect(alice.locator("li.mentions-viewer")).toHaveText([/: me$/]);
   await expect(items).toHaveCount(5);
   await expect(guest.locator("li.mentions-viewer")).toHaveCount(0);
-  await expect(guest.getByRole("listitem").last()).toContainText("🔥 :no_such_emoji:");
+  const row = guest.getByRole("listitem").last();
+  await expect(row).toContainText("🔥 :no_such_emoji:  Blink123");
+  const emote = row.getByRole("img", { name: "Blink" });
+  await expect(emote).toHaveAttribute("title", "Blink");
+  await expect(emote).toHaveAttribute("src", /^\/api\/emotes\//);
+
+  // With reduced motion, an animated emote stands on its first frame, red.
+  await guest.emulateMedia({ reducedMotion: "reduce" });
+  const still = row.locator("canvas.chat-emote");
+  await expect
+    .poll(() =>
+      still.evaluate((canvas: HTMLCanvasElement) => [
+        ...(canvas.getContext("2d")?.getImageData(0, 0, 1, 1).data ?? []),
+      ]),
+    )
+    .toEqual([255, 0, 0, 255]);
+
+  // An image that does not load leaves its code.
+  await guest.emulateMedia({ reducedMotion: "no-preference" });
+  await guest.route("**/api/emotes/**", (route) => route.abort());
+  await guest.reload();
+  await expect(row).toContainText("🔥 :no_such_emoji: Blink Blink123");
+  await expect(row.getByRole("img", { name: "Blink" })).toHaveCount(0);
 
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });
