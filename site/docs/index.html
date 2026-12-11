@@ -100,6 +100,12 @@
       <li>Settings → Output → Output Mode <code>Advanced</code> → Streaming: an H.264 encoder, Keyframe Interval <code>1 s</code>, B-frames <code>0</code>.</li>
     </ul>
     <p>Set the keyframe interval to one second whatever you use. Viewers join at a keyframe, so a longer interval makes them wait for the picture.</p>
+    <p>For SRT from ffmpeg, as a test:</p>
+<pre><code>ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine \
+  -c:v libx264 -preset veryfast -tune zerolatency -g 30 -bf 0 -c:a aac \
+  -f mpegts -pcr_period 20 \
+  "srt://HOST:PORT?mode=caller&amp;latency=120000&amp;streamid=$STREAM_KEY"</code></pre>
+
     <h3 id="chat-overlay">Chat in your scene</h3>
     <p>To show chat over your stream, add a Browser source in OBS with this address, using your own channel name:</p>
 <pre><code>https://zaal.subcult.tv/overlay.html?broadcast=<var>name</var>.hang&amp;size=28&amp;fade=30</code></pre>
@@ -109,11 +115,6 @@
       <li><code>fade</code> is how many seconds a message stays before it fades out. Leave it out to keep messages until newer ones push them off.</li>
     </ul>
     <p>The background is transparent. Set the source's width and height to the space you want; the oldest messages leave at the top. The source reads chat as a guest, so it shows what viewers see and cannot send.</p>
-    <p>For SRT from ffmpeg, as a test:</p>
-<pre><code>ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine \
-  -c:v libx264 -preset veryfast -tune zerolatency -g 30 -bf 0 -c:a aac \
-  -f mpegts -pcr_period 20 \
-  "srt://HOST:PORT?mode=caller&amp;latency=120000&amp;streamid=$STREAM_KEY"</code></pre>
 
     <h2 id="stage">Stage and the front row</h2>
     <p>A streamer can invite guests into a Stage room to talk on camera. Invite links open the Stage page. While guests are on, the room's mix replaces the stream's picture for everyone watching.</p>
