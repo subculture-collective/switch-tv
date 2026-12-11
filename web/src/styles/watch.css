@@ -94,17 +94,6 @@
   padding: 4px 6px;
   font-size: 14px;
 }
-.badge {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  font-weight: 800;
-  color: var(--on-mint);
-  background: var(--mint);
-}
 .rail-toggle,
 .icon-button {
   display: grid;
@@ -311,18 +300,6 @@
   width: 64px;
   height: 64px;
   font-size: 28px;
-}
-.live-tag {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  translate: -50% 0;
-  padding: 0 6px;
-  font: 800 12px var(--display);
-  letter-spacing: 0.06em;
-  color: #fff;
-  background: #c22d4b;
-  border-radius: 4px;
 }
 .channel-who h1 {
   margin: 2px 0 2px;

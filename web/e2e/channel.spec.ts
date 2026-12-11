@@ -62,6 +62,8 @@ test("shows Offline when the channel is not live", async ({ page }) => {
   await expect(page.getByTestId("channel-live")).toHaveCount(0);
   await expect(page.locator(".channel-meta")).toContainText("Offline");
   await expect(page.getByRole("link", { name: "Watch live" })).toHaveCount(0);
+  // The round badge's styles reach this page, not only the watch page.
+  await expect(page.locator(".channel-avatar .badge")).toHaveCSS("border-radius", "50%");
 });
 
 test("an offline channel shows its last broadcast with a button to watch it", async ({ page }) => {
