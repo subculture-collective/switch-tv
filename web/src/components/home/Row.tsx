@@ -17,9 +17,9 @@ export function Row<T>({
   id: string;
   title: string;
   state: RowState<T>;
-  /** One line for a row with nothing in it. */
-  empty: string;
-  failed: string;
+  /** One line for a row with nothing in it, and one for a row that did not load. */
+  empty?: string;
+  failed?: string;
   /** A link at the end of the heading, such as "Browse all". */
   more?: ReactNode;
   children: (items: T[]) => ReactNode;

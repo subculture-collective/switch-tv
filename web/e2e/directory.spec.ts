@@ -310,6 +310,87 @@ test("a viewer who hides mature streams does not see them on home", async ({ pag
   await expect(live.locator(".card .channel")).toHaveText(["Ann"]);
 });
 
+// Signed in, the home page starts with the followed channels (#248).
+test("signed in, home starts with followed live channels, then recommends the rest", async ({
+  page,
+}) => {
+  await answerHome(page, { live: 4 });
+  // chan00 and chan01 are live and followed, chan02 is the viewer's own, and chan03 is the rest.
+  await signedInFollows(page, [
+    followed("chan01", { live: true, viewers: 3, title: "Second" }),
+    followed("Quiet"),
+    followed("chan00", { live: true, viewers: 30, title: "First" }),
+  ]);
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ json: { email: "v@example.com", name: "Chan02", role: "viewer" } }),
+  );
+  const asked: string[][] = [];
+  await page.route("**/api/clips?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.has("channel")) asked.push(query.getAll("channel"));
+    return route.fulfill({ json: { clips: top } });
+  });
+  await page.goto("/home.html");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText([
+    "Followed channels",
+    "Recommended",
+    "Clips from channels you follow",
+    "Recent recordings",
+    "Top clips",
+  ]);
+  const row = (name: string) => main.getByRole("region", { name, exact: true });
+  await expect(row("Followed channels").locator(".card-title")).toHaveText(["First", "Second"]);
+  await expect(row("Recommended").locator(".card .channel")).toHaveText(["Chan03"]);
+  await expect(
+    row("Clips from channels you follow").getByRole("link", { name: "Clip by Zed" }),
+  ).toBeVisible();
+  expect(asked[0]).toEqual(["chan00.hang", "chan01.hang", "quiet.hang"]);
+  await expect(main.getByText("Sign in or sign up")).toHaveCount(0);
+
+  // Following a recommended channel moves its card up, and the row it leaves empty goes.
+  await row("Recommended")
+    .getByRole("button", { name: /^Follow/ })
+    .click();
+  await expect(row("Recommended")).toHaveCount(0);
+});
+
+test("signed in with no followed channel live, home says so and recommends others", async ({
+  page,
+}) => {
+  await answerHome(page, { live: 2 });
+  await signedInFollows(page, [followed("Quiet")]);
+  await page.goto("/home.html");
+  const main = page.getByRole("main");
+  await expect(main.getByText("None of the channels you follow is live right now.")).toBeVisible();
+  await expect(
+    main.getByRole("region", { name: "Recommended" }).locator(".cards > li"),
+  ).toHaveCount(2);
+});
+
+test("a new account's home offers categories to find channels in", async ({ page }) => {
+  await answerHome(page, { live: 0, clips: 200 });
+  await signedInFollows(page, []);
+  await page.route("**/api/categories", (route) =>
+    route.fulfill({
+      json: { categories: [{ name: "Just Chatting", slug: "just-chatting", channels: 2 }] },
+    }),
+  );
+  await page.goto("/home.html");
+  const followedRow = page.getByRole("region", { name: "Followed channels" });
+  await expect(followedRow).toContainText("You do not follow any channels yet.");
+  await expect(followedRow.getByRole("link", { name: "Just Chatting" })).toHaveAttribute(
+    "href",
+    /^\/category\.html\?/,
+  );
+  // With no one live there is nothing to recommend, and the page still has the past.
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText([
+    "Followed channels",
+    "Recent recordings",
+    "Top clips",
+  ]);
+});
+
 // Follow buttons on the cards, and the following page (#239, #251). The follow endpoints are
 // answered by the test too.
 test("a card's Follow shows at once, offers Undo on unfollow, and works from the keyboard", async ({

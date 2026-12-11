@@ -7,6 +7,7 @@ import {
   lastLiveText,
   parsePending,
   pendingMs,
+  recommended,
   sameOriginPath,
   sortFollowed,
   withFollow,
@@ -103,6 +104,14 @@ test("only paths on this site are taken", () => {
   ]) {
     assert.equal(sameOriginPath(bad, origin), undefined, String(bad));
   }
+});
+
+test("recommends the live channels the viewer does not follow, but not their own", () => {
+  const live = ["a.hang", "b.hang", "me.hang", "c.hang"].map((broadcast) => ({ broadcast }));
+  const names = (followed: Followed[], own?: string) =>
+    recommended(live, followed, own).map(({ broadcast }) => broadcast);
+  assert.deepEqual(names([channel("B")], "me.hang"), ["a.hang", "c.hang"]);
+  assert.deepEqual(names([]), ["a.hang", "b.hang", "me.hang", "c.hang"]);
 });
 
 test("a stored click is used while recent and whole, and not otherwise", () => {

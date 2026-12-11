@@ -532,7 +532,8 @@ The page shows the channel, who clipped it, the date, the views and the clip's l
   deleted"), which its page shows; its row is deleted 30 days later. A clip
   opened within the hour after its recording went fails to play instead.
 - **Clip lists.** `GET /api/clips` needs no session. All parameters are
-  optional: `channel` (a broadcast name such as `alice.hang`), `category`
+  optional: `channel` (a broadcast name such as `alice.hang`; repeat it for
+  up to 100 channels), `category`
   (exact match on the category stored with the clip), `window` (`24h`, `7d`,
   `30d` or `all`, the default; by `created_at`), `sort` (`recent`, the default,
   or `top`, by `views` then newest), `limit` (1 to 100, default 20) and

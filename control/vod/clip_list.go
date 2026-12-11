@@ -3,6 +3,7 @@ package vod
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -14,6 +15,8 @@ const (
 	maxClipList     = 100
 	// maxCategory bounds the category filter, which is free text.
 	maxCategory = 128
+	// maxClipChannels bounds how many channels one list may name.
+	maxClipChannels = 100
 )
 
 // clipWindows maps the window parameter to how far back it reaches; "all" is
@@ -30,13 +33,20 @@ type clipList struct {
 	Clips []Clip `json:"clips"`
 }
 
-// list answers GET /api/clips: clips of a channel or a category, newest or
+// list answers GET /api/clips: clips of some channels or a category, newest or
 // most viewed, made within a time window. Clips whose recording is gone or that
 // a report hid are left out.
 func (c *Clips) list(w http.ResponseWriter, r *http.Request) {
 	h := c.vod
 	q := r.URL.Query()
-	channel, category := q.Get("channel"), q.Get("category")
+	category := q.Get("category")
+	// No channel, or an empty one, is every channel.
+	var channels []string
+	for _, channel := range q["channel"] {
+		if channel != "" {
+			channels = append(channels, channel)
+		}
+	}
 	window, sort := q.Get("window"), q.Get("sort")
 	if window == "" {
 		window = "all"
@@ -48,7 +58,9 @@ func (c *Clips) list(w http.ResponseWriter, r *http.Request) {
 	var err error
 	span, knownWindow := clipWindows[window]
 	switch {
-	case channel != "" && !session.ValidBroadcast(channel):
+	case len(channels) > maxClipChannels:
+		err = &httpError{http.StatusBadRequest, "channel: need at most " + strconv.Itoa(maxClipChannels)}
+	case slices.ContainsFunc(channels, func(name string) bool { return !session.ValidBroadcast(name) }):
 		err = &httpError{http.StatusBadRequest, "channel: need a name such as alice.hang"}
 	case len(category) > maxCategory:
 		err = &httpError{http.StatusBadRequest, "category: too long"}
@@ -83,9 +95,9 @@ func (c *Clips) list(w http.ResponseWriter, r *http.Request) {
 	rows, err := c.db.Query(r.Context(), `SELECT c.id, c.broadcast, c.recording, u.name, c.started_at, c.duration_ms,
 		c.created_at, c.views, c.category, c.title FROM clips c JOIN users u ON u.id = c.user_id
 		WHERE c.gone_at IS NULL AND c.hidden_at IS NULL
-		AND ($1 = '' OR c.broadcast = $1) AND ($2 = '' OR regexp_replace(lower(btrim(c.category)), '[[:space:]-]+', '-', 'g') = $2)
+		AND ($1::text[] IS NULL OR c.broadcast = ANY($1)) AND ($2 = '' OR regexp_replace(lower(btrim(c.category)), '[[:space:]-]+', '-', 'g') = $2)
 		AND ($3::timestamptz IS NULL OR c.created_at >= $3)
-		ORDER BY `+order+` LIMIT $4 OFFSET $5`, channel, categorySlug(category), since, limit, offset)
+		ORDER BY `+order+` LIMIT $4 OFFSET $5`, channels, categorySlug(category), since, limit, offset)
 	if err != nil {
 		h.fail(w, r, err)
 		return

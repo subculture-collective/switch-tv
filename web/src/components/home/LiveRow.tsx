@@ -1,5 +1,6 @@
 // The live channels, most watched first, asked again every 10 s. Mature streams are left out for a
-// viewer who chose to hide them, as on the browse page.
+// viewer who chose to hide them, as on the browse page. A signed-in viewer's row is the rest of the
+// live channels, recommended: the followed ones have a row of their own.
 
 import { useEffect, useState } from "react";
 import { sortChannels } from "../../browse.ts";
@@ -10,7 +11,12 @@ import { Row, type RowState } from "./Row.tsx";
 const refreshMs = 10_000;
 const shown = 8;
 
-export function LiveRow() {
+interface Props {
+  /** The channels to recommend, out of the live ones; absent, the row lists them all. */
+  recommend?: (channels: Channel[]) => Channel[];
+}
+
+export function LiveRow({ recommend }: Props) {
   const [state, setState] = useState<RowState<Channel>>({ kind: "loading" });
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -37,11 +43,13 @@ export function LiveRow() {
     };
   }, []);
 
+  const items = state.kind === "ready" ? (recommend?.(state.items) ?? state.items) : [];
+  if (recommend && state.kind === "ready" && items.length === 0) return null;
   return (
     <Row
       id="home-live"
-      title="Live channels"
-      state={state}
+      title={recommend ? "Recommended" : "Live channels"}
+      state={state.kind === "ready" ? { kind: "ready", items } : state}
       empty="No one is live right now."
       failed="Cannot load the live channels right now."
       more={<a href="/directory.html">Browse all</a>}
