@@ -625,9 +625,10 @@ Without `EMOTE_S3_ENDPOINT`, lists still answer and uploads and images answer
 every object after 30 days (#127), and controld's key for it should only read.
 On Kvant the emotes are in the private R2 bucket `zaal-emotes`, set in
 `/etc/switch-tv/control/emote.env` (root, 600), which `switch-tv-control.service`
-loads if it exists and `install.sh` leaves alone. Its key is the recorder's R2 key
-for now; a token with Object Read & Write on `zaal-emotes` alone should replace
-it. The e2e stack (`web/e2e/emotes.spec.ts`) uses its Garage store.
+loads if it exists and `install.sh` leaves alone. Its key is an R2 token of its
+own with Object Read & Write on the account's buckets (the owner's choice), so it
+cannot create, delete or list buckets. The e2e stack (`web/e2e/emotes.spec.ts`)
+uses its Garage store.
 
 ## Channel info
 
