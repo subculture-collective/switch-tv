@@ -3,6 +3,7 @@ package chat_test
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -41,7 +42,7 @@ func TestModeratorConsole(t *testing.T) {
 
 	var history chat.UserHistory
 	mod.rpc(ctx, t, "chat:user", map[string]any{"user_id": alice.id}, &history)
-	if want := []chat.Message{unwanted, other, first}; !slices.Equal(history.Messages, want) || len(history.Actions) != 0 {
+	if want := []chat.Message{unwanted, other, first}; !reflect.DeepEqual(history.Messages, want) || len(history.Actions) != 0 {
 		t.Fatalf("alice's history = %+v, want messages %+v and no actions", history, want)
 	}
 
@@ -54,7 +55,7 @@ func TestModeratorConsole(t *testing.T) {
 	mod.rpc(ctx, t, "chat:slow", map[string]any{"channel": "chat:console.slow", "seconds": 5}, nil)
 
 	boss.rpc(ctx, t, "chat:user", map[string]any{"user_id": alice.id}, &history)
-	if want := []chat.Message{other, first}; !slices.Equal(history.Messages, want) {
+	if want := []chat.Message{other, first}; !reflect.DeepEqual(history.Messages, want) {
 		t.Fatalf("alice's messages after the deletion = %+v, want %+v", history.Messages, want)
 	}
 	var got []string
@@ -97,7 +98,7 @@ func TestModeratorConsole(t *testing.T) {
 			t.Fatalf("deletion = %+v, want no user", done)
 		}
 		mod.rpc(ctx, t, "chat:user", map[string]any{"user_id": alice.id}, &history)
-		if history.Messages[0] != old {
+		if !reflect.DeepEqual(history.Messages[0], old) {
 			t.Fatalf("alice's latest message = %+v, want %+v", history.Messages[0], old)
 		}
 		// Naming another user, or the wrong channel, finds nothing.
@@ -113,7 +114,7 @@ func TestModeratorConsole(t *testing.T) {
 			t.Fatalf("deletion = %+v, want alice's", done)
 		}
 		mod.rpc(ctx, t, "chat:user", map[string]any{"user_id": alice.id}, &history)
-		if slices.Contains(history.Messages, old) {
+		if slices.ContainsFunc(history.Messages, func(m chat.Message) bool { return m.ID == old.ID }) {
 			t.Fatalf("alice's messages %+v still hold %+v", history.Messages, old)
 		}
 		if a := history.Actions[0]; a.Type != "delete" || a.ID != old.ID || a.User != "alice" {

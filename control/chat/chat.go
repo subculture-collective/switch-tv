@@ -92,6 +92,10 @@ type Message struct {
 	UserID string `json:"user_id"`
 	User   string `json:"user"`
 	Text   string `json:"text"`
+	// Color names the sender's name colour, one of nameColors.
+	Color string `json:"color"`
+	// Badges are the sender's role, if it is "streamer", "moderator" or "admin".
+	Badges []string `json:"badges"`
 	// ReceivedAtMS is when the chat service received the message, in Unix milliseconds.
 	ReceivedAtMS int64 `json:"received_at_ms"`
 	// Pending marks a message held for review. Only its sender gets it so
@@ -330,6 +334,8 @@ func (s *Service) send(ctx context.Context, channel string, from caller, text st
 		UserID:       from.id,
 		User:         from.name,
 		Text:         text,
+		Color:        colorFor(from.id),
+		Badges:       badgesFor(from.role),
 		ReceivedAtMS: receivedAt.UnixMilli(),
 	}
 	// Moderators are the reviewers, so their messages are not held.
@@ -416,6 +422,7 @@ func (s *Service) recent(ctx context.Context, channel string, from caller) (Hist
 		if err := json.Unmarshal(raw.Data(), &msg); err != nil {
 			return History{}, fmt.Errorf("decode history of %s: %w", channel, err)
 		}
+		msg.complete()
 		if !slices.Contains(history.Deleted, msg.ID) {
 			history.Messages = append(history.Messages, msg)
 		}
@@ -470,6 +477,7 @@ func (s *Service) replay(ctx context.Context, channel string, fromMS, toMS int64
 		if err := json.Unmarshal(raw.Data(), &msg); err != nil {
 			return Replay{}, fmt.Errorf("decode replay of %s: %w", channel, err)
 		}
+		msg.complete()
 		if msg.ReceivedAtMS >= fromMS && msg.ReceivedAtMS <= toMS {
 			page.Messages = append(page.Messages, msg)
 		}

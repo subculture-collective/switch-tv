@@ -133,9 +133,22 @@ to `chat:send`:
   "user_id": "0b7f6a52-4f0e-4f8e-9d3c-1f2a7c9d8e10",
   "user": "ann",
   "text": "hi",
+  "color": "teal",
+  "badges": ["moderator"],
   "received_at_ms": 1796431475952
 }
 ```
+
+The chat service stamps `color` and `badges` on every message. `color` is the
+name of the sender's name colour, picked from their account ID, so it is the same
+on every page: `red`, `orange`, `gold`, `green`, `teal`, `cyan`, `blue`,
+`indigo`, `purple` or `pink`. It is a name, not a value, because no one value
+reads on both light and dark backgrounds; each theme in
+[zaal.css](../../web/src/styles/zaal.css) has its own `--name-<color>`, at least
+4.5:1 on the chat's backgrounds. `badges` is the sender's role in their chat token
+when they sent it, `["streamer"]`, `["moderator"]` or `["admin"]`, or `[]`.
+Messages logged before chat stamped these come back from history and replay with
+their colour and no badges.
 
 `received_at_ms` is when the chat service received the message, in Unix
 milliseconds. A held message keeps it when a moderator approves it. The watch page holds each message until the video frame of that
