@@ -81,9 +81,9 @@ func TestRecordingsListByCategory(t *testing.T) {
 	ct := newClipTest(t)
 	ct.h.WithStats(ct.pool)
 	clipRecording(ct.m, 2, 2, true, clipStart.Add(20*time.Second))
-	// Without a category the list still wants a broadcast.
-	if w := ct.do(http.MethodGet, "/api/vods", ""); w.Code != http.StatusBadRequest {
-		t.Errorf("no broadcast, no category: %d", w.Code)
+	// A broadcast that is not a name is still refused.
+	if w := ct.do(http.MethodGet, "/api/vods?broadcast=..%2Fx", ""); w.Code != http.StatusBadRequest {
+		t.Errorf("bad broadcast: %d", w.Code)
 	}
 	// Stats rows appear when a list or play sees a recording. One has no recording in the
 	// bucket, and one is under another category.
@@ -104,5 +104,14 @@ func TestRecordingsListByCategory(t *testing.T) {
 	w := ct.do(http.MethodGet, "/api/vods?category=nothing", "")
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"recordings":[]`) {
 		t.Errorf("unknown category: %d %s", w.Code, w.Body)
+	}
+	// With neither, every stream's recording that is in the bucket, whatever its category.
+	var all struct{ Recordings []Recording }
+	w = ct.do(http.MethodGet, "/api/vods", "")
+	if err := json.Unmarshal(w.Body.Bytes(), &all); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("no category: %d %s", w.Code, w.Body)
+	}
+	if len(all.Recordings) != 1 || all.Recordings[0].Broadcast != "alice.hang" {
+		t.Errorf("no category = %+v", all.Recordings)
 	}
 }

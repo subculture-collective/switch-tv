@@ -189,15 +189,15 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 // list answers GET /api/vods?broadcast=NAME with the stream's finished
 // recordings, newest first. With live=1 it starts with the recording the
 // stream is making now, if it is live. With category=NAME (a name or its slug, any case) it
-// keeps the recordings made under that category. With category and no broadcast it lists
-// finished recordings of every stream under that category, newest first; see listCategory.
+// keeps the recordings made under that category. With no broadcast it lists finished
+// recordings of every stream, under that category if one is given, newest first; see listCategory.
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		h.fail(w, r, &httpError{http.StatusServiceUnavailable, "recordings are not configured"})
 		return
 	}
 	broadcast := r.URL.Query().Get("broadcast")
-	if broadcast == "" && categorySlug(r.URL.Query().Get("category")) != "" {
+	if broadcast == "" {
 		h.listCategory(w, r)
 		return
 	}
@@ -278,9 +278,9 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 // categoryListed is how many recordings a list by category returns.
 const categoryListed = 24
 
-// listCategory answers GET /api/vods?category=NAME, with no broadcast: the newest finished
-// recordings of any stream that were made under the category (a name or slug, any case), as
-// the stats table knows them. Each carries its broadcast.
+// listCategory answers GET /api/vods with no broadcast: the newest finished recordings of any
+// stream, or only those made under the category=NAME (a name or slug, any case) if one is
+// given, as the stats table knows them. Each carries its broadcast.
 func (h *Handler) listCategory(w http.ResponseWriter, r *http.Request) {
 	if h.stats == nil {
 		h.fail(w, r, &httpError{http.StatusServiceUnavailable, "recordings are not configured"})
@@ -299,7 +299,7 @@ func (h *Handler) listCategory(w http.ResponseWriter, r *http.Request) {
 	// Twice the page, so recordings that are live or gone do not leave it short.
 	rows, err := h.stats.db.Query(r.Context(), `SELECT broadcast, recording, views, coalesce(title, ''), coalesce(category, '')
 		FROM recording_stats
-		WHERE regexp_replace(lower(btrim(category)), '[[:space:]-]+', '-', 'g') = $1
+		WHERE $1 = '' OR regexp_replace(lower(btrim(category)), '[[:space:]-]+', '-', 'g') = $1
 		ORDER BY recording DESC, broadcast LIMIT $2`, categorySlug(category), 2*categoryListed)
 	if err != nil {
 		h.fail(w, r, err)

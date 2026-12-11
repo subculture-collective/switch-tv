@@ -213,7 +213,7 @@ func TestListsFinishedRecordings(t *testing.T) {
 		t.Errorf("older = %+v", second)
 	}
 
-	for _, bad := range []string{"", "Alice.hang", "a/b", "..hang"} {
+	for _, bad := range []string{"Alice.hang", "a/b", "..hang"} {
 		if w := serve(h, "/api/vods?broadcast="+bad, nil); w.Code != http.StatusBadRequest {
 			t.Errorf("broadcast %q: status %d", bad, w.Code)
 		}

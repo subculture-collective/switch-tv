@@ -124,6 +124,7 @@
     display: none;
   }
   .shell-body .shell-main {
+    flex: none;
     width: min(1120px, 100% - 32px);
     margin: 24px auto 48px;
   }
