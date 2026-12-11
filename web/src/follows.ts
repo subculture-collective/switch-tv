@@ -16,6 +16,8 @@ export interface Followed {
   tags: string[];
   language: string;
   mature: boolean;
+  /** Whether the bell announces this channel going live; the viewer's choice, on at first. */
+  notify: boolean;
 }
 
 /** What a page knows of a channel it offers to follow; the list fills in the rest. */
@@ -34,6 +36,7 @@ export function followedOf(seed: Seed): Followed {
     tags: [],
     language: "",
     mature: false,
+    notify: true,
     ...known,
     name: seed.name,
     broadcast: seed.broadcast,

@@ -107,20 +107,6 @@ export function Channel() {
               live={listed !== undefined}
             />
             <ShareButton />
-            <button
-              type="button"
-              className="btn"
-              disabled
-              aria-label="Notifications, coming soon"
-              title="Notifications are coming"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="18" height="18">
-                <path
-                  fill="currentColor"
-                  d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-4-5.7V4a2 2 0 0 0-4 0v1.3A6 6 0 0 0 6 11v5l-2 2v1h16v-1z"
-                />
-              </svg>
-            </button>
           </div>
         </header>
         <nav className="channel-tabs" aria-label="Channel">
