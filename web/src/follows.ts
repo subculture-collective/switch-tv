@@ -66,6 +66,23 @@ export function withoutFollow(channels: Followed[], broadcast: string): Followed
   return channels.filter((channel) => channel.broadcast !== broadcast);
 }
 
+const units: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["day", 86_400_000],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+];
+
+/** "Last live 3 days ago" for an offline channel; null when no recording is known. */
+export function lastLiveText(iso: string | null, now: number): string {
+  if (!iso) return "No past broadcast known";
+  const ago = Math.max(0, now - Date.parse(iso));
+  const formatter = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  for (const [unit, size] of units) {
+    if (ago >= size) return `Last live ${formatter.format(-Math.floor(ago / size), unit)}`;
+  }
+  return "Last live just now";
+}
+
 // A Follow click while signed out is kept in this browser across the sign-in, which may end in
 // another tab (the email link), and applied when the viewer is back on the page they left.
 
