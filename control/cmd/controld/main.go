@@ -28,6 +28,7 @@ import (
 	"github.com/subculture-collective/zaal/control/emote"
 	"github.com/subculture-collective/zaal/control/follow"
 	"github.com/subculture-collective/zaal/control/internal/metrics"
+	"github.com/subculture-collective/zaal/control/preview"
 	"github.com/subculture-collective/zaal/control/qoe"
 	"github.com/subculture-collective/zaal/control/report"
 	"github.com/subculture-collective/zaal/control/session"
@@ -160,6 +161,7 @@ func main() {
 	channel.New(db, service.SessionUser).Routes(public)
 	report.New(db, service.SessionUser).Routes(public)
 	follow.New(db, service.SessionUser, live.Live).Routes(public)
+	preview.New(service.SessionUser).Routes(public)
 
 	addr := cmp.Or(os.Getenv("CONTROL_ADDR"), "127.0.0.1:4484")
 	server := &http.Server{Addr: addr, Handler: public, ReadHeaderTimeout: 5 * time.Second}

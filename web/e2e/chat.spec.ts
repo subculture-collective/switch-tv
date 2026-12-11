@@ -741,3 +741,90 @@ test("moderators delete, time out and ban from the chat column, and viewers have
     new RegExp(`${mod} deleted a message from ${bob} in`),
   ]);
 });
+
+// One grey pixel, as controld sends an image.
+const pixel = "data:image/gif;base64,R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==";
+
+/** Answers every link preview asked for on the page, and returns the links, as they come. */
+async function fakePreviews(page: Page): Promise<string[]> {
+  const links: string[] = [];
+  await page.route("**/api/preview?*", (route) => {
+    const link = new URL(route.request().url()).searchParams.get("url") ?? "";
+    links.push(link);
+    return route.fulfill({
+      json: { site: "example.com", title: `About ${link}`, description: "Words", image: pixel },
+    });
+  });
+  return links;
+}
+
+test("a link shows what it leads to, only once hovered and only to accounts", async ({
+  browser,
+}) => {
+  const broadcast = `links_${unique()}.hang`;
+  const alice = await join(browser, broadcast, `alice_${unique()}`);
+  // Nothing answers for this one: controld refuses to look at its own machine.
+  const local = control.healthUrl;
+  await type(alice, local);
+  const card = alice.getByRole("tooltip");
+  await alice.getByRole("link", { name: local }).hover();
+  await expect(card).toContainText("127.0.0.1");
+  await expect(card).toContainText("This link has no preview.");
+
+  const links = await fakePreviews(alice);
+  const [one, two] = ["https://example.com/one", "https://example.com/two"];
+  await type(alice, `${one} and ${two}`);
+  await alice.getByRole("link", { name: one }).hover();
+  await expect(card).toContainText(`About ${one}`);
+  await expect(card.locator("img")).toHaveJSProperty("naturalWidth", 1);
+  expect(links).toEqual([one]);
+  // Off the link and onto its card, which stays, and off that, which closes it.
+  await card.hover();
+  await alice.waitForTimeout(400);
+  await expect(card).toBeVisible();
+  await alice.mouse.move(0, 0);
+  await expect(card).toBeHidden();
+
+  // From the keyboard, and Escape closes it.
+  await alice.getByRole("link", { name: one }).focus();
+  await alice.keyboard.press("Tab");
+  await expect(card).toContainText(`About ${two}`);
+  await alice.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+
+  const guest = await watch(browser, broadcast);
+  const asked = await fakePreviews(guest);
+  await guest.getByRole("link", { name: one }).hover();
+  await guest.waitForTimeout(600);
+  await expect(guest.getByRole("tooltip")).toBeHidden();
+  expect(asked).toEqual([]);
+});
+
+test("holding a finger on a link shows what it leads to, without opening it", async ({
+  browser,
+}) => {
+  const broadcast = `press_${unique()}.hang`;
+  const alice = await join(browser, broadcast, `alice_${unique()}`);
+  await fakePreviews(alice);
+  const href = "https://example.com/held";
+  await type(alice, href);
+  const card = alice.getByRole("tooltip");
+  const box = await alice.getByRole("link", { name: href }).boundingBox();
+  if (!box) throw new Error("the link is not shown");
+  const finger = await alice.context().newCDPSession(alice);
+  await finger.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const down = (x: number, y: number) =>
+    finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  const up = () => finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+  await down(box.x + 20, box.y + 5);
+  await expect(card).toContainText(`About ${href}`);
+  await up();
+  await alice.waitForTimeout(400);
+  await expect(card).toBeVisible();
+  expect(alice.context().pages()).toHaveLength(1);
+
+  await down(5, 5);
+  await up();
+  await expect(card).toBeHidden();
+});
