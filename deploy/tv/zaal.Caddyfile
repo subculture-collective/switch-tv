@@ -3,7 +3,11 @@
 # web front on Kvant, which routes the pages, /api (VOD and clips included),
 # the site, the chat WebSocket at /connection/websocket and LL-HLS under /hls/.
 # Cloudflare's CF-Connecting-IP header passes through for controld's rate limits.
+# The rybbit_* snippets (Almaz's main Caddyfile) add Rybbit analytics to the pages
+# (README.md#analytics).
 http://zaal.subcult.tv {
+	import rybbit_tracker
+	import rybbit_pages 10.0.0.50:4700
 	header -Server
 	reverse_proxy 10.0.0.50:4700
 }

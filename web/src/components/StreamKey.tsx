@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type StreamKey, type User } from "../account-api.ts";
+import { secret } from "./secret.ts";
 import { FormError, useAttempt } from "./useAttempt.tsx";
 
 type KeyInfo = Omit<StreamKey, "key">;
@@ -37,7 +38,7 @@ export function StreamKeySection({ onUser }: { onUser: (user: User) => void }) {
       {newKey && (
         <>
           <label>
-            New key, shown only now <input className="mono" readOnly value={newKey} />
+            New key, shown only now <input {...secret("mono")} readOnly value={newKey} />
           </label>
           <div className="actions">
             <button className="btn" type="button" onClick={() => setNewKey(undefined)}>

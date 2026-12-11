@@ -9,12 +9,27 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, caption, type Join, type StageTile } from "../stage-room.ts";
 import "../styles/stage.css";
 import { Shell } from "./Shell.tsx";
+import { secret } from "./secret.ts";
 import { useStageRoom } from "./useStageRoom.ts";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/**
+ * The invite of a guest's page. It leaves the address, which analytics records
+ * (deploy/tv/README.md#analytics), and stays in this page's history entry for a reload.
+ */
+function guestInvite(): string | null {
+  const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
+  if (invite) {
+    history.replaceState({ invite }, "", location.pathname + location.search);
+    return invite;
+  }
+  const kept: unknown = history.state?.invite;
+  return typeof kept === "string" ? kept : null;
+}
+
 export function Stage() {
-  const [invite] = useState(() => new URLSearchParams(location.hash.slice(1)).get("invite"));
+  const [invite] = useState(guestInvite);
   const [status, setStatus] = useState(invite ? "you are invited on stage" : "loading");
   const room = useStageRoom(setStatus);
 
@@ -149,7 +164,7 @@ function HostControls({ join, setStatus }: Controls) {
         Revoke invite links
       </button>
       {link !== null && (
-        <input className="invite-link" aria-label="Invite link" readOnly value={link} />
+        <input {...secret("invite-link")} aria-label="Invite link" readOnly value={link} />
       )}
     </section>
   );

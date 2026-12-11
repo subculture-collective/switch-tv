@@ -139,6 +139,24 @@ test("turn on two-factor with a QR code, see the backup codes once, and turn it 
   await expect(page.getByRole("status")).toHaveText(
     "two-factor is on; your other sessions were signed out",
   );
+  // Analytics leaves the codes out of replays and never hears of a copy from them
+  // (deploy/tv/README.md#analytics); a copy from the rest of the page still reaches it.
+  await expect(section.locator("#backup-codes")).toHaveClass(/\brr-block\b/);
+  const copyReaches = (selector: string) =>
+    page.evaluate((selector) => {
+      let reached = false;
+      const listen = () => {
+        reached = true;
+      };
+      document.addEventListener("copy", listen);
+      document
+        .querySelector(selector)
+        ?.dispatchEvent(new ClipboardEvent("copy", { bubbles: true }));
+      document.removeEventListener("copy", listen);
+      return reached;
+    }, selector);
+  expect(await copyReaches("#backup-codes code")).toBe(false);
+  expect(await copyReaches("#two-factor-title")).toBe(true);
   await section.getByRole("button", { name: "I saved these codes" }).click();
   // Shown once: gone after they are dismissed.
   await expect(section.locator("#backup-codes")).toHaveCount(0);

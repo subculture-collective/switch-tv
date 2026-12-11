@@ -90,6 +90,10 @@ export async function guest(browser: Browser, invite: string, name: string): Pro
   await page.addInitScript(fakeCamera);
   await page.goto(invite);
   await expect(page.getByRole("status")).toHaveText("you are invited on stage");
+  // The invite leaves the address, which analytics records, and the page keeps it for a reload.
+  expect(new URL(page.url()).hash).toBe("");
+  await page.reload();
+  await expect(page.getByRole("status")).toHaveText("you are invited on stage");
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: "Join with camera and microphone" }).click();
   await expect(page.getByRole("status")).toHaveText(/^on stage in /);

@@ -137,6 +137,12 @@ Not checked: anything through the tunnel (the Almaz site was not installed yet),
 - **Latency readings during the Stage mix** were about 26.9 s instead of under 1 s, and returned to normal when the mix ended. The picture played; the mix's catalog clock is probably off. Not investigated.
 - **The transcoder's first rungs** logged about 300 warnings a second (`transcode fetch failed err=old`) from the recorder's first export of each rung, until the recorder restarted. Not seen again after that.
 
+## Analytics
+
+Almaz's Caddy adds Rybbit to every page of `zaal.subcult.tv` (the `rybbit_*` snippets in [zaal.Caddyfile](zaal.Caddyfile)), as site `c97ba037dff7` of the Rybbit on NUC: page views, web vitals, errors, clicks, copies and session replays. Pages loaded from Kvant directly, such as the mixer's compositor, do not load it.
+
+Replays mask every input by default. Anything else that shows a secret takes its props from `secret()` in `web/src/components/secret.ts`: replays leave the element out, and a copy from it is not tracked. Today that is the stream key, the two-factor key, its QR code and the backup codes, and the Stage invite link. Addresses that carry a secret drop it as the page reads it: Stage invites (kept in the page's history entry for a reload) and emailed sign-in links. The one exception is a link that confirms a new email address, opened while signed out: it stays in the address, and only its signed-in owner can use it.
+
 ## Backup
 
 `switch-tv-backup.timer` runs `backup.sh` at about 03:30. It keeps 14 nights in `/mnt/data2/backups/zaal` on Kvant and in `/mnt/impuls/backups/zaal` on Almaz, encrypted to the fleet's recovery key (the recipient of `kvant-deploy-backup`):
