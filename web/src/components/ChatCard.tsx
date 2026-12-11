@@ -16,6 +16,7 @@ import {
 import { type Card, type CardTarget, cardIdentity, type Lookup } from "../../chat/card.ts";
 import { toggleHidden } from "../../chat/hidden.ts";
 import { getSettings, subscribeSettings, updateSettings } from "../../chat/settings.ts";
+import { type Moderation, ModerationPanel } from "./ChatModerate.tsx";
 import { ChatName } from "./ChatName.tsx";
 
 interface Props {
@@ -23,10 +24,12 @@ interface Props {
   lookup: Lookup;
   /** The signed-in account's name; null for a guest. */
   viewer: string | null;
+  /** Gives moderators the controls to time out and ban. */
+  moderation?: Moderation;
   close: () => void;
 }
 
-export function ChatCard({ target, lookup, viewer, close }: Props) {
+export function ChatCard({ target, lookup, viewer, moderation, close }: Props) {
   const { hidden } = useSyncExternalStore(subscribeSettings, getSettings);
   const dialog = useRef<HTMLDialogElement>(null);
   const [card, setCard] = useState<Card | null>(null);
@@ -59,8 +62,9 @@ export function ChatCard({ target, lookup, viewer, close }: Props) {
   const heading = useId();
   const user = { id: who.userId, name: target.name };
   const isHidden = hidden.some((other) => other.id === user.id);
-  // Hiding yourself would leave nothing to read, and the service must know the account.
-  const canHide = user.id && viewer?.toLowerCase() !== target.name.toLowerCase();
+  // Acting on yourself would leave nothing to read, or is refused, and the service must know
+  // the account.
+  const others = user.id && viewer?.toLowerCase() !== target.name.toLowerCase();
   return (
     <dialog
       ref={dialog}
@@ -77,7 +81,7 @@ export function ChatCard({ target, lookup, viewer, close }: Props) {
           ×
         </button>
       </header>
-      {canHide && (
+      {others && (
         <button
           type="button"
           className="btn chat-card-hide"
@@ -85,6 +89,9 @@ export function ChatCard({ target, lookup, viewer, close }: Props) {
         >
           {isHidden ? "Show messages" : "Hide messages"}
         </button>
+      )}
+      {others && moderation && (
+        <ModerationPanel moderation={moderation} userId={user.id} name={target.name} />
       )}
       {error && (
         <p className="chat-card-note" role="alert">
@@ -138,6 +145,7 @@ function trapFocus(event: KeyboardEvent<HTMLDialogElement>): void {
 export function useCard(
   lookup: Lookup | undefined,
   viewer: string | null,
+  moderation?: Moderation,
 ): {
   open: (target: CardTarget) => void;
   dialog: ReactNode;
@@ -148,7 +156,13 @@ export function useCard(
   return {
     open,
     dialog: target && lookup && (
-      <ChatCard target={target} lookup={lookup} viewer={viewer} close={close} />
+      <ChatCard
+        target={target}
+        lookup={lookup}
+        viewer={viewer}
+        moderation={moderation}
+        close={close}
+      />
     ),
   };
 }

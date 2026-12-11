@@ -71,3 +71,52 @@ export function addMessage(shown: Message[], message: Message): Message[] {
   const next = at < 0 ? [...shown, message] : [...shown.slice(0, at), message, ...shown.slice(at)];
   return next.length > MAX_SHOWN ? next.slice(next.length - MAX_SHOWN) : next;
 }
+
+/** The time-out lengths the chat column offers besides a custom one. */
+export const TIMEOUT_PRESETS = [
+  { seconds: 60, label: "1 minute" },
+  { seconds: 600, label: "10 minutes" },
+  { seconds: 3600, label: "1 hour" },
+  { seconds: 86400, label: "1 day" },
+] as const;
+
+export const TIMEOUT_UNITS = { minutes: 60, hours: 3600, days: 86400 } as const;
+/** The longest time-out the chat service accepts: 14 days. */
+export const MAX_TIMEOUT_SECONDS = 14 * 86400;
+
+/** A custom time-out's length in seconds, or why it cannot be. */
+export function customTimeout(
+  amount: number,
+  unit: keyof typeof TIMEOUT_UNITS,
+): { seconds: number } | { error: string } {
+  const seconds = amount * TIMEOUT_UNITS[unit];
+  if (!Number.isInteger(amount) || seconds < 60 || seconds > MAX_TIMEOUT_SECONDS) {
+    return { error: "Choose a whole length from 1 minute to 14 days." };
+  }
+  return { seconds };
+}
+
+/**
+ * Whether a user is banned from a channel, and when a time-out there ends (0 if none or over),
+ * from the actions against them, newest first: the latest time-out counts, and an unban ends
+ * everything before it.
+ */
+export function restriction(
+  actions: readonly Action[],
+  channel: string,
+  now: number,
+): { banned: boolean; timeoutUntil: number } {
+  let banned = false;
+  let timeoutUntil = 0;
+  let timedOut = false;
+  for (const action of actions) {
+    if (action.channel !== channel) continue;
+    if (action.type === "unban") break;
+    if (action.type === "ban") banned = true;
+    if (action.type === "timeout" && !timedOut) {
+      timedOut = true;
+      if ((action.until_ms ?? 0) > now) timeoutUntil = action.until_ms ?? 0;
+    }
+  }
+  return { banned, timeoutUntil };
+}

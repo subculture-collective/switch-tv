@@ -17,6 +17,7 @@ import "../styles/chat.css";
 import { useCard } from "./ChatCard.tsx";
 import { useEmotes } from "./ChatEmote.tsx";
 import { ChatLog } from "./ChatLog.tsx";
+import { useDelete } from "./ChatModerate.tsx";
 import { ReplyingTo, useReply } from "./ChatReply.tsx";
 
 interface Props {
@@ -42,7 +43,9 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     held,
   } = useSyncExternalStore(room?.subscribe ?? noUpdates, room?.getState ?? (() => initialChat));
   const emotes = useEmotes(config.channel);
-  const card = useCard(room?.lookup, viewer);
+  const moderation = rules.moderator ? room : null;
+  const card = useCard(room?.lookup, viewer, moderation ?? undefined);
+  const remove = useDelete(moderation);
   const [text, setText] = useDraft(config.channel);
   const { replyTo, setReplyTo, box } = useReply(config.channel);
   // Where Up and Down have got to in the viewer's sent messages.
@@ -84,6 +87,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
         emotes={emotes}
         onReply={canSend && !rules.banned ? setReplyTo : undefined}
         onUser={card.open}
+        onDelete={remove}
       />
       {card.dialog}
       <p id={id("dropped")} className="chat-dropped" hidden={dropped === 0}>
