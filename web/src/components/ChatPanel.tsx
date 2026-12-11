@@ -21,6 +21,7 @@ import { ChatRoom, initialChat, type RoomRules } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
 import type { Held } from "../moderation.ts";
 import "../styles/chat.css";
+import { useEmotes } from "./ChatEmote.tsx";
 import { ReplyingTo, useReply } from "./ChatReply.tsx";
 import { ChatRow } from "./ChatRow.tsx";
 
@@ -46,6 +47,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     sendError,
     held,
   } = useSyncExternalStore(room?.subscribe ?? noUpdates, room?.getState ?? (() => initialChat));
+  const emotes = useEmotes(config.channel);
   const [text, setText] = useDraft(config.channel);
   const { replyTo, setReplyTo, box } = useReply(config.channel);
   // Where Up and Down have got to in the viewer's sent messages.
@@ -103,6 +105,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
             key={line.id}
             line={line}
             viewer={viewer}
+            emotes={emotes}
             onReply={canSend && !rules.banned ? setReplyTo : undefined}
           />
         ))}

@@ -1,25 +1,30 @@
-// A chat message's text, split into the parts a row renders: plain text, links, mentions and
-// emoji. No DOM, so it runs under `node --test`; the React row turns the parts into elements,
-// never into HTML. Emotes join these parts in a later change.
+// A chat message's text, split into the parts a row renders: plain text, links, mentions, emoji
+// and channel emotes. No DOM, so it runs under `node --test`; the React row turns the parts into
+// elements, never into HTML.
+import type { Emote } from "../src/emotes.ts";
 
 export type Token =
   | { kind: "text"; text: string }
   | { kind: "link"; text: string; href: string }
   | { kind: "mention"; text: string; name: string }
-  | { kind: "emoji"; text: string; emoji: string };
+  | { kind: "emoji"; text: string; emoji: string }
+  | { kind: "emote"; text: string; emote: Emote };
 
 /** What the words of a message may stand for. */
 export interface Lookups {
   /** Emoji by shortcode (emoji.ts). */
   emoji?: ReadonlyMap<string, string>;
+  /** The channel's emotes by code (emotes.ts). */
+  emotes?: ReadonlyMap<string, Emote>;
 }
 
 // A link starts with http:// or https:// and runs to the next space. A mention is @ and a
 // name, not preceded by a letter, digit or @, so an email address is not one. A shortcode is a
 // word between colons; its closing colon is left out of the match, so that it can open the next
-// one, and the colon of "https://" closes none.
+// one, and the colon of "https://" closes none. An emote code is a whole word of 2 to 25
+// letters and digits, as control/emote takes them, and not the start of a link.
 const PATTERN =
-  /https?:\/\/[^\s<>"]+|(?<![\p{L}\p{N}_@])@([\p{L}\p{N}_]{1,32})|:([A-Za-z0-9_+-]+)(?=:(?!\/\/))/gu;
+  /https?:\/\/[^\s<>"]+|(?<![\p{L}\p{N}_@])@([\p{L}\p{N}_]{1,32})|:([A-Za-z0-9_+-]+)(?=:(?!\/\/))|(?<![\p{L}\p{M}\p{N}_])([A-Za-z0-9]{2,25})(?![\p{L}\p{M}\p{N}_]|:\/\/)/gu;
 
 // Characters that more often end the sentence than the link.
 const TRAILING = /[.,!?;:'")\]}]/;
@@ -42,6 +47,9 @@ export function tokenize(text: string, lookups: Lookups = {}): Token[] {
         found += ":";
         token = { kind: "emoji", text: found, emoji };
       }
+    } else if (match[3] !== undefined) {
+      const emote = lookups.emotes?.get(found);
+      if (emote) token = { kind: "emote", text: found, emote };
     } else {
       found = trimLink(found);
       const href = safeHref(found);

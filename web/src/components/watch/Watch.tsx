@@ -23,6 +23,7 @@ import { allowsMature, confirmMature, matureConfirmed } from "../../mature.ts";
 import { liveBroadcastRecording, pastBroadcasts, type Recording, vodPage } from "../../past.ts";
 import { relaySession } from "../../session.ts";
 import "../../styles/watch.css";
+import { useEmotes } from "../ChatEmote.tsx";
 import { ChatPanel } from "../ChatPanel.tsx";
 import { ChatRow } from "../ChatRow.tsx";
 import { PlayerFrame } from "../player/PlayerFrame.tsx";
@@ -481,6 +482,7 @@ function ReplayChat({
   const [messages, setMessages] = useState<ReplayMessage[]>([]);
   const lines = useMemo(() => messages.map(replayLine), [messages]);
   const [shown, setShown] = useState(0);
+  const emotes = useEmotes(config.channel);
   const [viewer, setViewer] = useState<string | null>(null);
   useEffect(() => {
     void viewerName().then(setViewer);
@@ -533,7 +535,7 @@ function ReplayChat({
       </p>
       <ul id="chat-log" className="chat-log" aria-live="polite">
         {lines.slice(0, shown).map((line) => (
-          <ChatRow key={line.id} line={line} viewer={viewer} />
+          <ChatRow key={line.id} line={line} viewer={viewer} emotes={emotes} />
         ))}
       </ul>
     </section>
