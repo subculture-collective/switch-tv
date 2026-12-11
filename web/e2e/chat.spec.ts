@@ -173,6 +173,15 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
 
   await checkReplies(broadcast, { alice, bob, moderator, guest }, `alice_${run}`);
 
+  // A message that names a viewer is highlighted for them, and not for its sender or a guest.
+  await type(alice, `@BOB_${run} meet @alice_${run}`);
+  await expect(bob.locator("li.mentions-viewer")).toHaveCount(1);
+  // Besides Bob's reply to her.
+  await expect(alice.getByRole("listitem")).toHaveCount(5);
+  await expect(alice.locator("li.mentions-viewer")).toHaveText([/: me$/]);
+  await expect(items).toHaveCount(5);
+  await expect(guest.locator("li.mentions-viewer")).toHaveCount(0);
+
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });
 

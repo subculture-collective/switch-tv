@@ -75,7 +75,5 @@ export function replayLine(message: ReplayMessage): ChatLine {
     receivedAtMs: message.received_at_ms,
     pending: false,
     reply: message.reply,
-    // A replay is read as a guest.
-    repliesToViewer: false,
   };
 }
