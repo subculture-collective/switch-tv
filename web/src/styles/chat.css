@@ -23,6 +23,7 @@
   line-height: 1.4;
 }
 .chat-log li {
+  position: relative;
   padding: 4px 0;
 }
 .chat-log li.pending {
@@ -63,6 +64,79 @@
 }
 .chat-mention {
   font-weight: 700;
+}
+.chat-quote {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  text-align: left;
+  text-overflow: ellipsis;
+  color: var(--quiet);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+/* Over the row's top corner, shown while the row is pointed at or has the focus. */
+.chat-reply {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  padding: 4px;
+  line-height: 0;
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+}
+.chat-reply svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.chat-reply:focus-visible,
+.chat-log li:hover .chat-reply {
+  opacity: 1;
+}
+/* Nothing to point with: always shown, beside the text. */
+@media (hover: none) {
+  .chat-log li:has(.chat-reply) {
+    padding-right: 30px;
+  }
+  .chat-reply {
+    opacity: 1;
+  }
+}
+.chat-replying {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.chat-replying span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chat-replying button {
+  padding: 0 8px;
+  font: inherit;
+  font-size: 18px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 .chat-dropped {
   margin: 0;

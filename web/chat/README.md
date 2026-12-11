@@ -11,6 +11,14 @@ a badge for a streamer, moderator or admin ([identity.ts](identity.ts),
 [ChatName.tsx](../src/components/ChatName.tsx)). The fields are described in
 [deploy/chat](../../deploy/chat/README.md#client-protocol).
 
+## Replies
+
+A signed-in viewer's rows have a reply button; the send box then says who is being
+answered, until the message is sent, × or Escape. A refused reply stays in the box.
+A reply quotes the other message on one line, and a click on the quote scrolls to it
+if the log still has it ([ChatReply.tsx](../src/components/ChatReply.tsx)). The room
+marks a reply to the viewer's own message (`repliesToViewer`, [replies.ts](replies.ts)).
+
 ## In step with the video
 
 Every message carries `received_at_ms`, when the chat service received it. The

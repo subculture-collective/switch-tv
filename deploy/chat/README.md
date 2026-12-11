@@ -104,7 +104,8 @@ against `ws://<gateway>/connection/websocket`.
    in milliseconds from the reply, as the client's clock may differ.
 4. Send with `chat:send` and `{"channel": "chat:test.hang", "text": "hi"}`. Text
    is one line of 1 to 500 characters. The reply is the stored message; show it
-   from there, as a busy channel's batch may leave it out. If the reply has
+   from there, as a busy channel's batch may leave it out. To
+   [reply](#replies) to a message, add `"reply_to": "<its id>"`. If the reply has
    `"pending": true`, the message waits for review and nobody else has it yet.
    Clients cannot publish to a channel directly.
 5. To play chat back beside a recording, call `chat:replay` with
@@ -135,7 +136,8 @@ to `chat:send`:
   "text": "hi",
   "color": "teal",
   "badges": ["moderator"],
-  "received_at_ms": 1796431475952
+  "received_at_ms": 1796431475952,
+  "reply": { "id": "7QF3C6V2WJ5XKAH4D9MZPT2YRB", "user": "bob", "text": "who is here?" }
 }
 ```
 
@@ -161,10 +163,24 @@ A refused call gets an error that only the caller sees, with a reason to show:
 | 400 | Invalid channel, text or argument |
 | 401 | Guests cannot send |
 | 403 | Only moderators can do that |
-| 404 | No such message is waiting for review |
+| 404 | No such message is waiting for review; or the message a reply answers is unknown, deleted or in another channel |
 | 422 | The message contains a blocked term |
 | 423 | Banned from the channel, or timed out |
 | 429 | Rate limit or slow mode; the reason says how long to wait |
+
+## Replies
+
+A message sent with `reply_to` carries `reply`: the other message's `id`, its
+sender's name (`user`) and the first 80 characters of its `text`, with `…` after
+them if there was more. Other messages have no `reply`. The chat service takes
+these from its [replay log](#replay), not from the client, so any message of the
+channel from the past 30 days can be answered, however many came after it. A
+message that is deleted or still held for review cannot.
+
+A reply stores its own copy of the quote. Once the message is deleted, history
+and replay give the quote an empty `text`, and clients empty the quotes on their
+screens. The copies stay in the logs until the replies themselves age out or are
+deleted.
 
 ## Replay
 

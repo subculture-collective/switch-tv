@@ -21,6 +21,7 @@ import { ChatRoom, initialChat, type RoomRules } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
 import type { Held } from "../moderation.ts";
 import "../styles/chat.css";
+import { ReplyingTo, useReply } from "./ChatReply.tsx";
 import { ChatRow } from "./ChatRow.tsx";
 
 interface Props {
@@ -45,6 +46,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     held,
   } = useSyncExternalStore(room?.subscribe ?? noUpdates, room?.getState ?? (() => initialChat));
   const [text, setText] = useDraft(config.channel);
+  const { replyTo, setReplyTo, box } = useReply(config.channel);
   // Where Up and Down have got to in the viewer's sent messages.
   const recall = useRef<Recall>(null);
   const now = useClock(rules);
@@ -64,14 +66,17 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     event.preventDefault();
     if (block || tooLong) return;
     const sent = text;
+    const parent = replyTo;
     setText("");
+    setReplyTo(null);
     recall.current = null;
     try {
       if (!room) throw new Error("not connected");
-      await room.send(sent);
+      await room.send(sent, parent?.id);
       rememberSent(session(), sent);
     } catch {
       setText((current) => current || sent);
+      if (parent) setReplyTo(parent);
     }
   }
 
@@ -93,7 +98,11 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
         }}
       >
         {lines.map((line) => (
-          <ChatRow key={line.id} line={line} />
+          <ChatRow
+            key={line.id}
+            line={line}
+            onReply={canSend && !rules.banned ? setReplyTo : undefined}
+          />
         ))}
       </ul>
       <p id={id("dropped")} className="chat-dropped" hidden={dropped === 0}>
@@ -119,8 +128,10 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
           {sendError.text}
         </p>
       )}
+      {replyTo && <ReplyingTo line={replyTo} cancel={() => setReplyTo(null)} />}
       <form id={id("send")} className="chat-send" onSubmit={send}>
         <input
+          ref={box}
           id={id("text")}
           aria-label="Message"
           aria-describedby={id("count")}
@@ -130,6 +141,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
+            if (event.key === "Escape") setReplyTo(null);
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             const key = event.key === "ArrowUp" ? "up" : "down";
             const place = step(loadSent(session()), recall.current, text, key);

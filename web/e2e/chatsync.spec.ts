@@ -36,14 +36,14 @@ test("a paused picture holds new messages until play, or until the cap", async (
   await send(page, `${tag} playing`);
   await expect(message(page, `${tag} playing`)).toBeVisible({ timeout: 5000 });
 
-  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await send(page, `${tag} resumed`);
   await page.waitForTimeout(3000);
   await expect(message(page, `${tag} resumed`)).toHaveCount(0);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(message(page, `${tag} resumed`)).toBeVisible({ timeout: 5000 });
 
-  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   const sent = Date.now();
   await send(page, `${tag} capped`);
   await expect(message(page, `${tag} capped`)).toBeVisible({ timeout: MAX_HOLD_MS + 5000 });
