@@ -109,6 +109,14 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
     await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
 
+  // A message that names a viewer is highlighted for them, and not for its sender or a guest.
+  await type(alice, `@BOB_${run} meet @alice_${run}`);
+  await expect(bob.locator("li.mentions-viewer")).toHaveCount(1);
+  for (const page of [alice, guest]) {
+    await expect(page.getByRole("listitem")).toHaveCount(2);
+    await expect(page.locator("li.mentions-viewer")).toHaveCount(0);
+  }
+
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });
 
@@ -167,25 +175,6 @@ test("the send box says why a message cannot go out, and keeps it", async ({ bro
   await expect(alice.getByRole("listitem")).toHaveText([/: first$/, /: back$/]);
 
   for (const page of [alice, moderator]) await page.context().close();
-});
-
-test("a message that mentions the viewer is highlighted for them alone", async ({ browser }) => {
-  const run = unique();
-  const broadcast = `mention-${run}.hang`;
-  const name = `alice_${run}`;
-  const alice = await join(browser, broadcast, name);
-  const bob = await join(browser, broadcast, `bob_${run}`);
-  const guest = await watch(browser, broadcast);
-
-  await type(bob, `hi @${name.toUpperCase()}`);
-  await type(alice, `my name is @${name}`);
-  const highlighted = (page: Page) => page.locator("li.mentions-viewer");
-  for (const page of [alice, bob, guest]) await expect(page.getByRole("listitem")).toHaveCount(2);
-  await expect(highlighted(alice)).toHaveText([/hi @ALICE_\w+$/]);
-  await expect(highlighted(bob)).toHaveCount(0);
-  await expect(highlighted(guest)).toHaveCount(0);
-
-  for (const page of [alice, bob, guest]) await page.context().close();
 });
 
 test("a draft survives a reload, and Up recalls sent messages", async ({ browser }) => {
