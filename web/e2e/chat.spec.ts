@@ -72,10 +72,59 @@ async function accountId(page: Page): Promise<string> {
   return JSON.parse(Buffer.from(payload, "base64").toString()).sub;
 }
 
+/** The colour of the first name in the log. */
+function nameColor(page: Page): Promise<string> {
+  const name = page.locator(".chat-user").first();
+  return name.evaluate((element) => getComputedStyle(element).color);
+}
+
 /** Types a message and presses Send. */
 async function type(page: Page, text: string): Promise<void> {
   await page.getByLabel("Message").fill(text);
   await page.getByRole("button", { name: "Send" }).click();
+}
+
+/**
+ * Replies, in a channel whose log has two messages: the quote, a click on it, and the parent's
+ * deletion.
+ */
+async function checkReplies(
+  broadcast: string,
+  { alice, bob, moderator, guest }: Record<"alice" | "bob" | "moderator" | "guest", Page>,
+  parentName: string,
+): Promise<void> {
+  const items = guest.getByRole("listitem");
+  const answer = bob.getByRole("button", { name: `Reply to ${parentName}` });
+  await type(alice, "who is here?");
+  await answer.click();
+  await expect(bob.locator(".chat-replying")).toContainText("who is here?");
+  await expect(bob.getByLabel("Message")).toBeFocused();
+  await type(bob, "me");
+  await expect(bob.locator(".chat-replying")).toHaveCount(0);
+  const quote = guest.locator(".chat-quote");
+  await expect(quote).toHaveText(`↩ ${parentName}: who is here?`);
+  await expect(guest.getByRole("button", { name: /^Reply to/ })).toHaveCount(0);
+
+  // A click on the quote finds the parent and flashes it.
+  await quote.click();
+  expect(await items.nth(2).evaluate((row) => row.getAnimations().length)).toBe(1);
+
+  // Deleting the parent empties the quote, live and after a reload, and keeps a reply back.
+  await answer.click();
+  const id = await items.nth(2).getAttribute("data-id");
+  await rpcAs(moderator, "chat:delete", { channel: `chat:${broadcast}`, id });
+  await expect(quote).toHaveText(`↩ ${parentName}: deleted`);
+  await type(bob, "too late");
+  await expect(bob.getByRole("alert")).toHaveText(
+    "Not sent: the message you are replying to is gone",
+  );
+  await expect(bob.getByLabel("Message")).toHaveValue("too late");
+  await expect(bob.locator(".chat-replying")).toBeVisible();
+  await bob.getByRole("button", { name: "Cancel reply" }).click();
+  await bob.getByRole("button", { name: "Send" }).click();
+  await expect(items).toHaveText([/: hello alice$/, /: from the mod$/, /: me$/, /: too late$/]);
+  await guest.reload();
+  await expect(quote).toHaveText(`↩ ${parentName}: deleted`);
 }
 
 test("accounts chat in a stream's channel, guests read it, and moderators delete", async ({
@@ -109,85 +158,22 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
     await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
 
-  for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
-});
-
-test("names keep their colour across pages, and roles show as badges", async ({ browser }) => {
-  const run = unique();
-  const broadcast = `names-${run}.hang`;
-  const alice = await join(browser, broadcast, `alice_${run}`);
-  const moderator = await join(browser, broadcast, `mod_${run}`, "moderator");
-  await type(alice, "hi");
-  await expect(moderator.getByRole("listitem")).toHaveCount(1);
-  await type(moderator, "hello");
-
-  const guest = await watch(browser, broadcast);
-  const items = guest.getByRole("listitem");
-  await expect(items).toHaveText([/: hi$/, /: hello$/]);
+  // Roles show as badges, and a name has one colour on every page and after a reload.
+  await type(moderator, "from the mod");
+  await expect(items).toHaveText([/: hello alice$/, /: from the mod$/]);
   await expect(items.first().getByRole("img")).toHaveCount(0);
   await expect(items.last().getByRole("img", { name: "Moderator" })).toBeVisible();
-
-  const color = (page: Page) =>
-    page
-      .locator(".chat-user")
-      .first()
-      .evaluate((name) => getComputedStyle(name).color);
-  const seen = await color(guest);
+  const seen = await nameColor(guest);
   // Not the text's own colour, so the token resolved.
   expect(seen).not.toBe(await items.first().evaluate((row) => getComputedStyle(row).color));
-  expect(await color(alice)).toBe(seen);
+  expect(await nameColor(bob)).toBe(seen);
   await guest.reload();
   await expect(items).toHaveCount(2);
-  expect(await color(guest)).toBe(seen);
+  expect(await nameColor(guest)).toBe(seen);
 
-  for (const page of [alice, moderator, guest]) await page.context().close();
-});
+  await checkReplies(broadcast, { alice, bob, moderator, guest }, `alice_${run}`);
 
-test("a reply quotes its parent, and one to a deleted message is kept back", async ({
-  browser,
-}) => {
-  const run = unique();
-  const broadcast = `replies-${run}.hang`;
-  const channel = `chat:${broadcast}`;
-  const alice = await join(browser, broadcast, `alice_${run}`);
-  const bob = await join(browser, broadcast, `bob_${run}`);
-  const moderator = await join(browser, broadcast, `mod_${run}`, "moderator");
-
-  await type(alice, "who is here?");
-  await bob.getByRole("button", { name: `Reply to alice_${run}` }).click();
-  await expect(bob.locator(".chat-replying")).toContainText("who is here?");
-  await expect(bob.getByLabel("Message")).toBeFocused();
-  await type(bob, "me");
-  await expect(bob.locator(".chat-replying")).toHaveCount(0);
-
-  const guest = await watch(browser, broadcast);
-  const quote = guest.locator(".chat-quote");
-  await expect(quote).toHaveText(`↩ alice_${run}: who is here?`);
-  await expect(guest.getByRole("button", { name: /^Reply to/ })).toHaveCount(0);
-
-  // A click on the quote finds the parent and flashes it.
-  await quote.click();
-  const parent = guest.getByRole("listitem").first();
-  expect(await parent.evaluate((row) => row.getAnimations().length)).toBe(1);
-
-  // Deleting the parent empties the quote, live and after a reload.
-  await bob.getByRole("button", { name: `Reply to alice_${run}` }).click();
-  const id = await bob.getByRole("listitem").first().getAttribute("data-id");
-  await rpcAs(moderator, "chat:delete", { channel, id });
-  await expect(quote).toHaveText(`↩ alice_${run}: deleted`);
-  await type(bob, "too late");
-  await expect(bob.getByRole("alert")).toHaveText(
-    "Not sent: the message you are replying to is gone",
-  );
-  await expect(bob.getByLabel("Message")).toHaveValue("too late");
-  await expect(bob.locator(".chat-replying")).toBeVisible();
-  await bob.getByRole("button", { name: "Cancel reply" }).click();
-  await bob.getByRole("button", { name: "Send" }).click();
-  await expect(guest.getByRole("listitem")).toHaveText([/: me$/, /: too late$/]);
-  await guest.reload();
-  await expect(quote).toHaveText(`↩ alice_${run}: deleted`);
-
-  for (const page of [alice, bob, moderator, guest]) await page.context().close();
+  for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });
 
 test("the send box says why a message cannot go out, and keeps it", async ({ browser }) => {
