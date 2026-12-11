@@ -570,3 +570,53 @@ test("the settings menu changes how the log looks, and highlight words work like
   await expect(menu.getByLabel("Highlight words")).toHaveValue("Banana, zzz");
   await expect(menu.getByText("No one is hidden.")).toBeVisible();
 });
+
+test("hiding a user removes their messages and replies to them for this viewer, in every channel", async ({
+  browser,
+}) => {
+  const run = unique();
+  const broadcast = `hide_${run}.hang`;
+  const [alice, bob, carol] = [`alice_${run}`, `bob_${run}`, `carol_${run}`];
+  const viewer = await join(browser, broadcast, alice);
+  const pageBob = await join(browser, broadcast, bob);
+  const pageCarol = await join(browser, broadcast, carol);
+  await type(viewer, "alice here");
+  await type(pageBob, "bob speaking");
+  await expect(pageCarol.getByRole("listitem")).toHaveCount(2);
+  await pageCarol.getByRole("button", { name: `Reply to ${bob}` }).click();
+  await type(pageCarol, "carol answers bob");
+  await type(pageCarol, "carol on her own");
+  const rows = viewer.getByRole("listitem");
+  await expect(rows).toHaveCount(4);
+
+  // The viewer's own card has nothing to hide.
+  const card = viewer.getByRole("dialog");
+  await viewer.getByRole("button", { name: alice }).first().click();
+  await expect(card.getByRole("listitem")).toHaveCount(1);
+  await expect(card.getByRole("button", { name: /messages$/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Close" }).click();
+
+  await viewer.getByRole("button", { name: bob }).first().click();
+  await card.getByRole("button", { name: "Hide messages" }).click();
+  await expect(card.getByRole("button", { name: "Show messages" })).toBeVisible();
+  await card.getByRole("button", { name: "Close" }).click();
+  // Bob's message and carol's reply to it are gone, and so is what bob sends next.
+  await expect(rows).toHaveText([/alice here$/, /carol on her own$/]);
+  await type(pageBob, "bob again");
+  await type(pageCarol, "carol once more");
+  await expect(rows).toHaveText([/alice here$/, /carol on her own$/, /carol once more$/]);
+  // Nobody else is affected.
+  await expect(pageCarol.getByRole("listitem")).toHaveCount(6);
+
+  // The choice is kept across reloads and other channels, and the menu undoes it.
+  await viewer.reload();
+  await expect(rows).toHaveText([/alice here$/, /carol on her own$/, /carol once more$/]);
+  const elsewhere = `other_${run}.hang`;
+  await viewer.goto(`${control.webUrl}/chat.html?broadcast=${elsewhere}`);
+  await expect(viewer.getByRole("status")).toHaveText(`joined chat:${elsewhere} as ${alice}`);
+  await viewer.getByRole("button", { name: "Chat settings" }).click();
+  await viewer.getByRole("button", { name: `Show messages from ${bob} again` }).click();
+  await expect(viewer.getByText("No one is hidden.")).toBeVisible();
+  await viewer.goto(`${control.webUrl}/chat.html?broadcast=${broadcast}`);
+  await expect(viewer.getByRole("listitem")).toHaveCount(6);
+});

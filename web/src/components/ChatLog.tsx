@@ -6,12 +6,14 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
+import { withoutHidden } from "../../chat/hidden.ts";
 import type { ChatLine } from "../../chat/room.ts";
 import { getSettings, subscribeSettings } from "../../chat/settings.ts";
 import { LogView } from "../../chat/virtual.ts";
@@ -22,9 +24,10 @@ interface Props extends Omit<RowProps, "line" | "onQuote" | "words"> {
   lines: readonly ChatLine[];
 }
 
-export function ChatLog({ id, lines, ...row }: Props) {
+export function ChatLog({ id, lines: all, ...row }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const settings = useSyncExternalStore(subscribeSettings, getSettings);
+  const lines = useMemo(() => withoutHidden(all, settings.hidden), [all, settings.hidden]);
   const [view] = useState(() => new LogView());
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   // Where the log was last scrolled to from here, to tell the viewer's scrolling apart; -1
