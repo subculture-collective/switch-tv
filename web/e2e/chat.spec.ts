@@ -72,6 +72,12 @@ async function accountId(page: Page): Promise<string> {
   return JSON.parse(Buffer.from(payload, "base64").toString()).sub;
 }
 
+/** The colour of the first name in the log. */
+function nameColor(page: Page): Promise<string> {
+  const name = page.locator(".chat-user").first();
+  return name.evaluate((element) => getComputedStyle(element).color);
+}
+
 /** Types a message and presses Send. */
 async function type(page: Page, text: string): Promise<void> {
   await page.getByLabel("Message").fill(text);
@@ -109,38 +115,20 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
     await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
 
-  for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
-});
-
-test("names keep their colour across pages, and roles show as badges", async ({ browser }) => {
-  const run = unique();
-  const broadcast = `names-${run}.hang`;
-  const alice = await join(browser, broadcast, `alice_${run}`);
-  const moderator = await join(browser, broadcast, `mod_${run}`, "moderator");
-  await type(alice, "hi");
-  await expect(moderator.getByRole("listitem")).toHaveCount(1);
-  await type(moderator, "hello");
-
-  const guest = await watch(browser, broadcast);
-  const items = guest.getByRole("listitem");
-  await expect(items).toHaveText([/: hi$/, /: hello$/]);
+  // Roles show as badges, and a name has one colour on every page and after a reload.
+  await type(moderator, "from the mod");
+  await expect(items).toHaveText([/: hello alice$/, /: from the mod$/]);
   await expect(items.first().getByRole("img")).toHaveCount(0);
   await expect(items.last().getByRole("img", { name: "Moderator" })).toBeVisible();
-
-  const color = (page: Page) =>
-    page
-      .locator(".chat-user")
-      .first()
-      .evaluate((name) => getComputedStyle(name).color);
-  const seen = await color(guest);
+  const seen = await nameColor(guest);
   // Not the text's own colour, so the token resolved.
   expect(seen).not.toBe(await items.first().evaluate((row) => getComputedStyle(row).color));
-  expect(await color(alice)).toBe(seen);
+  expect(await nameColor(bob)).toBe(seen);
   await guest.reload();
   await expect(items).toHaveCount(2);
-  expect(await color(guest)).toBe(seen);
+  expect(await nameColor(guest)).toBe(seen);
 
-  for (const page of [alice, moderator, guest]) await page.context().close();
+  for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });
 
 test("the send box says why a message cannot go out, and keeps it", async ({ browser }) => {
