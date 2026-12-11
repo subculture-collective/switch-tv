@@ -114,7 +114,7 @@ test("full screen and picture in picture", async ({ page }) => {
   await expect(bar.getByRole("button", { name: "Picture in picture" })).toBeVisible();
 });
 
-test("the arrow keys in the chat's picker leave the volume alone", async ({ page }) => {
+test("keys pressed in the chat's picker leave the player alone", async ({ page }) => {
   await signUp(page, `viewer_${unique()}`);
   await page.goto(`${control.webUrl}/`);
   await expect(page.locator("#status")).toHaveText(/behind live$/, { timeout: 30_000 });
@@ -127,5 +127,6 @@ test("the arrow keys in the chat's picker leave the volume alone", async ({ page
   await expect(picker.locator(".chat-pick").first()).toBeVisible();
   for (let n = 0; n < 3; n++) await page.keyboard.press("ArrowDown");
   await expect(picker.locator(".chat-pick:focus")).toHaveCount(1);
+  await page.keyboard.press("m");
   await expect(volume).toHaveValue("1");
 });

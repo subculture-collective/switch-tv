@@ -624,9 +624,10 @@ function BarButton({
   );
 }
 
-/** Whether a key press belongs to a field the viewer is typing in. */
+/** Whether a key press belongs to a field the viewer is typing in, or to an open dialog. */
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
+  if (target.closest("dialog, [role=dialog]")) return true;
   if (target.isContentEditable) return true;
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
   return target instanceof HTMLInputElement && target.type !== "range";
