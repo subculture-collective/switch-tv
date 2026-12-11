@@ -3,6 +3,10 @@ import { Centrifuge } from "centrifuge";
 import { signUp, unique } from "./accounts.ts";
 import { chat, control } from "./stack.ts";
 
+// One pixel that is red, then blue, for ever.
+const blinking =
+  "R0lGODlhAQABAIAAAP8AAAAA/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAQABAAACAkQBACH5BAAKAAAALAAAAAABAAEAAAICTAEAOw==";
+
 async function open(browser: Browser): Promise<Page> {
   return (await browser.newContext()).newPage();
 }
@@ -83,8 +87,13 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
 }) => {
   // A channel and accounts of its own, so earlier runs' history does not show up.
   const run = unique();
-  const broadcast = `chat-${run}.hang`;
-  const alice = await join(browser, broadcast, `alice_${run}`);
+  // Alice's own channel, so that its chat has her emote.
+  const broadcast = `alice_${run}.hang`;
+  const alice = await join(browser, broadcast, `alice_${run}`, "streamer");
+  const added = await alice.request.post(`${control.webUrl}/api/channels/alice_${run}/emotes`, {
+    data: { code: "Blink", image: blinking },
+  });
+  expect(added.status()).toBe(201);
   const bob = await join(browser, broadcast, `bob_${run}`);
 
   const there = await deliveryTime(alice, bob, "hello bob");
@@ -108,6 +117,38 @@ test("accounts chat in a stream's channel, guests read it, and moderators delete
   for (const page of [alice, bob, guest, moderator, late]) {
     await expect(page.getByRole("listitem")).toHaveText([/bob_\w+: hello alice$/]);
   }
+
+  // A message that names a viewer is highlighted for them, and not for its sender or a guest.
+  // Known shortcodes show as emoji, and the channel's codes as its emotes.
+  await type(alice, `@BOB_${run} meet @alice_${run} :fire: :no_such_emoji: Blink Blink123`);
+  await expect(bob.locator("li.mentions-viewer")).toHaveCount(1);
+  for (const page of [alice, guest]) {
+    await expect(page.getByRole("listitem")).toHaveCount(2);
+    await expect(page.locator("li.mentions-viewer")).toHaveCount(0);
+  }
+  const row = guest.getByRole("listitem").last();
+  await expect(row).toContainText("🔥 :no_such_emoji:  Blink123");
+  const emote = row.getByRole("img", { name: "Blink" });
+  await expect(emote).toHaveAttribute("title", "Blink");
+  await expect(emote).toHaveAttribute("src", /^\/api\/emotes\//);
+
+  // With reduced motion, an animated emote stands on its first frame, red.
+  await guest.emulateMedia({ reducedMotion: "reduce" });
+  const still = row.locator("canvas.chat-emote");
+  await expect
+    .poll(() =>
+      still.evaluate((canvas: HTMLCanvasElement) => [
+        ...(canvas.getContext("2d")?.getImageData(0, 0, 1, 1).data ?? []),
+      ]),
+    )
+    .toEqual([255, 0, 0, 255]);
+
+  // An image that does not load leaves its code.
+  await guest.emulateMedia({ reducedMotion: "no-preference" });
+  await guest.route("**/api/emotes/**", (route) => route.abort());
+  await guest.reload();
+  await expect(row).toContainText("🔥 :no_such_emoji: Blink Blink123");
+  await expect(row.getByRole("img")).toHaveCount(0);
 
   for (const page of [alice, bob, guest, moderator, late]) await page.context().close();
 });
@@ -167,80 +208,6 @@ test("the send box says why a message cannot go out, and keeps it", async ({ bro
   await expect(alice.getByRole("listitem")).toHaveText([/: first$/, /: back$/]);
 
   for (const page of [alice, moderator]) await page.context().close();
-});
-
-test("a message that mentions the viewer is highlighted for them alone", async ({ browser }) => {
-  const run = unique();
-  const broadcast = `mention-${run}.hang`;
-  const name = `alice_${run}`;
-  const alice = await join(browser, broadcast, name);
-  const bob = await join(browser, broadcast, `bob_${run}`);
-  const guest = await watch(browser, broadcast);
-
-  await type(bob, `hi @${name.toUpperCase()}`);
-  await type(alice, `my name is @${name}`);
-  const highlighted = (page: Page) => page.locator("li.mentions-viewer");
-  for (const page of [alice, bob, guest]) await expect(page.getByRole("listitem")).toHaveCount(2);
-  await expect(highlighted(alice)).toHaveText([/hi @ALICE_\w+$/]);
-  await expect(highlighted(bob)).toHaveCount(0);
-  await expect(highlighted(guest)).toHaveCount(0);
-
-  for (const page of [alice, bob, guest]) await page.context().close();
-});
-
-test("shortcodes show as emoji, and unknown ones as text", async ({ browser }) => {
-  const run = unique();
-  const page = await join(browser, `emoji-${run}.hang`, `emoji_${run}`);
-
-  await type(page, "so :fire: and :no_such_emoji:");
-  await expect(page.getByRole("listitem")).toHaveText([/: so 🔥 and :no_such_emoji:$/]);
-
-  await page.context().close();
-});
-
-// One pixel that is red, then blue, for ever.
-const blinking =
-  "R0lGODlhAQABAIAAAP8AAAAA/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAQABAAACAkQBACH5BAAKAAAALAAAAAABAAEAAAICTAEAOw==";
-
-test("a channel's emote codes show as images, still for reduced motion", async ({ browser }) => {
-  const run = unique();
-  // The streamer's own chat: the channel is their name.
-  const name = `emo_${run}`;
-  const page = await join(browser, `${name}.hang`, name, "streamer");
-  const added = await page.request.post(`${control.webUrl}/api/channels/${name}/emotes`, {
-    data: { code: "Blink", image: blinking },
-  });
-  expect(added.status()).toBe(201);
-  await page.reload();
-
-  await type(page, "hi Blink Blink123");
-  const row = page.getByRole("listitem");
-  const emote = row.getByRole("img", { name: "Blink" });
-  await expect(emote).toHaveAttribute("title", "Blink");
-  await expect(emote).toHaveAttribute("src", /^\/api\/emotes\//);
-  await expect(row).toHaveText(/: hi {2}Blink123$/);
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(row.locator("canvas.chat-emote")).toHaveCount(1);
-  // The first frame, red.
-  await expect
-    .poll(() =>
-      row
-        .locator("canvas")
-        .evaluate((canvas: HTMLCanvasElement) => [
-          ...(canvas.getContext("2d")?.getImageData(0, 0, 1, 1).data ?? []),
-        ]),
-    )
-    .toEqual([255, 0, 0, 255]);
-
-  // An image that does not load leaves its code.
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.route("**/api/emotes/**", (route) => route.abort());
-  await page.reload();
-  await expect(row).toHaveText(/: hi Blink Blink123$/);
-  await expect(row.getByRole("img")).toHaveCount(0);
-
-  await page.context().close();
 });
 
 test("a draft survives a reload, and Up recalls sent messages", async ({ browser }) => {
