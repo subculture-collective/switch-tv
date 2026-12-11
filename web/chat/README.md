@@ -4,6 +4,15 @@ The chat panel of the watch page (beside the video) and of the chat page
 (`chat.html`, no video). The protocol it speaks is in
 [deploy/chat](../../deploy/chat/README.md#client-protocol).
 
+## What a row shows
+
+The page reads each message's `text` itself and renders it as text, never as HTML
+([tokens.ts](tokens.ts)): `http` and `https` addresses become links, and `@name` is a
+mention when no letter, digit, `_` or `@` comes before it, so an email address is not
+one. A message that mentions the signed-in viewer by name, in any letter case, is
+highlighted ([attention.ts](attention.ts)), live and beside a recording. Guests see no
+highlight, and neither do the viewer's own messages.
+
 ## In step with the video
 
 Every message carries `received_at_ms`, when the chat service received it. The

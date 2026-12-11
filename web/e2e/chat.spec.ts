@@ -169,6 +169,25 @@ test("the send box says why a message cannot go out, and keeps it", async ({ bro
   for (const page of [alice, moderator]) await page.context().close();
 });
 
+test("a message that mentions the viewer is highlighted for them alone", async ({ browser }) => {
+  const run = unique();
+  const broadcast = `mention-${run}.hang`;
+  const name = `alice_${run}`;
+  const alice = await join(browser, broadcast, name);
+  const bob = await join(browser, broadcast, `bob_${run}`);
+  const guest = await watch(browser, broadcast);
+
+  await type(bob, `hi @${name.toUpperCase()}`);
+  await type(alice, `my name is @${name}`);
+  const highlighted = (page: Page) => page.locator("li.mentions-viewer");
+  for (const page of [alice, bob, guest]) await expect(page.getByRole("listitem")).toHaveCount(2);
+  await expect(highlighted(alice)).toHaveText([/hi @ALICE_\w+$/]);
+  await expect(highlighted(bob)).toHaveCount(0);
+  await expect(highlighted(guest)).toHaveCount(0);
+
+  for (const page of [alice, bob, guest]) await page.context().close();
+});
+
 test("a draft survives a reload, and Up recalls sent messages", async ({ browser }) => {
   const run = unique();
   const broadcast = `drafts-${run}.hang`;

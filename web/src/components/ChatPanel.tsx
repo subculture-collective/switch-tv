@@ -40,6 +40,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     lines,
     dropped,
     canSend,
+    viewer,
     room: rules,
     sendError,
     held,
@@ -93,7 +94,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
         }}
       >
         {lines.map((line) => (
-          <ChatRow key={line.id} line={line} />
+          <ChatRow key={line.id} line={line} viewer={viewer} />
         ))}
       </ul>
       <p id={id("dropped")} className="chat-dropped" hidden={dropped === 0}>

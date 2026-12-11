@@ -43,6 +43,16 @@
 .chat-mention {
   font-weight: 700;
 }
+/* A message that mentions the viewer: a tint and a bar, from the theme's mint. */
+.chat-log li.mentions-viewer {
+  padding-left: 8px;
+  background: color-mix(in srgb, var(--mint) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--mint);
+}
+/* On the tint the link colour is too faint in the light theme. */
+.chat-log li.mentions-viewer a {
+  color: var(--ink);
+}
 .chat-dropped {
   margin: 0;
   font-size: 13px;

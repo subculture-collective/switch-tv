@@ -57,6 +57,8 @@ export interface ChatState {
   dropped: number;
   /** Signed in, so this viewer can send. */
   canSend: boolean;
+  /** The signed-in account's name; null for a guest. */
+  viewer: string | null;
   room: RoomRules;
   /** Why the last message was not sent; null after a message goes through. */
   sendError: SendError | null;
@@ -88,6 +90,7 @@ export const initialChat: ChatState = {
   lines: [],
   dropped: 0,
   canSend: false,
+  viewer: null,
   room: openRoom,
   sendError: null,
   held: null,
@@ -174,7 +177,7 @@ export class ChatRoom {
     this.#client = client;
     const sub = client.newSubscription(channel);
     this.#sub = sub;
-    this.#set({ canSend: Boolean(name) });
+    this.#set({ canSend: Boolean(name), viewer: name });
     this.#timer = setInterval(() => this.#showDue(), TICK_MS);
 
     const report = (what: string) => (event: { error: { message: string } }) => {
