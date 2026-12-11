@@ -15,7 +15,7 @@ units=(switch-tv-mixer.service switch-tv-recorder.service switch-tv-packager.ser
   switch-tv-transcode.service switch-tv-ingest.service switch-tv-web.service
   switch-tv-control.service switch-tv-chat-gateway.service switch-tv-chat.service
   switch-tv-nats.service switch-tv-probe.service switch-tv-probe-stream.service
-  switch-tv-probe-packager.service)
+  switch-tv-probe-packager.service switch-tv-backup.timer switch-tv-backup.service)
 systemctl disable --now "${units[@]}" 2>/dev/null || true
 for unit in "${units[@]}"; do rm -f "/etc/systemd/system/$unit"; done
 systemctl daemon-reload
@@ -39,7 +39,7 @@ for file in controld ingestd chatd nats-server centrifugo mediamtx switch-tv-pac
   switch-tv-recorder caddy node; do
   rm -f "$lib/bin/$file"
 done
-rm -rf "$lib/services" "$lib/web" "$lib/playwright" "$lib/probe"
+rm -rf "$lib/services" "$lib/web" "$lib/playwright" "$lib/probe" "$lib/backup.sh"
 rm -rf "$etc/web" "$etc/chat/nats.conf" "$etc/chat/centrifugo.json" "$etc/streams.env" \
   "$etc"/probe-*.env "$etc/probe.env"
 
