@@ -146,6 +146,8 @@ export default defineConfig({
         DIRECTORY_RELAY_URL: `${relayUrl}/?jwt=${relayToken({ subscribe: [""] })}`,
         // Short, so directory.spec.ts sees viewers come and go; 30 s outside tests.
         VIEWER_HEARTBEAT: "1s",
+        // Each test account comes from its own address (e2e/accounts.ts).
+        TRUST_PROXY: "true",
         RELAY_SIGNING_KEY: relayAuth.signingKey,
         RELAY_URL: relayUrl,
         RELAY_TOKEN_TTL: `${relayAuth.viewerTtlSeconds}s`,

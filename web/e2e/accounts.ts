@@ -36,7 +36,15 @@ export function unique(): string {
 
 export async function signUp(page: Page, name: string, role = "viewer"): Promise<void> {
   const email = `${name}@example.com`;
+  // An address of its own (TRUST_PROXY in playwright.config.ts), so that a whole run's
+  // accounts do not share one client's sign-up limit.
+  const byte = () => Math.floor(Math.random() * 256);
+  const from = { "x-forwarded-for": `10.${byte()}.${byte()}.${byte()}` };
+  await page.route("**/api/auth/verify-email", (route) =>
+    route.continue({ headers: { ...route.request().headers(), ...from } }),
+  );
   const sent = await page.request.post(`${webUrl}/api/auth/sign-up`, {
+    headers: from,
     data: { email, name, password: "correct horse battery", birth_date: "1990-05-05" },
   });
   expect(sent.status()).toBe(202);
