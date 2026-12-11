@@ -297,6 +297,30 @@ code {
   gap: 8px;
   min-height: 42px;
 }
+/* A channel's round badge and its LIVE tag, on the watch and channel pages. */
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-weight: 800;
+  color: var(--on-mint);
+  background: var(--mint);
+}
+.live-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  padding: 0 6px;
+  font: 800 12px var(--display);
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: #c22d4b;
+  border-radius: 4px;
+}
 .avatar {
   width: 38px;
   height: 38px;

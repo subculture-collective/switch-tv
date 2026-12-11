@@ -137,6 +137,7 @@ func main() {
 	public.Handle("/", service.Handler())
 	public.Handle("/api/directory", channels)
 	public.Handle("/api/directory/", channels)
+	public.Handle("GET /api/categories", channels)
 	public.Handle("GET /api/search", channels)
 	sessions, err := sessionHandler()
 	if err != nil {
