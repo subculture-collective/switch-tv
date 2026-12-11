@@ -21,6 +21,7 @@ import markViolet from "./marks/mark-violet.svg";
 import { NotificationBell } from "./NotificationBell.tsx";
 import { SearchBox } from "./SearchBox.tsx";
 import { SideBar } from "./SideBar.tsx";
+import { useMenu } from "./useMenu.ts";
 
 const marks: Record<Theme, string> = { light: markPrimary, dark: markDark, violet: markViolet };
 const labels: Record<ThemeChoice, string> = {
@@ -47,6 +48,8 @@ export function Shell({
 }) {
   const [choice, setChoice] = useState<ThemeChoice>(storedChoice);
   const [, redraw] = useState(0);
+  // The links' menu, on a phone.
+  const menu = useMenu();
   useEffect(() => onSystemChange(() => redraw((n) => n + 1)), []);
   useEffect(() => {
     const follow = () => setChoice(storedChoice());
@@ -64,22 +67,42 @@ export function Shell({
         Skip to content
       </a>
       <header className="shell-bar">
-        <a className="brand" href="/directory.html">
+        <a className="brand" href="/home.html">
           <img src={marks[shownTheme(choice)]} alt="" width="36" height="36" />
           <span className="brand-name">ZAAL</span>
         </a>
-        <nav className="shell-nav" aria-label="Main">
-          <a href="/directory.html" aria-current={current === "directory" ? "page" : undefined}>
-            Live channels
-          </a>
-          <a href="/following.html" aria-current={current === "following" ? "page" : undefined}>
-            Following
-          </a>
-          <a href="/account.html" aria-current={current === "account" ? "page" : undefined}>
-            Account
-          </a>
-          <a href="/">About Zaal</a>
-        </nav>
+        <div className="shell-menu" ref={menu.root}>
+          <button
+            ref={menu.button}
+            type="button"
+            className="shell-menu-button"
+            aria-label="Menu"
+            aria-expanded={menu.open}
+            aria-controls="shell-nav"
+            onClick={() => menu.setOpen(!menu.open)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="20" height="20">
+              <path stroke="currentColor" strokeWidth="2" d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+          <nav
+            id="shell-nav"
+            className="shell-nav"
+            aria-label="Main"
+            data-open={menu.open || undefined}
+          >
+            <a href="/directory.html" aria-current={current === "directory" ? "page" : undefined}>
+              Live channels
+            </a>
+            <a href="/following.html" aria-current={current === "following" ? "page" : undefined}>
+              Following
+            </a>
+            <a href="/account.html" aria-current={current === "account" ? "page" : undefined}>
+              Account
+            </a>
+            <a href="/">About Zaal</a>
+          </nav>
+        </div>
         <SearchBox />
         <select
           className="themes-compact"
