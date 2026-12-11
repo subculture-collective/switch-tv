@@ -111,6 +111,10 @@ test("the overlay keeps the messages that fit, and fades them", async ({ browser
   await expect(fading.locator(".overlay-row")).not.toHaveCount(0);
   await expect(fading.locator(".overlay-row")).toHaveCount(0, { timeout: 8000 });
   await expect(rows.last()).toHaveText(/: m12$/);
+
+  // The newest stays in a window too short for it.
+  await page.setViewportSize({ width: 360, height: 20 });
+  await expect(rows).toHaveText([/: m12$/]);
 });
 
 test("the overlay says what is wrong with its address", async ({ page }) => {

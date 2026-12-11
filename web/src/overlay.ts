@@ -43,10 +43,12 @@ function start(log: HTMLElement, size: number, fade: number): void {
     rows.delete(id);
   };
 
-  // Keeps the rows that fit: the oldest leave at the top.
+  // Keeps the rows that fit: the oldest leave at the top. The newest stays, however tall.
   const fit = () => {
-    while (log.firstElementChild && log.firstElementChild.getBoundingClientRect().top < 0) {
-      retire((log.firstElementChild as HTMLElement).dataset.id ?? "");
+    while (log.childElementCount > 1) {
+      const oldest = log.firstElementChild as HTMLElement;
+      if (oldest.getBoundingClientRect().top >= 0) return;
+      retire(oldest.dataset.id ?? "");
     }
   };
 
