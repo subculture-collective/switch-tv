@@ -66,7 +66,7 @@ export function reached(messages: readonly ReplayMessage[], frameTime: number | 
 }
 
 /** A replayed message as a line of the chat log. */
-export function replayLine(message: ReplayMessage): ChatLine {
+export function replayLine(message: ReplayMessage, ordinal: number): ChatLine {
   return {
     id: message.id,
     userId: message.user_id,
@@ -75,6 +75,7 @@ export function replayLine(message: ReplayMessage): ChatLine {
     color: message.color,
     badges: message.badges,
     receivedAtMs: message.received_at_ms,
+    ordinal,
     pending: false,
     reply: message.reply,
   };

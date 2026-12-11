@@ -1,7 +1,7 @@
 // One chat message as a row of the log: the local time, the sender and the text, with links,
 // mentions, emoji and emotes made from web/chat/tokens.ts. Text is only ever rendered as text.
 import { memo, useSyncExternalStore } from "react";
-import { mentionsViewer } from "../../chat/attention.ts";
+import { isHighlighted } from "../../chat/attention.ts";
 import type { CardTarget } from "../../chat/card.ts";
 import { emojiByShortcode, hasShortcode, subscribeEmoji } from "../../chat/emoji.ts";
 import type { ChatLine } from "../../chat/room.ts";
@@ -17,6 +17,8 @@ export interface Props {
   viewer: string | null;
   /** The channel's emotes by code, once read. */
   emotes: ReadonlyMap<string, Emote> | undefined;
+  /** Words that highlight a message, from the viewer's settings. */
+  words: readonly string[];
   /** Gives the row a reply button. */
   onReply?: (line: ChatLine) => void;
   /** Finds the message a reply quotes, by its ID. */
@@ -32,6 +34,7 @@ export const ChatRow = memo(function ChatRow({
   line,
   viewer,
   emotes,
+  words,
   onReply,
   onQuote,
   onUser,
@@ -42,7 +45,8 @@ export const ChatRow = memo(function ChatRow({
   );
   const classes = ["chat-row"];
   if (line.pending) classes.push("pending");
-  if (mentionsViewer(line, viewer)) classes.push("mentions-viewer");
+  if (line.ordinal % 2) classes.push("odd");
+  if (isHighlighted(line, viewer, words)) classes.push("mentions-viewer");
   return (
     <li data-id={line.id} data-received-at={line.receivedAtMs} className={classes.join(" ")}>
       {line.reply && <ReplyQuote reply={line.reply} onQuote={onQuote} />}
