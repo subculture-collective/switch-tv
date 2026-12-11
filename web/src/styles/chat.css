@@ -300,19 +300,22 @@
   border-color: var(--mint);
 }
 /* Over the log, from the send box up, as wide as the box. */
-.chat-picker-panel {
+.chat-picker-panel,
+.chat-suggest {
   position: absolute;
   inset: auto 0 calc(100% + 6px);
   z-index: 3;
+  background: var(--felt);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.chat-picker-panel {
   display: flex;
   flex-direction: column;
   gap: 6px;
   max-height: min(340px, 55dvh);
   padding: 8px;
-  background: var(--felt);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
 }
 .chat-picker-search {
   flex: none;
@@ -376,6 +379,40 @@
 }
 .chat-picker-note:empty {
   display: none;
+}
+.chat-suggest {
+  max-height: 50dvh;
+  padding: 4px;
+  overflow-y: auto;
+}
+.chat-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 2px 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.chat-suggestion:hover {
+  background: var(--board);
+}
+/* The one the arrow keys are on, from the theme's mint like a mention. */
+.chat-suggestion[aria-selected="true"] {
+  background: color-mix(in srgb, var(--mint) 22%, transparent);
+  box-shadow: inset 3px 0 0 var(--mint);
+}
+.chat-suggestion .chat-emote {
+  height: 26px;
+}
+.chat-suggestion-hint {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--quiet);
+  text-overflow: ellipsis;
 }
 .chat-send :disabled {
   opacity: 0.6;

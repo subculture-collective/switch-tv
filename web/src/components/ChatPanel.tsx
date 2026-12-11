@@ -26,6 +26,7 @@ import { useEmotes } from "./ChatEmote.tsx";
 import { ChatLog } from "./ChatLog.tsx";
 import { ChatPicker } from "./ChatPicker.tsx";
 import { ReplyingTo, useReply } from "./ChatReply.tsx";
+import { useCompletion } from "./ChatSuggest.tsx";
 
 interface Props {
   config: ChatConfig;
@@ -93,6 +94,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
     }
   }
 
+  const completion = useCompletion({ idPrefix, text, lines, viewer, emotes, put });
   const id = (name: string) => `${idPrefix}${name}`;
   return (
     <section className="chat-panel" aria-label="Chat">
@@ -141,8 +143,13 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
           required
           disabled={!canSend || Boolean(rules.banned)}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          {...completion.input}
+          onChange={(event) => {
+            setText(event.target.value);
+            completion.typed(event.target);
+          }}
           onKeyDown={(event) => {
+            if (completion.key(event)) return;
             if (event.key === "Escape") setReplyTo(null);
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             const key = event.key === "ArrowUp" ? "up" : "down";
@@ -167,6 +174,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
             )
           }
         />
+        {completion.list}
         <button className="btn fill" type="submit" disabled={!canSend || Boolean(block) || tooLong}>
           Send
         </button>
