@@ -28,6 +28,16 @@ typed. A message that mentions the signed-in viewer by name, in any letter case,
 replies to them is highlighted ([attention.ts](attention.ts)), live and beside a
 recording. Guests see no highlight, and the viewer's own messages get none.
 
+## Channel emotes
+
+A whole word that is the code of one of the channel's
+[emotes](../../control/README.md#emotes), in the same letter case, shows as its image at
+text height, with the code as alternative text and tooltip: `Kappa!` does, `Kappa123`
+does not. The page reads the list of the channel it opens ([emotes.ts](emotes.ts)), so
+emotes uploaded later show after a reload. An image that does not load shows as its code,
+and a viewer who asks for reduced motion sees the first frame of an animated one
+([ChatEmote.tsx](../src/components/ChatEmote.tsx)).
+
 ## Emoji
 
 [emoji-data.ts](emoji-data.ts) is the catalogue: every emoji with its Unicode name,

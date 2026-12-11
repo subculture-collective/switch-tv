@@ -72,6 +72,36 @@ test("colons around a word do not hide a link", () => {
   );
 });
 
+test("a whole word that is one of the channel's emotes becomes the emote", () => {
+  const kappa = { code: "Kappa", url: "/api/emotes/alice/Kappa-0.png", width: 28, height: 28 };
+  const emotes = new Map([["Kappa", kappa]]);
+  assert.deepEqual(tokenize("(Kappa) Kappa!", { emotes }), [
+    { kind: "text", text: "(" },
+    { kind: "emote", text: "Kappa", emote: kappa },
+    { kind: "text", text: ") " },
+    { kind: "emote", text: "Kappa", emote: kappa },
+    { kind: "text", text: "!" },
+  ]);
+  const others = [
+    "Kappa123",
+    "xKappa",
+    "Kappa_",
+    "éKappa",
+    "kappa",
+    "@Kappa",
+    ":Kappa:",
+    "https://a.example/Kappa",
+  ];
+  for (const text of others) {
+    assert.equal(
+      tokenize(text, { emotes }).some((token) => token.kind === "emote"),
+      false,
+      text,
+    );
+  }
+  assert.equal(tokenize("seehttps://a.example/", { emotes })[1].kind, "link");
+});
+
 test("markup stays text", () => {
   const text = '<img src=x onerror="alert(1)">';
   assert.deepEqual(tokenize(text), [{ kind: "text", text }]);
