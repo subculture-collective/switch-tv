@@ -172,7 +172,9 @@ test("a busy log mounts only the rows in view, and pauses when scrolled up", asy
     `chat log: ${sent} lines, ${mounted} rows mounted, ${perFrame.toFixed(1)} ms busy a frame`,
   );
   expect(mounted).toBeLessThan(300);
-  expect(perFrame).toBeLessThan(16);
+  // Two frames at 60 Hz. Locally this takes 3 to 4 ms; on GitHub's shared runners, with other
+  // tests running beside it, 4 to 17 ms, so one frame's worth failed on runner noise alone.
+  expect(perFrame).toBeLessThan(33);
 
   // In the narrowest panel rows wrap again, and the paused view stays put.
   await log.hover();
