@@ -67,6 +67,24 @@ That is more than the 34–91 ms measured for
 between sessions was not examined. The latency here is added before the relay;
 neither LL-HLS nor a real network was measured.
 
+## The log
+
+The panel mounts only the rows in view and 300 px either side of them
+([virtual.ts](virtual.ts), [ChatLog.tsx](../src/components/ChatLog.tsx)), so a long
+channel stays a few dozen rows of DOM. A row counts as one line high until it has
+been mounted and measured, and is measured again when it changes size. The room
+keeps the newest 5,000 lines.
+
+The log follows the newest message. Scrolling up pauses it: the rows on screen stay
+where they are while messages arrive, are deleted or change height around them, and
+a button counts the new ones and goes back to the end, as scrolling there does.
+Screen readers have new messages announced while the log follows, not while it is
+paused. `ChatLog`'s `scrollToMessage(id)` pauses the log at a message that is still
+loaded.
+
+[chatlog.spec.ts](../e2e/chatlog.spec.ts) feeds a page 5,000 lines of history and
+then 50 messages a second for 30 s, from a stand-in for the gateway.
+
 ## Beside a recording
 
 The VOD page (`vod.html`, [src/vod.ts](../src/vod.ts)) plays a finished broadcast

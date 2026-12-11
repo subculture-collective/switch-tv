@@ -1,13 +1,6 @@
 // The chat panel: a stream's messages, each held until the picture reaches it, and a box to
 // send. Used on its own by the pop-out chat page and beside the video on the watch page.
-import {
-  type FormEvent,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { countChars, MAX_CHARS, roomRules, sendBlock } from "../../chat/composer.ts";
 import {
   loadDraft,
@@ -21,7 +14,7 @@ import { ChatRoom, initialChat, type RoomRules } from "../../chat/room.ts";
 import type { ChatConfig } from "../config.ts";
 import type { Held } from "../moderation.ts";
 import "../styles/chat.css";
-import { ChatRow } from "./ChatRow.tsx";
+import { ChatLog } from "./ChatLog.tsx";
 
 interface Props {
   config: ChatConfig;
@@ -51,14 +44,6 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
   const block = canSend ? sendBlock(rules, now) : null;
   const chars = countChars(text);
   const tooLong = chars > MAX_CHARS;
-  const log = useRef<HTMLUListElement>(null);
-  const atEnd = useRef(true);
-
-  // Follow the newest message if the log was scrolled to the end before it came.
-  useLayoutEffect(() => {
-    const element = log.current;
-    if (lines.length && element && atEnd.current) element.scrollTop = element.scrollHeight;
-  }, [lines]);
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -82,20 +67,7 @@ export function ChatPanel({ config, frameTime, idPrefix = "" }: Props) {
         {status}
       </p>
       {held && room && <HeldQueue held={held} decide={(...args) => void room.decide(...args)} />}
-      <ul
-        id={id("log")}
-        ref={log}
-        className="chat-log"
-        aria-live="polite"
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight < 4;
-        }}
-      >
-        {lines.map((line) => (
-          <ChatRow key={line.id} line={line} />
-        ))}
-      </ul>
+      <ChatLog id={id("log")} lines={lines} />
       <p id={id("dropped")} className="chat-dropped" hidden={dropped === 0}>
         {dropped} messages not shown while chat was busy
       </p>

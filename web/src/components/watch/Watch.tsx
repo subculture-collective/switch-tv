@@ -22,8 +22,8 @@ import { allowsMature, confirmMature, matureConfirmed } from "../../mature.ts";
 import { liveBroadcastRecording, pastBroadcasts, type Recording, vodPage } from "../../past.ts";
 import { relaySession } from "../../session.ts";
 import "../../styles/watch.css";
+import { ChatLog } from "../ChatLog.tsx";
 import { ChatPanel } from "../ChatPanel.tsx";
-import { ChatRow } from "../ChatRow.tsx";
 import { PlayerFrame } from "../player/PlayerFrame.tsx";
 import { usePlayer } from "../player/usePlayer.ts";
 import {
@@ -526,11 +526,7 @@ function ReplayChat({
       <p id="chat-status" role="status" className="chat-status">
         {status}
       </p>
-      <ul id="chat-log" className="chat-log" aria-live="polite">
-        {lines.slice(0, shown).map((line) => (
-          <ChatRow key={line.id} line={line} />
-        ))}
-      </ul>
+      <ChatLog id="chat-log" lines={lines.slice(0, shown)} />
     </section>
   );
 }
