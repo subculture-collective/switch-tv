@@ -8,6 +8,7 @@ import type { ChatConfig } from "../src/config.ts";
 import { type Held, QUEUE_POLL_MS } from "../src/moderation.ts";
 import { Hold } from "./hold.ts";
 import type { Identity } from "./identity.ts";
+import { type Reply, repliesTo, unquote } from "./replies.ts";
 
 interface Message extends Identity {
   id: string;
@@ -16,6 +17,7 @@ interface Message extends Identity {
   received_at_ms: number;
   /** Held for review; only the sender gets it so marked. */
   pending?: boolean;
+  reply?: Reply;
 }
 
 /** A message on screen. */
@@ -27,6 +29,10 @@ export interface ChatLine extends Identity {
   receivedAtMs: number;
   /** The sender's own message, waiting for a moderator. */
   pending: boolean;
+  /** The message this one answers. */
+  reply?: Reply;
+  /** It answers one of this viewer's messages, which counts as a mention. */
+  repliesToViewer: boolean;
 }
 
 /** The room's rules as this viewer meets them. Deadlines are in local `Date.now()` time. */
@@ -137,6 +143,8 @@ export class ChatRoom {
   #state: ChatState = initialChat;
   // This viewer's account, to tell which live time-outs and bans are theirs.
   #userId = "";
+  // And name, to tell which replies are to them; empty for a guest.
+  #name = "";
   readonly #listeners = new Set<() => void>();
   readonly #seen = new Set<string>();
   // Remembered, as a deletion can arrive before the history that still holds the message,
@@ -173,6 +181,7 @@ export class ChatRoom {
     const { client, name } = await openSession(gatewayUrl);
     if (this.#stopped) return;
     this.#client = client;
+    this.#name = name ?? "";
     const sub = client.newSubscription(channel);
     this.#sub = sub;
     this.#set({ canSend: Boolean(name) });
@@ -232,13 +241,17 @@ export class ChatRoom {
     this.#client?.disconnect();
   }
 
-  /** Sends a message; on failure `sendError` says why and the promise rejects. */
-  async send(text: string): Promise<void> {
+  /**
+   * Sends a message, answering the one with the ID `replyTo` if given; on failure
+   * `sendError` says why and the promise rejects.
+   */
+  async send(text: string, replyTo?: string): Promise<void> {
     const client = this.#client;
     if (!client) throw new Error("not connected");
     try {
       // Taken from the reply, as a busy channel's batch may leave it out.
-      this.#receive((await client.rpc("chat:send", { channel: this.config.channel, text })).data);
+      const message = { channel: this.config.channel, text, reply_to: replyTo };
+      this.#receive((await client.rpc("chat:send", message)).data);
       this.#showDue();
       const { room } = this.#state;
       const nextSendAt =
@@ -346,6 +359,8 @@ export class ChatRoom {
     this.#deleted.add(id);
     this.#pending.delete(id);
     this.#drop(id);
+    const lines = unquote(this.#state.lines, this.#deleted);
+    if (lines !== this.#state.lines) this.#set({ lines });
   }
 
   #drop(id: string): void {
@@ -364,11 +379,14 @@ export class ChatRoom {
       badges: message.badges,
       receivedAtMs: message.received_at_ms,
       pending: Boolean(message.pending),
+      reply: message.reply,
+      repliesToViewer: repliesTo(message.reply, this.#name),
     };
     const lines = [...this.#state.lines];
     const later = lines.findIndex((other) => other.receivedAtMs > line.receivedAtMs);
     lines.splice(later === -1 ? lines.length : later, 0, line);
-    this.#set({ lines });
+    // The message it answers may have been deleted while this one was on its way.
+    this.#set({ lines: unquote(lines, this.#deleted) });
   }
 
   #showDue(): void {

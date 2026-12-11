@@ -96,6 +96,8 @@ type Message struct {
 	Color string `json:"color"`
 	// Badges are the sender's role, if it is "streamer", "moderator" or "admin".
 	Badges []string `json:"badges"`
+	// Reply quotes the message this one answers, if it answers one.
+	Reply *Reply `json:"reply,omitempty"`
 	// ReceivedAtMS is when the chat service received the message, in Unix milliseconds.
 	ReceivedAtMS int64 `json:"received_at_ms"`
 	// Pending marks a message held for review. Only its sender gets it so
@@ -303,7 +305,8 @@ func newService(cfg Config) (*Service, error) {
 
 // send moderates a message that the service received at receivedAt, then
 // holds it for review, or logs it and queues it for the channel's next batch.
-func (s *Service) send(ctx context.Context, channel string, from caller, text string, receivedAt time.Time) (Message, error) {
+// replyTo, if set, is the message it answers.
+func (s *Service) send(ctx context.Context, channel string, from caller, text, replyTo string, receivedAt time.Time) (Message, error) {
 	stream, err := streamFor(channel)
 	if err != nil {
 		return Message{}, err
@@ -323,6 +326,13 @@ func (s *Service) send(ctx context.Context, channel string, from caller, text st
 	if s.blocklist.matches(text) {
 		return Message{}, &refusal{codeBlocked, "your message contains a blocked term"}
 	}
+	// Before slow mode, which counts the message: a refused reply costs no wait.
+	var reply *Reply
+	if replyTo != "" {
+		if reply, err = s.quote(ctx, stream, replyTo); err != nil {
+			return Message{}, err
+		}
+	}
 	if !from.moderator() {
 		if err := s.checkSlowMode(ctx, stream, from.id, receivedAt); err != nil {
 			return Message{}, err
@@ -336,6 +346,7 @@ func (s *Service) send(ctx context.Context, channel string, from caller, text st
 		Text:         text,
 		Color:        colorFor(from.id),
 		Badges:       badgesFor(from.role),
+		Reply:        reply,
 		ReceivedAtMS: receivedAt.UnixMilli(),
 	}
 	// Moderators are the reviewers, so their messages are not held.
@@ -423,6 +434,9 @@ func (s *Service) recent(ctx context.Context, channel string, from caller) (Hist
 			return History{}, fmt.Errorf("decode history of %s: %w", channel, err)
 		}
 		msg.complete()
+		if msg.Reply != nil && slices.Contains(history.Deleted, msg.Reply.ID) {
+			msg.Reply.Text = ""
+		}
 		if !slices.Contains(history.Deleted, msg.ID) {
 			history.Messages = append(history.Messages, msg)
 		}
@@ -470,7 +484,7 @@ func (s *Service) replay(ctx context.Context, channel string, fromMS, toMS int64
 			return Replay{}, err
 		}
 		if meta.Timestamp.After(to.Add(replayLate)) {
-			return page, nil
+			return page, s.unquoteDeleted(ctx, stream, page.Messages)
 		}
 		page.Next = meta.Sequence.Stream
 		var msg Message
@@ -485,7 +499,7 @@ func (s *Service) replay(ctx context.Context, channel string, fromMS, toMS int64
 	if len(logged) < ReplayPage {
 		page.Next = 0
 	}
-	return page, nil
+	return page, s.unquoteDeleted(ctx, stream, page.Messages)
 }
 
 // read returns what a stream holds on one subject, oldest first.

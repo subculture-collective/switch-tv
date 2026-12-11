@@ -4,14 +4,22 @@ import { memo } from "react";
 import type { ChatLine } from "../../chat/room.ts";
 import { tokenize } from "../../chat/tokens.ts";
 import { ChatName } from "./ChatName.tsx";
+import { ReplyButton, ReplyQuote } from "./ChatReply.tsx";
 
-export const ChatRow = memo(function ChatRow({ line }: { line: ChatLine }) {
+interface Props {
+  line: ChatLine;
+  /** Gives the row a reply button. */
+  onReply?: (line: ChatLine) => void;
+}
+
+export const ChatRow = memo(function ChatRow({ line, onReply }: Props) {
   return (
     <li
       data-id={line.id}
       data-received-at={line.receivedAtMs}
       className={line.pending ? "chat-row pending" : "chat-row"}
     >
+      {line.reply && <ReplyQuote reply={line.reply} />}
       <time className="chat-time" dateTime={new Date(line.receivedAtMs).toISOString()}>
         {new Date(line.receivedAtMs).toLocaleTimeString()}
       </time>{" "}
@@ -37,6 +45,7 @@ export const ChatRow = memo(function ChatRow({ line }: { line: ChatLine }) {
         })}
       </span>
       {line.pending && <span className="chat-note"> (waiting for review)</span>}
+      {onReply && !line.pending && <ReplyButton line={line} onReply={onReply} />}
     </li>
   );
 });
