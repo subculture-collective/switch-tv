@@ -31,6 +31,8 @@ export interface ChatLine extends Identity {
   text: string;
   /** The server's receive time, in Unix milliseconds; lines are in this order. */
   receivedAtMs: number;
+  /** Where the line came in the order shown, for alternating backgrounds. */
+  ordinal: number;
   /** The sender's own message, waiting for a moderator. */
   pending: boolean;
   /** The message this one answers. */
@@ -159,6 +161,7 @@ export class ChatRoom {
   readonly #held = new Hold<Message>();
   // The sender's own messages that wait for a moderator, shown at once and marked.
   readonly #pending = new Set<string>();
+  #ordinal = 0;
   #client: Centrifuge | undefined;
   #sub: Subscription | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -391,6 +394,7 @@ export class ChatRoom {
       color: message.color,
       badges: message.badges,
       receivedAtMs: message.received_at_ms,
+      ordinal: this.#ordinal++,
       pending: Boolean(message.pending),
       reply: message.reply,
     };

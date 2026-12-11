@@ -65,6 +65,8 @@
 }
 .chat-user {
   font-weight: 700;
+  /* ChatName gives --name the sender's colour. */
+  color: var(--name);
 }
 .chat-badge {
   display: inline-block;
@@ -300,10 +302,12 @@ button.chat-mention {
   padding: 0;
   font: inherit;
   font-weight: 700;
-  color: inherit;
   background: none;
   border: 0;
   cursor: pointer;
+}
+button.chat-mention {
+  color: inherit;
 }
 button.chat-user:hover,
 button.chat-mention:hover {
@@ -369,4 +373,133 @@ button.chat-mention:hover {
   font-size: 12px;
   color: var(--quiet);
   font-variant-numeric: tabular-nums;
+}
+
+/* The settings the viewer chose, as classes of the log. */
+.chat-log.size-small {
+  font-size: 13px;
+}
+.chat-log.size-large {
+  font-size: 18px;
+}
+.chat-log.no-time .chat-time {
+  display: none;
+}
+.chat-log.compact {
+  line-height: 1.25;
+}
+.chat-log.compact li {
+  padding: 1px 0;
+}
+.chat-log.striped li.odd:not(.mentions-viewer) {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.chat-log.plain-names .chat-user {
+  color: inherit;
+}
+
+/* The settings button and its panel, which opens under the chat's header. */
+.chat-head,
+.chat-page-head {
+  position: relative;
+}
+.chat-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 8px;
+}
+.chat-page .chat-page-head h1 {
+  margin: 0;
+}
+.chat-settings-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.chat-settings-button:hover {
+  background: var(--felt);
+}
+.chat-settings-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.chat-settings-panel {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 70dvh;
+  padding: 12px;
+  overflow-y: auto;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--board);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.chat-settings-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.chat-settings-panel .chat-settings-flag {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.chat-settings-panel :is(select, input[type="text"]) {
+  min-height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--felt);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.chat-settings-panel h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.chat-settings-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-settings-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.chat-settings-user button {
+  flex: none;
+  padding: 4px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--felt);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.chat-settings-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--quiet);
 }

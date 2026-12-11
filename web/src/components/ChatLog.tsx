@@ -9,19 +9,22 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
 import type { ChatLine } from "../../chat/room.ts";
+import { getSettings, subscribeSettings } from "../../chat/settings.ts";
 import { LogView } from "../../chat/virtual.ts";
 import { ChatRow, type Props as RowProps } from "./ChatRow.tsx";
 
-interface Props extends Omit<RowProps, "line" | "onQuote"> {
+interface Props extends Omit<RowProps, "line" | "onQuote" | "words"> {
   id: string;
   lines: readonly ChatLine[];
 }
 
 export function ChatLog({ id, lines, ...row }: Props) {
   const list = useRef<HTMLUListElement>(null);
+  const settings = useSyncExternalStore(subscribeSettings, getSettings);
   const [view] = useState(() => new LogView());
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   // Where the log was last scrolled to from here, to tell the viewer's scrolling apart; -1
@@ -107,7 +110,16 @@ export function ChatLog({ id, lines, ...row }: Props) {
       <ul
         id={id}
         ref={list}
-        className="chat-log"
+        className={[
+          "chat-log",
+          `size-${settings.textSize}`,
+          settings.timestamps ? "" : "no-time",
+          settings.compact ? "compact" : "",
+          settings.striped ? "striped" : "",
+          settings.colors ? "" : "plain-names",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         aria-live={live && !paused ? "polite" : "off"}
         style={{ "--above": `${above}px`, "--below": `${below}px` } as CSSProperties}
         onScroll={(event) => {
@@ -115,7 +127,7 @@ export function ChatLog({ id, lines, ...row }: Props) {
         }}
       >
         {lines.slice(start, end).map((line) => (
-          <ChatRow key={line.id} line={line} onQuote={find} {...row} />
+          <ChatRow key={line.id} line={line} onQuote={find} words={settings.words} {...row} />
         ))}
       </ul>
       {paused && (

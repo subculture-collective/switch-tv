@@ -57,6 +57,24 @@ test("desktop: channels, video and chat side by side; chat width and collapse ar
   await expect(rail.getByRole("heading", { name: "Live channels" })).toBeVisible();
 });
 
+test("chat settings open from the chat header and are kept", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const chat = page.getByRole("complementary", { name: "Stream chat" });
+  await chat.getByRole("button", { name: "Chat settings" }).click();
+  const menu = chat.getByRole("dialog", { name: "Chat settings" });
+  await expect(menu).toBeVisible();
+  // The panel opens under the header and inside the column.
+  const [column, panel] = await Promise.all([chat.boundingBox(), menu.boundingBox()]);
+  expect(column && panel).toBeTruthy();
+  if (!column || !panel) return;
+  expect(panel.x).toBeGreaterThanOrEqual(column.x);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(column.x + column.width + 1);
+  await menu.getByLabel("Compact rows").check();
+  await page.reload();
+  await expect(page.locator("#chat-log")).toHaveClass(/compact/);
+});
+
 test("theater mode fills the window with the video beside chat", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
