@@ -444,6 +444,23 @@ test("signed out, the following page asks to sign in, and the top bar links to i
   await expect(page.getByRole("list", { name: /Followed channels/ })).toHaveCount(0);
 });
 
+test("on a phone, the top bar's links are in a menu", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await answer(page, 0);
+  await page.goto("/directory.html");
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
+  await expect(links).toHaveCount(0);
+  await menu.click();
+  await expect(links).toHaveText(["Live channels", "Following", "Account", "About Zaal"]);
+  await page.keyboard.press("Escape");
+  await expect(links).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.getByRole("link", { name: "Following" }).click();
+  await expect(page).toHaveURL("/following.html");
+});
+
 // The bell (#244): one notification for each live session of a followed channel.
 const sessionOne = "2026-12-08T10:00:00Z";
 const alice = followed("Alice", {

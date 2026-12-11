@@ -197,11 +197,16 @@ code {
 .brand img {
   display: block;
 }
+.shell-menu {
+  flex: 1;
+}
+.shell-menu-button {
+  display: none;
+}
 .shell-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
-  flex: 1;
 }
 .shell-nav a {
   color: var(--ink);
@@ -404,7 +409,7 @@ code {
 .account-menu :is(a, button):hover {
   background: var(--rule);
 }
-/* Phones: the header keeps to one row, with the mark alone and the themes in a menu. */
+/* Phones: the header keeps to one row, with the mark alone and the links and themes in menus. */
 @media (max-width: 640px) {
   .shell-bar {
     flex-wrap: nowrap;
@@ -419,16 +424,45 @@ code {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  .shell-menu {
+    flex: none;
+  }
+  .shell-menu-button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .shell-menu-button:focus-visible {
+    outline: 3px solid var(--mint);
+  }
   .shell-nav {
-    flex-wrap: nowrap;
-    gap: 14px;
-    min-width: 0;
-    overflow-x: auto;
-    white-space: nowrap;
-    font-size: 15px;
+    position: absolute;
+    inset: 100% 0 auto;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    gap: 0;
+    padding: 4px 16px 8px;
+    background: var(--board);
+    border-bottom: 1px solid var(--rule);
+  }
+  .shell-nav[data-open] {
+    display: flex;
+  }
+  .shell-nav a {
+    padding: 12px 0;
   }
   .shell-search {
     position: static;
+    flex: 1;
+    min-width: 0;
   }
   .search-suggest {
     left: 8px;
@@ -437,7 +471,7 @@ code {
     max-width: none;
   }
   .shell-search input {
-    width: 80px;
+    width: 100%;
     font-size: 14px;
     padding: 6px 8px;
   }
